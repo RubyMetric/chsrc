@@ -25,7 +25,7 @@ log_for_os_operation (const char *op, const char *details)
   char *planned_op = CHINESE ?
     xy_2strcat ("计划", op) : xy_2strcat ("Planned ", op);
 
-  char *prompt2 = in_dry_run_mode ()
+  char *prompt2 = chsrc_in_dry_run_mode ()
     ? xy_strdup (planned_op)
     : xy_strdup (op);
 
@@ -298,10 +298,18 @@ chsrc_is_root (void)
 void
 chsrc_MUST_be_root ()
 {
+  char *msg = NULL;
+  if (chsrc_in_dry_run_mode())
+    {
+      msg = ENGLISH ? "Dry Run: root permission is not checked"
+                    : "Dry Run: 未检查 root 权限";
+      chsrc_note2 (msg);
+      return;
+    }
+
   if (chsrc_is_root ())
     return;
 
-  char *msg = NULL;
   if (xy.on_windows)
     {
       msg = ENGLISH ? "Please run the terminal as Administrator to ensure the necessary permissions"
@@ -332,8 +340,10 @@ chsrc_run (const char *cmd, int run_option)
 
   log_for_os_operation (CHINESE ? "执行命令" : "EXECUTE", cmd);
 
-  if (in_dry_run_mode())
+  if (chsrc_in_dry_run_mode())
     {
+      if (! (RunOpt_No_Last_New_Line & run_option))
+        br();
       return; // Dry Run 此时立即结束，并不真正执行
     }
 
@@ -376,7 +386,7 @@ chsrc_run_directly (const char *cmd)
 {
   log_for_os_operation (CHINESE ? "执行命令" : "EXECUTE", cmd);
 
-  if (in_dry_run_mode())
+  if (chsrc_in_dry_run_mode())
     {
       return 0; // Dry Run 此时立即结束，并不真正执行
     }
