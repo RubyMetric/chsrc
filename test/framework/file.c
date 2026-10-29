@@ -341,6 +341,24 @@ test_file_helpers (void)
   assert (chsrc_overwrite_file ("Line999 \nLine998\nLine997\n", tmpfile));
   assert_str (xy_file_read (tmpfile), "Line999 \nLine998\nLine997\n");
 
+  /* Dry Run 下不得修改或删除文件，也不得创建备份 */
+  ProgMode.DryRunMode = true;
+
+  assert (chsrc_overwrite_file ("DryRun\n", tmpfile));
+  assert_str (xy_file_read (tmpfile), "Line999 \nLine998\nLine997\n");
+
+  assert (chsrc_append_to_file ("DryRun\n", tmpfile));
+  assert_str (xy_file_read (tmpfile), "Line999 \nLine998\nLine997\n");
+
+  remove (tmpfile_bk);
+  chsrc_backup (tmpfile);
+  assert (!xy_file_exist (tmpfile_bk));
+
+  assert (chsrc_delete_file (tmpfile));
+  assert (xy_file_exist (tmpfile));
+
+  ProgMode.DryRunMode = false;
+
   assert (chsrc_overwrite_file ("", tmpfile));
   assert_str (xy_file_read (tmpfile), "");
 
