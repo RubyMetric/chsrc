@@ -493,7 +493,7 @@ chsrc_run_as_script_file (const char *script_content, const char *filename, cons
 {
   chsrc_note2 (msg);
   println (faint(script_content));
-  if (in_dry_run_mode ())
+  if (chsrc_in_dry_run_mode ())
     {
       char *script = xy_2strcat (filename, postfix);
       log_for_os_operation (CHINESE ? "创建临时脚本" : "CREATE TEMP SCRIPT", script);
@@ -597,7 +597,7 @@ chsrc_ensure_dir (const char *dir)
         }
 
       log_for_os_operation (CHINESE ? "创建目录" : "MKDIR", norm_dir);
-      if (in_dry_run_mode ())
+      if (chsrc_in_dry_run_mode ())
         {
           free (norm_dir);
           return true;
@@ -669,7 +669,7 @@ chsrc_write_file (const char *str, const char *filename, FileWriteOp op)
   if (!chsrc_ensure_dir (dir)) goto cleanup;
 
   log_for_file_write (file, op);
-  if (in_dry_run_mode ())
+  if (chsrc_in_dry_run_mode ())
     {
       ok = true;
       goto cleanup;
@@ -749,7 +749,7 @@ chsrc_prepend_to_file (const char *str, const char *filename)
   xy_cant_be_null (str);
   xy_cant_be_null (filename);
 
-  if (in_dry_run_mode())
+  if (chsrc_in_dry_run_mode())
     {
       return chsrc_write_file (str, filename, FileWriteOp_Prepend);
     }
@@ -853,12 +853,12 @@ chsrc_backup (const char *path)
             }
         }
 
-      if (!in_dry_run_mode ())
+      if (!chsrc_in_dry_run_mode ())
         xy_seq_push (backed_up_paths, xy_strdup (path));
     }
 
   log_for_file_backup_op (path);
-  if (in_dry_run_mode ()) return;
+  if (chsrc_in_dry_run_mode ()) return;
 
   if (xy.on_bsd || xy.on_macos)
     {
