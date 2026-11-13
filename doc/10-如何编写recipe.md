@@ -7,7 +7,7 @@
  ! Contributors  : @Mikachu2333
  !               |
  ! Created On    : <2024-08-19>
- ! Last Modified : <2026-12-06>
+ ! Last Modified : <2026-12-07>
  ! ---------------------------------------------------------- -->
 
 # Write A Recipe Even If You Don't Know C
@@ -82,6 +82,7 @@
     1. 看一眼就能上手的参照物是 [PHP recipe](../src/recipe/lang/PHP.c)
     2. 最好的参照物是 [Ruby recipe](../src/recipe/lang/Ruby/Ruby.c)
     3. 组换源参照物是 [JS combo recipe](../src/recipe/lang/JavaScript/JavaScript.c)
+    4. 环境变量型换源参照物是单变量的 [Pub recipe](../src/recipe/lang/Dart/Pub.c) 与多变量的 [rustup recipe](../src/recipe/lang/Rust/rustup.c)
 
 5. 在 [Wiki] 中记录的镜像站中寻找可用源；可以额外补充镜像站
 
@@ -91,7 +92,12 @@
 
 7. [设置/修改 "换源链接" 和 "测速链接" (how?)](./11-如何设置换源链接与测速链接.md)
 
-8. 按需实现 `_setsrc()` `_getsrc()` `_resetsrc()`， 可以使用[API文档](./12-API.md)中提到的函数
+8. 按需实现 `_setsrc()`、`_getsrc()`、`_resetsrc()`，可使用 [API 文档](./12-API.md) 中的函数。
+
+    - 通过环境变量持久化换源时，使用 `chsrc_set_env (name, value)` 写入单个变量，或用 `chsrc_set_env_block (name1, value1, ..., NULL)` 批量更新。变量值为 `NULL` 时删除该变量。
+    - `chsrc_get_env (var1, ..., NULL)` 读取并显示持久化值，缺失时读取当前进程中的值。两者同时存在且不一致时会提示。
+    - 仅提供手工配置指引的作用域可标记为 `ScopeCap_Able_But_Just_Docs`。
+    - 更新普通配置文件时，先在内存中解析并生成内容，再用 [事务性文件更新接口](./13-事务性文件更新.md) 批量提交。
 
 9. 在 `recipe/menu.c` 中登记此 `dish`
 
