@@ -1020,7 +1020,7 @@ chsrc_delete_file (const char *path)
       return true;
     }
 
-  bool ok = (0 == remove (path));
+  bool ok = (0 == xy_file_remove (path));
 
   if (ok)
     {
