@@ -344,10 +344,15 @@ test_file_helpers (void)
   /* Dry Run 下不得修改或删除文件，也不得创建备份 */
   ProgMode.DryRunMode = true;
 
+  chsrc_ensure_root ();
+
   assert (chsrc_overwrite_file ("DryRun\n", tmpfile));
   assert_str (xy_file_read (tmpfile), "Line999 \nLine998\nLine997\n");
 
   assert (chsrc_append_to_file ("DryRun\n", tmpfile));
+  assert_str (xy_file_read (tmpfile), "Line999 \nLine998\nLine997\n");
+
+  assert (chsrc_prepend_to_file ("DryRun\n", tmpfile));
   assert_str (xy_file_read (tmpfile), "Line999 \nLine998\nLine997\n");
 
   remove (tmpfile_bk);
@@ -357,7 +362,32 @@ test_file_helpers (void)
   assert (chsrc_delete_file (tmpfile));
   assert (xy_file_exist (tmpfile));
 
+  char *missing_dir = xy_2strcat (tmpfile, ".missing");
+  char *missing_file = xy_path_join (missing_dir, "config");
+  assert (chsrc_ensure_dir (missing_dir));
+  assert (chsrc_overwrite_file ("DryRun\n", missing_file));
+  assert (chsrc_append_to_file ("DryRun\n", missing_file));
+  assert (!xy_dir_exist (missing_dir));
+  assert (!xy_file_exist (missing_file));
+
+  char *write_cmd = xy_strcat (3, "echo changed > \"", tmpfile, "\"");
+  chsrc_run (write_cmd, RunOpt_Default);
+  assert (0 == chsrc_run_directly (write_cmd));
+  assert_str (xy_file_read (tmpfile), "Line999 \nLine998\nLine997\n");
+
+  /* 文件名含有不存在的目录；若试运行仍创建临时脚本，此调用会失败。 */
+  chsrc_run_as_script_file (write_cmd, "missing/dry-run-script", ".sh", "sh \"", "Dry Run script");
+  assert_str (xy_file_read (tmpfile), "Line999 \nLine998\nLine997\n");
+
   ProgMode.DryRunMode = false;
+
+  char *unicode_file = NULL;
+  FILE *unicode_tmp = chsrc_make_tmpfile ("测试删除", ".txt", false, &unicode_file);
+  fclose (unicode_tmp);
+  assert (xy_file_exist (unicode_file));
+  assert (chsrc_delete_file (unicode_file));
+  assert (!xy_file_exist (unicode_file));
+  assert (!chsrc_delete_file (unicode_file));
 
   assert (chsrc_overwrite_file ("", tmpfile));
   assert_str (xy_file_read (tmpfile), "");

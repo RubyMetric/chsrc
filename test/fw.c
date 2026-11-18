@@ -26,11 +26,27 @@ main (int argc, char const *argv[])
     }
 
   xy_init ();
+  if (argc == 2 && xy_streql (argv[1], "--ensure-root"))
+    {
+      chsrc_ensure_root ();
+      return Exit_OK;
+    }
   if (argc == 3 && xy_streql (argv[1], "--test-must-file-failure"))
     {
       test_must_file_failure (argv[2]);
       return Exit_OK;
     }
+
+  /* 正常执行必须接受管理员/root，拒绝普通用户且不能崩溃。 */
+  char *root_cmd = xy_strcat (3, "\"", argv[0], "\" --ensure-root");
+  int root_status = xy_system (root_cmd);
+#ifndef XY_Build_On_Windows
+  assert (WIFEXITED (root_status));
+  root_status = WEXITSTATUS (root_status);
+#endif
+  assert (root_status == (chsrc_is_root () ? Exit_OK : Exit_UserCause));
+  free (root_cmd);
+
   test_file ();
   if (argc == 2 && xy_streql (argv[1], "--test-file-io")) return 0;
 
