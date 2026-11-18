@@ -259,6 +259,7 @@ main (int argc, char const *argv[])
   bool is_help_or_version =    xy_streql (command, "help")    || xy_streql (command, "h")
                             || xy_streql (command, "-h")      || xy_streql (command, "-help")
                             || xy_streql (command, "--help")
+                            || xy_streql (command, "ver")
                             || xy_streql (command, "version") || xy_streql (command, "-v")
                             || xy_streql (command, "-version") || xy_streql (command, "--version");
 
