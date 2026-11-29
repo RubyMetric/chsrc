@@ -112,10 +112,13 @@ measure_speed_for_url (void *url)
 static double
 parse_and_say_curl_result (char *curl_buf)
 {
-  /* curl 失败时可能无任何输出，此时须软处理而非崩溃 */
+  /* curl 失败时可能无任何输出，此时须软处理而非崩溃。
+   * 理论上走不到这里：一旦触发，说明我们正在排查的 Bug 真实发生，请让用户报告以便定位。 */
   if (NULL==curl_buf || '\0'==curl_buf[0])
     {
-      char *msg = ENGLISH ? "ERROR curl output is empty (connection failed?): " : "错误 curl 无输出 (连接失败?): ";
+      char *msg = ENGLISH
+        ? "ERROR curl output is empty (connection failed?). This is a bug under investigation, please report: chsrc issue"
+        : "错误 curl 无输出 (连接失败?)。这是我们正在排查的 Bug，请报告以便定位: chsrc issue";
       println (red (msg));
       return -1;
     }
@@ -124,9 +127,12 @@ parse_and_say_curl_result (char *curl_buf)
   char *split = strchr (curl_buf, ' ');
   if (NULL==split)
     {
-      /* 输出不含空格，格式异常，软处理 */
+      /* 输出不含空格，格式异常，软处理；同样请用户报告以便定位正在排查的 Bug */
       char *msg = ENGLISH ? "ERROR malformed curl output: " : "错误 curl 输出格式异常: ";
-      println (red (xy_2strcat (msg, curl_buf)));
+      char *report = ENGLISH
+        ? " (This is a bug under investigation, please report: chsrc issue)"
+        : "（这是我们正在排查的 Bug，请报告以便定位: chsrc issue）";
+      println (red (xy_strcat (3, msg, curl_buf, report)));
       return -1;
     }
 
