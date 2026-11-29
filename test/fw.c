@@ -13,6 +13,9 @@
 
 #include "../src/framework/base.c"
 #include "../src/framework/OS.c"
+#include "../src/framework/dish.c"
+#include "../src/framework/chef.c"
+#include "../src/framework/source.c"
 
 int
 main (int argc, char const *argv[])
@@ -24,6 +27,17 @@ main (int argc, char const *argv[])
     }
 
   xy_init ();
+
+  char empty[] = "";
+  char malformed[] = "000";
+  char failed[] = "000 0";
+  char normal[] = "200 1024";
+  assert (parse_and_say_curl_result (NULL) == -1);
+  assert (parse_and_say_curl_result (empty) == -1);
+  assert (parse_and_say_curl_result (malformed) == -1);
+  assert (parse_and_say_curl_result (failed) == 0);
+  assert (parse_and_say_curl_result (normal) == 1024);
+
 
   br();
   chsrc_log  ("chsrc_log");
