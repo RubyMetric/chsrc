@@ -114,9 +114,23 @@ wr_docker_setsrc (char *option)
           else
             {
               chsrc_alert2 ("未找到 jq 命令, 将使用 sed 换源");
+
+              /* sed 匹配的是字面量 "registry-mirrors":，如果配置文件中没有该键
+                 (也就没有该字面量), sed 一行也不会匹配到, 却仍以退出码 0 结束,
+                 从而错误地报告换源成功, 因此必须先确认该键存在 */
+              char *config = xy_file_read (WR_Docker_ConfigFile);
+              if (!strstr (config, "\"registry-mirrors\":"))
+                {
+                  chsrc_error2 ("配置文件中未找到 \"registry-mirrors\": 键, 无法使用 sed 换源");
+                  chsrc_note2 ("请确认该键存在、且冒号紧跟其后, 或手动添加以下内容后重试:");
+                  println (to_add);
+                  exit (Exit_UserCause);
+                }
+
               char *cmd = xy_str_gsub (RAWSTR_wr_docker_sed_command, "@1@", source.url);
                     cmd = xy_str_gsub (cmd, "@2@", WR_Docker_ConfigFile);
               chsrc_run (cmd, RunOpt_Default);
+              chsrc_succ2 ("源已替换");
             }
         }
       else
