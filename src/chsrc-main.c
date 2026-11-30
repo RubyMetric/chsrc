@@ -85,7 +85,7 @@ chsrc_register_chefs_and_sauciers ()
   // 该注释下一行的用户 ID 为 Gitee ID
   chef_register_contributor ("@hezonglun",      "HeZongLun",      "hezonglun123456@outlook.com",    NULL);
   chef_register_contributor ("@Young-Lord",     "LY",             "ly-niko@qq.com",                 NULL);
-  chef_register_contributor ("@MingriLingran",  "MingriLingran",  "i@linran.moe",                   NULL);
+  chef_register_contributor ("@LinRanAstra",    "LinRanAstra",    "i@linran.moe",                   NULL);
   chef_register_contributor ("@usernameisnull", "MaBing",         "cumt_ttr@163.com",               NULL);
   chef_register_contributor ("@AnonTokio",      "Anon Tokio",     "anontokio@163.com",              NULL);
   chef_register_contributor ("@NewbieXvwu",     "Mingzhe Jiang",  "newbiexvwu@gmail.com",           NULL);

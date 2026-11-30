@@ -148,7 +148,7 @@ chsrc_init_menu ()
   add(Netease);
   add(Sohu);
 
-  add(Api7); add(Fit2Cloud); add(DaoCloud);
+  add(Api7); add(Fit2Cloud); add(DaoCloud); add(OneMs);
 
 
   /* ------------------------ 专用镜像站 ------------------------ */

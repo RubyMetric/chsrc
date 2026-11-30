@@ -17,6 +17,13 @@ Fit2Cloud =
   IS_DedicatedMirrorSite,
   "fit2cloud", "FIT2CLOUD", "杭州飞致云信息科技有限公司", "https://www.fit2cloud.com/",
   {SKIP, ToFill, ToFill, NULL, ROUGH}
+},
+
+OneMs =
+{
+  IS_DedicatedMirrorSite,
+  "1ms", "1ms", "毫秒镜像", "https://1ms.run/",
+  def_need_measure_info
 };
 
 def_dish(wr_docker, "docker/dockerhub");
@@ -27,10 +34,10 @@ wr_docker_prepare ()
   chef_prep_this_dish (wr_docker, gs);
 
   chef_set_recipe_created_on   (this, "2024-06-08");
-  chef_set_recipe_last_updated (this, "2025-08-09");
+  chef_set_recipe_last_updated (this, "2026-11-30");
 
   chef_set_chefs (this, 2, "@happy-game", "@ccmywish");
-  chef_set_sauciers (this, 0);
+  chef_set_sauciers (this, 1, "@LinRanAstra");
 
   chef_set_scope_cap (this, ProjectScope, ScopeCap_Unable);
   chef_set_scope_cap (this, UserScope,    ScopeCap_Able_And_Implemented);
@@ -43,7 +50,8 @@ wr_docker_prepare ()
   def_sources_begin()
   {&UpstreamProvider, "https://hub.docker.com/", DelegateToUpstream},
   {&DaoCloud,         "https://docker.m.daocloud.io", DelegateToMirror},
-  {&Fit2Cloud,        "https://docker.1panel.live", DelegateToMirror}
+  {&Fit2Cloud,        "https://docker.1panel.live", DelegateToMirror},
+  {&OneMs,            "https://docker.1ms.run", DelegateToMirror}
   def_sources_end()
 }
 

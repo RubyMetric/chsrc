@@ -4,7 +4,7 @@
  ! Config Type   : rawstr4c (Markdown)
  ! Config Authors: @ccmywish
  !               | @happy-game
- !               | @MingriLingran
+ !               | @LinRanAstra
  ! Contributors  :  Nil Null <nil@null.org>
  ! Created On    : <2025-07-14>
  ! Last Modified : <2025-12-29>
