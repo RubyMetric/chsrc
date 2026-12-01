@@ -229,7 +229,18 @@ txfu_make_tmpfile_in_same_dir (const wchar_t *target_file, HANDLE *out_handle, w
 }
 
 
-/* 写入并 FlushFileBuffers；已有文件复制目标属性，ACL 由 ReplaceFileW 合并。 */
+/**
+ * 将指定字节写入目标同目录的临时文件，刷新并关闭句柄，再复制所需属性。
+ * 新内容和回滚快照共用此写入过程，ACL 在后续替换目标时保留。
+ *
+ * @param target_file 目标文件的绝对路径，用于确定暂存目录
+ * @param bytes 待写入字节；len 为零时可为 NULL
+ * @param len 字节数，不包含额外的字符串结束符
+ * @param preserve_attrs 是否复制已有目标的普通文件属性
+ * @param attrs 已有目标的属性；preserve_attrs 为 false 时忽略
+ * @param out_path 成功时接收调用方负责 free 的路径，失败时为 NULL
+ * @return 成功返回 true；失败删除临时文件、返回 false 并设置 errno
+ */
 static bool
 txfu_write_temp_file (const wchar_t *target_file, const char *bytes, size_t len,
                                    bool preserve_attrs, DWORD attrs, wchar_t **out_path)
@@ -290,6 +301,24 @@ txfu_write_temp_file (const wchar_t *target_file, const char *bytes, size_t len,
 }
 
 
+/**
+ * 将计划中的旧字节快照写成目标同目录的回滚备份。
+ * 快照已在暂存阶段与磁盘内容复核；此备份供失败回滚使用，与 .bak 备份独立。
+ *
+ * @param target_file 已解析链接的目标文件绝对路径
+ * @param op 已有文件的更新计划，提供旧快照及长度
+ * @param attrs 当前目标的文件属性
+ * @param out_path 成功时接收调用方负责 free 的备份路径，失败时为 NULL
+ * @return 成功返回 true；失败返回 false 并设置 errno
+ */
+static bool
+txfu_backup_target_file_in_same_dir (const wchar_t *target_file, const FileUpdate_Plan_t *op,
+                                    DWORD attrs, wchar_t **out_path)
+{
+  return txfu_write_temp_file (target_file, op->old_content, op->old_len, true, attrs, out_path);
+}
+
+
 /* 解析已有符号链接/重解析点，替换最终目标以保留链接本身；再把新内容与
  * 回滚内容写入同目录临时文件。旧快照已被外部修改时以 EAGAIN 拒绝整批更新。
  * 记录卷序列号与文件索引，供重复检测识别硬链接。 */
@@ -347,9 +376,8 @@ txfu_stage (const FileUpdate_Plan_t *op, StagedFileUpdate_t *stage)
                                               true, info.dwFileAttributes,
                                               &stage->tmp_file_to_replace_target_later)) goto done;
 
-      if (!txfu_write_temp_file (target_file, op->old_content, op->old_len,
-                                              true, info.dwFileAttributes,
-                                              &stage->target_backup_file)) goto done;
+      if (!txfu_backup_target_file_in_same_dir (target_file, op, info.dwFileAttributes,
+                                                &stage->target_backup_file)) goto done;
     }
   else
     {
