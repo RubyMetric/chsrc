@@ -25,6 +25,10 @@ on:
     paths:
       - "src/**"
       - "lib/**"
+      - "test/**"
+      - "Makefile"
+      - "justfile"
+      - ".github/workflows/PR-test.yml"
 
 jobs:
   test-on-ubuntu:
@@ -43,6 +47,28 @@ jobs:
       - name: 测试test情况
         run: |
           make test
+
+  test-on-macos:
+    name: 在macOS上测试
+    runs-on: macos-latest
+    if: github.event.pull_request.base.ref == 'dev'
+
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v7
+
+      - name: 测试构建与调试入口
+        run: |
+          make build bd
+          ./chsrc-debug get pip
+
+      - name: 测试框架与文件更新
+        run: |
+          make test
+
+      - name: 测试命令行
+        run: |
+          make test-cli
 
   test-on-windows:
     name: 在Windows上测试
