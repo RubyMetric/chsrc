@@ -89,7 +89,7 @@ txfu_is_content_changed (const FileUpdate_Plan_t *op)
 }
 
 #ifdef XY_Build_On_Windows
-#include "file-update-win32.c"
+#include "OS/transactional-files-update/Windows.c"
 #else
 #include "OS/transactional-files-update/POSIX.c"
 #endif
