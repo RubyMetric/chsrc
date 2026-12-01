@@ -18,13 +18,13 @@
 #include <sys/types.h>
 #endif
 
-typedef enum FileUpdateResult_t
+typedef enum TxFilesUpdate_Result_t
 {
-  FileUpdate_OK,
-  FileUpdate_Unchanged,
-  FileUpdate_Failed
+  TxFilesUpdate_OK,
+  TxFilesUpdate_Unchanged,
+  TxFilesUpdate_Failed
 }
-FileUpdateResult_t;
+TxFilesUpdate_Result_t;
 
 /* 两个暂存项的关系：路径相同可直接合并，inode 相同只能用于冲突检测。 */
 typedef enum FileUpdateIdentity_t
@@ -116,14 +116,14 @@ file_update_cleanup_active_stages (void)
  * 每个文件原子替换，后续失败回滚已替换文件；不保证崩溃时的多文件原子性。
  * 目标若为硬链接，只会重建其中一条目录项，其余链接仍指向旧内容。
  * 平台后端负责保留符号链接及权限/ACL；复核快照不能消除外部写入竞态。 */
-static FileUpdateResult_t
+static TxFilesUpdate_Result_t
 chsrc_update_files (const FileUpdate_Plan_t *ops, size_t count, char **out_err)
 {
   if (out_err) *out_err = NULL;
   if (count > 0 && !ops)
     {
       if (out_err) *out_err = xy_strdup (ENGLISH ? "Missing file update plan" : "缺少文件更新计划");
-      return FileUpdate_Failed;
+      return TxFilesUpdate_Failed;
     }
 
   bool any_changed = false;
@@ -135,11 +135,11 @@ chsrc_update_files (const FileUpdate_Plan_t *ops, size_t count, char **out_err)
           || (!ops[i].existed && ops[i].old_len > 0))
         {
           if (out_err) *out_err = xy_strdup (ENGLISH ? "Invalid file update plan" : "无效的文件更新计划");
-          return FileUpdate_Failed;
+          return TxFilesUpdate_Failed;
         }
       if (file_update_changed (&ops[i])) any_changed = true;
     }
-  if (!any_changed) return FileUpdate_Unchanged;
+  if (!any_changed) return TxFilesUpdate_Unchanged;
 
   if (in_dry_run_mode ())
     {
@@ -147,7 +147,7 @@ chsrc_update_files (const FileUpdate_Plan_t *ops, size_t count, char **out_err)
         if (file_update_changed (&ops[i]))
           log_for_file_write (ops[i].display_path,
                               ops[i].existed ? FileWriteOp_Overwrite : FileWriteOp_Createwrite);
-      return FileUpdate_OK;
+      return TxFilesUpdate_OK;
     }
 
   StagedFileUpdate_t *stages = xy_malloc0 (count * sizeof (StagedFileUpdate_t));
@@ -264,5 +264,5 @@ chsrc_update_files (const FileUpdate_Plan_t *ops, size_t count, char **out_err)
   for (size_t i = 0; i < count; i++)
     file_update_discard (&stages[i]);
   free (stages);
-  return ok ? FileUpdate_OK : FileUpdate_Failed;
+  return ok ? TxFilesUpdate_OK : TxFilesUpdate_Failed;
 }
