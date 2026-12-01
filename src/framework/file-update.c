@@ -39,7 +39,7 @@ FileUpdateIdentity_t;
  * norm_path 是平台相关路径；长度不包含用于方便文本处理的尾部 NUL。
  * 已有文件的新内容为空时截断文件；不存在且新内容为空时不创建文件。
  * 不提供删除文件操作，也不负责判断某条配置是否由 chsrc 管理。 */
-typedef struct FileUpdate_t
+typedef struct FileUpdate_Plan_t
 {
   const char *display_path;
   char       *norm_path;
@@ -49,7 +49,7 @@ typedef struct FileUpdate_t
   char       *new_content;
   size_t      new_len;
 }
-FileUpdate_t;
+FileUpdate_Plan_t;
 
 #ifdef CHSRC_TESTING
 /* 仅测试构建可用：把批次中下标等于该值的提交强制判为失败，用于验证回滚；
@@ -82,7 +82,7 @@ typedef struct StagedFileUpdate_t
 StagedFileUpdate_t;
 
 static bool
-file_update_changed (const FileUpdate_t *op)
+file_update_changed (const FileUpdate_Plan_t *op)
 {
   return op->old_len != op->new_len
     || (op->old_len > 0 && 0 != memcmp (op->old_content, op->new_content, op->old_len));
@@ -117,7 +117,7 @@ file_update_cleanup_active_stages (void)
  * 目标若为硬链接，只会重建其中一条目录项，其余链接仍指向旧内容。
  * 平台后端负责保留符号链接及权限/ACL；复核快照不能消除外部写入竞态。 */
 static FileUpdateResult_t
-chsrc_update_files (const FileUpdate_t *ops, size_t count, char **out_err)
+chsrc_update_files (const FileUpdate_Plan_t *ops, size_t count, char **out_err)
 {
   if (out_err) *out_err = NULL;
   if (count > 0 && !ops)

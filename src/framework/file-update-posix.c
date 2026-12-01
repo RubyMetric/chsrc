@@ -216,7 +216,7 @@ file_update_write_temp_file (const char *target, const char *original_path,
  * 写入同目录临时文件。旧快照已被外部修改时以 EAGAIN 拒绝整批更新。
  * 已有文件记录 (st_dev, st_ino)，供重复检测识别硬链接与其他别名。 */
 static bool
-file_update_stage (const FileUpdate_t *op, StagedFileUpdate_t *stage)
+file_update_stage (const FileUpdate_Plan_t *op, StagedFileUpdate_t *stage)
 {
   char *norm = xy_normalize_path (op->norm_path);
   if (!norm) { errno = ENOMEM; return false; }
@@ -294,7 +294,7 @@ done:
 
 
 static bool
-file_update_commit (StagedFileUpdate_t *stage, const FileUpdate_t *op)
+file_update_commit (StagedFileUpdate_t *stage, const FileUpdate_Plan_t *op)
 {
   if (op->existed)
     {
@@ -328,7 +328,7 @@ file_update_commit (StagedFileUpdate_t *stage, const FileUpdate_t *op)
 
 
 static bool
-file_update_rollback (StagedFileUpdate_t *stage, const FileUpdate_t *op)
+file_update_rollback (StagedFileUpdate_t *stage, const FileUpdate_Plan_t *op)
 {
   if (op->existed)
     {
