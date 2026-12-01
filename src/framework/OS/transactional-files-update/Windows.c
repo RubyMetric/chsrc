@@ -6,7 +6,7 @@
  * Contributors  : @ccmywish
  *               |
  * Created On    : <2026-11-12>
- * Last Modified : <2026-11-13>
+ * Last Modified : <2026-12-01>
  *
  * Win32 后端：使用 ReplaceFileW/MoveFileExW 暂存并原子替换目标文件。
  * 已有文件通过 ReplaceFileW 保留目标 ACL；新建文件继承父目录 ACL。
@@ -82,7 +82,9 @@ txfu_final_path (const wchar_t *path, BY_HANDLE_FILE_INFORMATION *out_info)
     }
   if (out_info) *out_info = info;
 
-  /* 512 个宽字符作为初始容量；不足时按 API 返回的实际需求扩容。 */
+  /**
+   * 512 个宽字符作为初始容量；不足时按 API 返回的实际需求扩容。
+   */
   DWORD cap = 512;
   wchar_t *buf = NULL;
   for (;;)
@@ -153,7 +155,9 @@ txfu_create_parent_dirs (const wchar_t *path)
     }
   else if (len >= 2 && L'\\' == dir[0] && L'\\' == dir[1])
     {
-      /* UNC 路径从共享根目录之后开始创建子目录。 */
+      /**
+       * UNC 路径从共享根目录之后开始创建子目录。
+       */
       wchar_t *share = wcschr (dir + 2, L'\\');
       if (share)
         {
@@ -206,12 +210,16 @@ txfu_make_tmpfile_in_same_dir (const wchar_t *target_file, HANDLE *out_handle, w
   if (!slash) { errno = EINVAL; return false; }
   size_t dir_len = (size_t) (slash - target_file) + 1;
   const wchar_t suffix[] = L".chsrc-XXXXXX";
-  /* 目录部分加完整后缀，sizeof suffix 已包含结尾 NUL。 */
+  /**
+   * 目录部分加完整后缀，sizeof suffix 已包含结尾 NUL。
+   */
   wchar_t *pattern = xy_malloc0 (dir_len * sizeof (wchar_t) + sizeof suffix);
   memcpy (pattern, target_file, dir_len * sizeof (wchar_t));
   memcpy (pattern + dir_len, suffix, sizeof suffix);
 
-  /* 16 次是命名竞争的重试上限：容忍短暂冲突，同时避免持续竞争时无限循环。 */
+  /**
+   * 16 次是命名竞争的重试上限：容忍短暂冲突，同时避免持续竞争时无限循环。
+   */
   for (int i = 0; i < 16; i++)
     {
       wchar_t *candidate = _wcsdup (pattern);
@@ -223,7 +231,9 @@ txfu_make_tmpfile_in_same_dir (const wchar_t *target_file, HANDLE *out_handle, w
           errno = retcode;
           return false;
         }
-      /* CREATE_NEW 保证不覆盖其他进程在生成名字后抢先创建的文件。 */
+      /**
+       * CREATE_NEW 保证不覆盖其他进程在生成名字后抢先创建的文件。
+       */
       HANDLE handle = CreateFileW (candidate, GENERIC_WRITE, 0, NULL, CREATE_NEW,
                                    FILE_ATTRIBUTE_NORMAL, NULL);
       if (INVALID_HANDLE_VALUE != handle)
@@ -273,8 +283,10 @@ txfu_write_temp_file (const wchar_t *target_file, const char *bytes, size_t len,
   bool ok = true;
   DWORD error = 0;
   size_t written = 0;
-  /* 每次最多写 64 KiB，避免将任意 size_t 长度直接截断为 WriteFile 的 DWORD。
-   * 该值只决定分块大小，文件总长度和内容不受限制。 */
+  /**
+   * 每次最多写 64 KiB，避免将任意 size_t 长度直接截断为 WriteFile 的 DWORD。
+   * 该值只决定分块大小，文件总长度和内容不受限制。
+   */
   const DWORD write_chunk_size = 64 * 1024;
   while (written < len)
     {
@@ -418,8 +430,10 @@ txfu_stage (const FileUpdate_Plan_t *op, StagedFileUpdate_t *stage)
           goto done;
         }
 
-      /* GetFileAttributesW 对悬空重解析点也返回失败，这里用
-       * OPEN_REPARSE_POINT 再确认路径没有被占用。 */
+      /**
+       * GetFileAttributesW 对悬空重解析点也返回失败，这里用
+       * OPEN_REPARSE_POINT 再确认路径没有被占用。
+       */
       HANDLE occupied = CreateFileW (
         wnorm, 0, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL,
         OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_BACKUP_SEMANTICS, NULL);
@@ -445,7 +459,9 @@ txfu_stage (const FileUpdate_Plan_t *op, StagedFileUpdate_t *stage)
       const wchar_t *base = full + base_off;
       if (slash)
         {
-          /* C:\\ 的末尾斜杠必须保留；C: 表示该驱动器的当前目录。 */
+          /**
+           * C:\\ 的末尾斜杠必须保留；C: 表示该驱动器的当前目录。
+           */
           if (slash == parent + 2 && L':' == parent[1]) slash[1] = L'\0';
           else *slash = L'\0';
         }
@@ -457,7 +473,9 @@ txfu_stage (const FileUpdate_Plan_t *op, StagedFileUpdate_t *stage)
           goto done;
         }
 
-      /* 先校验最终组件，再创建父目录，避免非法计划留下空目录。 */
+      /**
+       * 先校验最终组件，再创建父目录，避免非法计划留下空目录。
+       */
       if (!txfu_create_parent_dirs (full))
         {
           free (parent);
