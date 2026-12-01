@@ -1922,7 +1922,7 @@ xy_dir_exist (const char *path)
  *   return caller-free
  */
 static wchar_t *
-_xy_win_full_path (const wchar_t *path)
+xy_win_to_full_path (const wchar_t *path)
 {
   DWORD need = GetFullPathNameW (path, 0, NULL, NULL);
   if (0 == need)
@@ -1979,7 +1979,7 @@ xy_path_extend (const char *path)
   if (!wpath)
     return xy_strdup (path);
 
-  wchar_t *wfull = _xy_win_full_path (wpath);
+  wchar_t *wfull = xy_win_to_full_path (wpath);
   free (wpath);
   if (!wfull)
     return xy_strdup (path);
