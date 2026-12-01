@@ -131,6 +131,7 @@ txfu_full_path (const wchar_t *path)
 
 /**
  * 逐级创建目标文件的父目录；已存在的目录视为成功。
+ * 路径组件被普通文件占用时返回 false，并将 errno 设为 ENOTDIR。
  *
  * @param path 目标文件的绝对路径
  * @return 父目录已存在或全部创建成功时返回 true；失败返回 false 并设置 errno
@@ -178,7 +179,14 @@ txfu_create_parent_dirs (const wchar_t *path)
       if (0 == CreateDirectoryW (dir, NULL))
         {
           DWORD error = GetLastError ();
-          if (ERROR_ALREADY_EXISTS != error)
+          if (ERROR_ALREADY_EXISTS == error)
+            {
+              DWORD attrs = GetFileAttributesW (dir);
+              if (INVALID_FILE_ATTRIBUTES == attrs) error = GetLastError ();
+              else if (!(attrs & FILE_ATTRIBUTE_DIRECTORY)) error = ERROR_DIRECTORY;
+              else error = ERROR_SUCCESS;
+            }
+          if (ERROR_SUCCESS != error)
             {
               *p = saved;
               free (dir);
