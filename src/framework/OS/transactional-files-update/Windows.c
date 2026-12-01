@@ -215,11 +215,12 @@ txfu_make_tmpfile_in_same_dir (const wchar_t *target_file, HANDLE *out_handle, w
   for (int i = 0; i < 16; i++)
     {
       wchar_t *candidate = _wcsdup (pattern);
-      if (0 != _wmktemp_s (candidate, wcslen (candidate) + 1))
+      errno_t retcode = _wmktemp_s (candidate, wcslen (candidate) + 1);
+      if (0 != retcode)
         {
           free (candidate);
           free (pattern);
-          errno = EEXIST;
+          errno = retcode;
           return false;
         }
       /* CREATE_NEW 保证不覆盖其他进程在生成名字后抢先创建的文件。 */
