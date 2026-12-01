@@ -611,6 +611,26 @@ test_path_limit_error (void)
   free (too_long);
 }
 
+/**
+ * 从子目录解析驱动器根目录时，仍应得到根目录；不向根目录写入文件。
+ */
+static void
+test_drive_root_resolution (void)
+{
+  wchar_t *test_root = xy_utf8_to_wstr (Test_Root);
+  wchar_t *full = txfu_full_path (test_root);
+  free (test_root);
+  assert (NULL != full);
+  if (L':' == full[1])
+    {
+      wchar_t root[] = { full[0], L':', L'\\', L'\0' };
+      wchar_t *resolved = txfu_final_path (root, NULL);
+      assert (NULL != resolved && 0 == _wcsicmp (root, resolved));
+      free (resolved);
+    }
+  free (full);
+}
+
 #endif
 
 /* 缺失计划或把目录当作文件时，必须在写入前拒绝。 */
@@ -660,6 +680,7 @@ main (void)
 #endif
 #ifdef XY_Build_On_Windows
   test_path_limit_error ();
+  test_drive_root_resolution ();
   test_readonly_target_rejected ();
 #endif
   test_invalid_update_plans ();

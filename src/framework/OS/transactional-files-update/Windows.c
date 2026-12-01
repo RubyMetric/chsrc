@@ -442,7 +442,12 @@ txfu_stage (const FileUpdate_Plan_t *op, StagedFileUpdate_t *stage)
       wchar_t *slash = wcsrchr (parent, L'\\');
       size_t base_off = slash ? (size_t) (slash - parent) + 1 : 0;
       const wchar_t *base = full + base_off;
-      if (slash) *slash = L'\0';
+      if (slash)
+        {
+          /* C:\\ 的末尾斜杠必须保留；C: 表示该驱动器的当前目录。 */
+          if (slash == parent + 2 && L':' == parent[1]) slash[1] = L'\0';
+          else *slash = L'\0';
+        }
       if (L'\0' == *base || 0 == wcscmp (base, L".") || 0 == wcscmp (base, L".."))
         {
           free (parent);
