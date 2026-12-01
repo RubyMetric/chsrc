@@ -880,6 +880,11 @@ chsrc_backup (const char *path)
   if (xy.on_bsd || xy.on_macos)
     {
       /* BSD 和 macOS 的 cp 不支持 --backup 选项 */
+      /**
+       * 原先直接拼接传入路径，保留实现供参考。
+       * 当前先规范化并引用路径，使空格和 shell 特殊字符保持字面值。
+       */
+      // cmd = xy_strcat (5, "cp -f ", path, " ", path, ".bak");
       cmd = xy_strcat (5, "cp -f -- ", quoted, " ", quoted, ".bak");
     }
   else if (xy.on_windows)
@@ -890,7 +895,7 @@ chsrc_backup (const char *path)
        * /Y 表示覆盖，1>nul 隐藏“已复制 1 个文件”的输出。
        * 现在直接使用 CopyFileW，使文件名中的 &、% 等字符保持字面值。
        */
-      // cmd = xy_strcat (5, "copy /Y \"", norm_path, "\" \"", norm_path, ".bak\" 1>nul");
+      // cmd = xy_strcat (5, "copy /Y ", path, " ", path, ".bak 1>nul");
       char *backup = xy_2strcat (norm_path, ".bak");
       wchar_t *source_w = xy_utf8_to_wstr (norm_path);
       wchar_t *backup_w = xy_utf8_to_wstr (backup);
@@ -918,11 +923,19 @@ chsrc_backup (const char *path)
       /* cp (GNU coreutils) 9.4 */
       if (ver && strstr (ver, "GNU coreutils"))
         {
+          /**
+           * 保留原先直接拼接路径的 GNU cp 实现供参考。
+           */
+          // cmd = xy_strcat (5, "cp ", path, " ", path, ".bak --backup='t'");
           cmd = xy_strcat (5, "cp --backup=t -- ", quoted, " ", quoted, ".bak");
         }
       else
         {
           /* 非 GNU 的 cp 可能不支持 --backup ，如 busybox cp */
+          /**
+           * 保留原先直接拼接路径的通用 cp 实现供参考。
+           */
+          // cmd = xy_strcat (5, "cp -f ", path, " ", path, ".bak");
           cmd = xy_strcat (5, "cp -f -- ", quoted, " ", quoted, ".bak");
         }
       if (ver) free (ver);
