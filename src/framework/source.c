@@ -119,7 +119,7 @@ parse_and_say_curl_result (char *curl_buf)
     {
       char *msg = ENGLISH
         ? "ERROR curl output is empty (connection failed?). This is a bug under investigation, please report: chsrc issue"
-        : "错误 curl 无输出 (连接失败?)。这是我们正在排查的 Bug，请报告以便定位: chsrc issue";
+        : "错误 curl 无输出。这是我们正在排查的 Bug，请报告以便定位: chsrc issue";
       println (red (msg));
       return -1;
     }

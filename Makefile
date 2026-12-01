@@ -215,7 +215,7 @@ debug: build-in-debug-mode
 
 
 
-test: test-make-var test-xy test-fw
+test: test-make-var test-xy test-fw test-source
 
 test-make-var:
 	@echo "On-Linux: $(On-Linux)"
@@ -234,7 +234,7 @@ test-make-var:
 	 echo "HOME: $(HOME)"; \
 	fi
 
-# 这两个测试文件都用 DEBUG mode
+# 这几个测试文件都用 DEBUG mode
 test-xy: CFLAGS += $(CFLAGS_debug)
 test-xy:
 	@$(CC) test/xy.c $(CFLAGS) -o xy
@@ -244,6 +244,11 @@ test-fw: CFLAGS += $(CFLAGS_debug)
 test-fw:
 	@$(CC) test/fw.c $(CFLAGS) -o fw
 	@./fw
+
+test-source: CFLAGS += $(CFLAGS_debug)
+test-source:
+	@$(CC) test/framework/source.c $(CFLAGS) -o source-test
+	@./source-test
 
 check: test
 
@@ -259,6 +264,7 @@ clean:
 	-@rm *.res  2>/dev/null
 	-@rm xy     2>/dev/null
 	-@rm fw     2>/dev/null
+	-@rm source-test 2>/dev/null
 	-@rm README.md.bak*    2>/dev/null
 
 	-@rm chsrc  					 2>/dev/null
@@ -291,4 +297,4 @@ install: $(ReleaseMode-Target-Name)
 
 .PHONY: all b build bd br bcir d t check c \
 	build-in-dev-mode build-in-debug-mode build-in-release-mode build-in-ci-release-mode \
-	debug test test-make-var test-xy test-fw fastcheck test-cli clean install build-deb clean-deb rawstr4c
+	debug test test-make-var test-xy test-fw test-source fastcheck test-cli clean install build-deb clean-deb rawstr4c
