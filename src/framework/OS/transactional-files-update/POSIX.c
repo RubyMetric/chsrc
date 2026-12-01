@@ -347,7 +347,7 @@ static void
 txfu_discard (StagedFileUpdate_t *stage)
 {
   if (stage->tmp_file_to_replace_target_later) unlink (stage->tmp_file_to_replace_target_later);
-  if (stage->target_backup_file && !stage->keep_rollback) unlink (stage->target_backup_file);
+  if (stage->target_backup_file && !stage->need_to_keep_backup_file) unlink (stage->target_backup_file);
   free (stage->target_file);
   free (stage->tmp_file_to_replace_target_later);
   free (stage->target_backup_file);
