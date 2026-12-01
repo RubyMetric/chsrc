@@ -10,7 +10,7 @@
  *
  * Win32 后端：使用 ReplaceFileW/MoveFileExW 暂存并原子替换目标文件。
  * 已有文件通过 ReplaceFileW 保留目标 ACL；新建文件继承父目录 ACL。
- * 文件系统操作保留 \\?\ 前缀，使超过 MAX_PATH 的路径仍可更新。
+ * 路径使用普通 Win32 表示，长度超限按文件系统错误返回。
  * ------------------------------------------------------------*/
 
 #ifdef XY_Build_On_Windows
@@ -47,8 +47,8 @@ txfu_seterrno (DWORD error)
 }
 
 
-/* 返回带 \\?\ 前缀的最终路径，并输出文件信息。
- * 保留前缀是有意的：去掉后超过 MAX_PATH 的路径会重新受长度限制。
+/* 解析链接后的最终路径，并输出文件信息。
+ * 将 API 返回的设备前缀还原为普通盘符或 UNC 路径。
  * @param path 目标路径
  * @param out_info 可为 NULL；非空时写入文件信息
  * @return 调用方负责 free 的宽字符路径；失败返回 NULL 并设置 errno */
@@ -94,6 +94,10 @@ txfu_final_path (const wchar_t *path, BY_HANDLE_FILE_INFORMATION *out_info)
       cap = len + 1;
     }
   CloseHandle (handle);
+  if (0 == wcsncmp (buf, L"\\\\?\\UNC\\", 8))
+    memmove (buf + 2, buf + 8, (wcslen (buf + 8) + 1) * sizeof (wchar_t));
+  else if (0 == wcsncmp (buf, L"\\\\?\\", 4))
+    memmove (buf, buf + 4, (wcslen (buf + 4) + 1) * sizeof (wchar_t));
   return buf;
 }
 
@@ -132,18 +136,8 @@ txfu_create_parent_dirs (const wchar_t *path)
     }
   else if (len >= 2 && L'\\' == dir[0] && L'\\' == dir[1])
     {
-      /* 扩展长度 UNC 路径形如 \\?\UNC\server\share\...，server/share 位于
-       * UNC\ 标记之后，不能像 \\?\C:\ 那样把前两段直接当作根前缀跳过。 */
-      size_t offset = 2;
-      if (len >= 8 && (L'?' == dir[2] || L'.' == dir[2]) && L'\\' == dir[3]
-          && (L'U' == dir[4] || L'u' == dir[4])
-          && (L'N' == dir[5] || L'n' == dir[5])
-          && (L'C' == dir[6] || L'c' == dir[6]) && L'\\' == dir[7])
-        {
-          offset = 8;
-        }
-
-      wchar_t *share = wcschr (dir + offset, L'\\');
+      /* UNC 路径从共享根目录之后开始创建子目录。 */
+      wchar_t *share = wcschr (dir + 2, L'\\');
       if (share)
         {
           wchar_t *next = wcschr (share + 1, L'\\');

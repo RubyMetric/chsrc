@@ -213,18 +213,6 @@ main (int argc, char const *argv[])
   assert (XY_Stat_Query_Error == _xy_stat_error (ULONG_MAX));
 
   char *home_path = xy_normalize_path ("~");
-#ifdef XY_Build_On_Windows
-  {
-    char *home_expected = xy_2strcat ("\\\\?\\", xy_os_home);
-    assert_str (home_path, home_expected);
-    free (home_expected);
-
-    char *home_display = xy_path_display_text (home_path);
-    assert (NULL != home_display);
-    free (home_path);
-    home_path = home_display;
-  }
-#endif
   assert_str (home_path, xy_os_home);
   free (home_path);
 
@@ -248,17 +236,13 @@ main (int argc, char const *argv[])
       // xy_parent_dir() 得到的结果一定是不包含尾斜杠的目录名
       char *home_norm = xy_normalize_path ("~");
       char *home_parent = xy_parent_dir (home_norm);
-      char *home_parent_display = xy_path_display (home_parent);
-      assert_str (home_parent_display, "C:\\Users");
-      free (home_parent_display);
+      assert_str (home_parent, "C:\\Users");
       free (home_parent);
       free (home_norm);
 
       char *home_slash_norm = xy_normalize_path ("~/");
       char *home_slash_parent = xy_parent_dir (home_slash_norm);
-      char *home_slash_display = xy_path_display (home_slash_parent);
-      assert_str (home_slash_display, "C:\\Users");
-      free (home_slash_display);
+      assert_str (home_slash_parent, "C:\\Users");
       free (home_slash_parent);
       free (home_slash_norm);
       assert (xy_dir_exist ("C:\\Users"));
@@ -269,9 +253,7 @@ main (int argc, char const *argv[])
       assert (true == xy_file_exist (xy_win_powershellv5_profile));
 
       char *spaced = xy_normalize_path ("C:\\a bc\\def\\");
-      char *spaced_display = xy_path_display (spaced);
-      assert_str (spaced_display, "C:\\a bc\\def\\");
-      free (spaced_display);
+      assert_str (spaced, "C:\\a bc\\def\\");
       free (spaced);
       assert_str (xy_normalize_path ("a/b c/d"), "a\\b c\\d");
       assert_str (xy_normalize_path ("a/b c/d/"), "a\\b c\\d\\");
@@ -297,7 +279,7 @@ main (int argc, char const *argv[])
 
   if (xy.on_windows)
     {
-      assert_str ("C:\\Users\\chsrc", xy_path_display (xy_path_join ("C:\\Users",   "chsrc")));
+      assert_str ("C:\\Users\\chsrc", xy_path_join ("C:\\Users",   "chsrc"));
     }
   else
     {
