@@ -254,9 +254,12 @@ txfu_write_temp_file (const wchar_t *target_file, const char *bytes, size_t len,
   bool ok = true;
   DWORD error = 0;
   size_t written = 0;
+  /* 每次最多写 64 KiB，避免将任意 size_t 长度直接截断为 WriteFile 的 DWORD。
+   * 该值只决定分块大小，文件总长度和内容不受限制。 */
+  const DWORD write_chunk_size = 64 * 1024;
   while (written < len)
     {
-      DWORD chunk = (DWORD) ((len - written) > 65536 ? 65536 : (len - written));
+      DWORD chunk = (DWORD) ((len - written) > write_chunk_size ? write_chunk_size : (len - written));
       DWORD n = 0;
       if (!WriteFile (handle, bytes + written, chunk, &n, NULL))
         {
