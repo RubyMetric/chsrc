@@ -325,9 +325,7 @@ txfu_stage (const FileUpdate_Plan_t *op, StagedFileUpdate_t *stage)
         }
       CloseHandle (access);
 
-      stage->target_file_w = target_file;
-      stage->target_file = xy_wstr_to_utf8 (target_file);
-      if (!stage->target_file) { errno = ENOMEM; goto done; }
+      stage->target_file = target_file;
 
       stage->has_id = true;
       stage->id.volume = info.dwVolumeSerialNumber;
@@ -336,7 +334,10 @@ txfu_stage (const FileUpdate_Plan_t *op, StagedFileUpdate_t *stage)
 
       char *current = NULL;
       size_t current_len = 0;
-      if (!xy_file_read_bytes (stage->target_file, &current, &current_len)) goto done;
+      char *target_utf8 = xy_wstr_to_utf8 (target_file);
+      bool read_ok = xy_file_read_bytes (target_utf8, &current, &current_len);
+      free (target_utf8);
+      if (!read_ok) goto done;
       bool same = current_len == op->old_len
                && (0 == current_len || 0 == memcmp (current, op->old_content, current_len));
       free (current);
@@ -344,15 +345,11 @@ txfu_stage (const FileUpdate_Plan_t *op, StagedFileUpdate_t *stage)
 
       if (!txfu_write_temp_file (target_file, op->new_content, op->new_len,
                                               true, info.dwFileAttributes,
-                                              &stage->tmp_file_to_replace_target_later_w)) goto done;
-      stage->tmp_file_to_replace_target_later = xy_wstr_to_utf8 (stage->tmp_file_to_replace_target_later_w);
-      if (!stage->tmp_file_to_replace_target_later) { errno = ENOMEM; goto done; }
+                                              &stage->tmp_file_to_replace_target_later)) goto done;
 
       if (!txfu_write_temp_file (target_file, op->old_content, op->old_len,
                                               true, info.dwFileAttributes,
-                                              &stage->target_backup_file_w)) goto done;
-      stage->target_backup_file = xy_wstr_to_utf8 (stage->target_backup_file_w);
-      if (!stage->target_backup_file) { errno = ENOMEM; goto done; }
+                                              &stage->target_backup_file)) goto done;
     }
   else
     {
@@ -423,14 +420,10 @@ txfu_stage (const FileUpdate_Plan_t *op, StagedFileUpdate_t *stage)
       free (parent_final);
       free (full);
 
-      stage->target_file_w = target_file;
-      stage->target_file = xy_wstr_to_utf8 (target_file);
-      if (!stage->target_file) { errno = ENOMEM; goto done; }
+      stage->target_file = target_file;
 
       if (!txfu_write_temp_file (target_file, op->new_content, op->new_len,
-                                              false, 0, &stage->tmp_file_to_replace_target_later_w)) goto done;
-      stage->tmp_file_to_replace_target_later = xy_wstr_to_utf8 (stage->tmp_file_to_replace_target_later_w);
-      if (!stage->tmp_file_to_replace_target_later) { errno = ENOMEM; goto done; }
+                                              false, 0, &stage->tmp_file_to_replace_target_later)) goto done;
     }
   ok = true;
 
@@ -452,8 +445,8 @@ static bool
 txfu_commit (StagedFileUpdate_t *stage, const FileUpdate_Plan_t *op)
 {
   BOOL ok = op->existed
-    ? txfu_replace (stage->target_file_w, stage->tmp_file_to_replace_target_later_w)
-    : MoveFileExW (stage->tmp_file_to_replace_target_later_w, stage->target_file_w, MOVEFILE_WRITE_THROUGH);
+    ? txfu_replace (stage->target_file, stage->tmp_file_to_replace_target_later)
+    : MoveFileExW (stage->tmp_file_to_replace_target_later, stage->target_file, MOVEFILE_WRITE_THROUGH);
   if (!ok)
     {
       txfu_seterrno (GetLastError ());
@@ -461,8 +454,6 @@ txfu_commit (StagedFileUpdate_t *stage, const FileUpdate_Plan_t *op)
     }
   free (stage->tmp_file_to_replace_target_later);
   stage->tmp_file_to_replace_target_later = NULL;
-  free (stage->tmp_file_to_replace_target_later_w);
-  stage->tmp_file_to_replace_target_later_w = NULL;
   return true;
 }
 
@@ -471,8 +462,8 @@ static bool
 txfu_rollback (StagedFileUpdate_t *stage, const FileUpdate_Plan_t *op)
 {
   BOOL ok = op->existed
-    ? txfu_replace (stage->target_file_w, stage->target_backup_file_w)
-    : DeleteFileW (stage->target_file_w);
+    ? txfu_replace (stage->target_file, stage->target_backup_file)
+    : DeleteFileW (stage->target_file);
   if (!ok)
     {
       txfu_seterrno (GetLastError ());
@@ -482,24 +473,32 @@ txfu_rollback (StagedFileUpdate_t *stage, const FileUpdate_Plan_t *op)
     {
       free (stage->target_backup_file);
       stage->target_backup_file = NULL;
-      free (stage->target_backup_file_w);
-      stage->target_backup_file_w = NULL;
     }
   return true;
+}
+
+
+/**
+ * 返回供错误消息显示的 UTF-8 恢复路径。
+ *
+ * @param stage 回滚失败的暂存项；有备份时优先使用备份路径
+ * @return 调用方负责 free 的路径
+ */
+static char *
+txfu_recovery_path (const StagedFileUpdate_t *stage)
+{
+  return xy_wstr_to_utf8 (stage->target_backup_file ? stage->target_backup_file : stage->target_file);
 }
 
 
 static void
 txfu_discard (StagedFileUpdate_t *stage)
 {
-  if (stage->tmp_file_to_replace_target_later_w) DeleteFileW (stage->tmp_file_to_replace_target_later_w);
-  if (stage->target_backup_file_w && !stage->need_to_keep_backup_file) DeleteFileW (stage->target_backup_file_w);
+  if (stage->tmp_file_to_replace_target_later) DeleteFileW (stage->tmp_file_to_replace_target_later);
+  if (stage->target_backup_file && !stage->need_to_keep_backup_file) DeleteFileW (stage->target_backup_file);
   free (stage->target_file);
   free (stage->tmp_file_to_replace_target_later);
   free (stage->target_backup_file);
-  free (stage->target_file_w);
-  free (stage->tmp_file_to_replace_target_later_w);
-  free (stage->target_backup_file_w);
 }
 
 
@@ -509,10 +508,10 @@ txfu_discard (StagedFileUpdate_t *stage)
 static FileUpdateIdentity_t
 txfu_identity (const StagedFileUpdate_t *a, const StagedFileUpdate_t *b)
 {
-  if (a->target_file_w && b->target_file_w)
+  if (a->target_file && b->target_file)
     {
-      int result = CompareStringOrdinal (a->target_file_w, -1, b->target_file_w, -1, TRUE);
-      bool same_path = 0 == result ? 0 == _wcsicmp (a->target_file_w, b->target_file_w)
+      int result = CompareStringOrdinal (a->target_file, -1, b->target_file, -1, TRUE);
+      bool same_path = 0 == result ? 0 == _wcsicmp (a->target_file, b->target_file)
                                    : CSTR_EQUAL == result;
       if (same_path) return FileUpdate_SamePath;
     }
