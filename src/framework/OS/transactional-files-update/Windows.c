@@ -119,7 +119,6 @@ static bool
 txfu_create_parent_dirs (const wchar_t *path)
 {
   wchar_t *dir = _wcsdup (path);
-  if (!dir) { errno = ENOMEM; return false; }
 
   wchar_t *slash = wcsrchr (dir, L'\\');
   if (!slash) { free (dir); return true; }
@@ -190,7 +189,6 @@ txfu_make_temp (const wchar_t *target_file, HANDLE *out_handle, wchar_t **out_pa
   for (int i = 0; i < 16; i++)
     {
       wchar_t *candidate = _wcsdup (pattern);
-      if (!candidate) { free (pattern); errno = ENOMEM; return false; }
       if (0 != _wmktemp_s (candidate, wcslen (candidate) + 1))
         {
           free (candidate);
@@ -290,10 +288,9 @@ static bool
 txfu_stage (const FileUpdate_Plan_t *op, StagedFileUpdate_t *stage)
 {
   char *norm = xy_normalize_path (op->norm_path);
-  if (!norm) { errno = ENOMEM; return false; }
   wchar_t *wnorm = xy_utf8_to_wstr (norm);
   free (norm);
-  if (!wnorm) { errno = ENOMEM; return false; }
+  if (!wnorm) { errno = EINVAL; return false; }
 
   bool ok = false;
   if (op->existed)
@@ -378,7 +375,6 @@ txfu_stage (const FileUpdate_Plan_t *op, StagedFileUpdate_t *stage)
       if (!full) goto done;
 
       wchar_t *parent = _wcsdup (full);
-      if (!parent) { free (full); errno = ENOMEM; goto done; }
       wchar_t *slash = wcsrchr (parent, L'\\');
       size_t base_off = slash ? (size_t) (slash - parent) + 1 : 0;
       const wchar_t *base = full + base_off;
