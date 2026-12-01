@@ -102,7 +102,7 @@ txfu_final_path (const wchar_t *path, BY_HANDLE_FILE_INFORMATION *out_info)
 static wchar_t *
 txfu_full_path (const wchar_t *path)
 {
-  wchar_t *ret = _xy_win_full_path (path);
+  wchar_t *ret = xy_win_to_full_path (path);
   if (!ret)
     txfu_seterrno (GetLastError ());
   return ret;
