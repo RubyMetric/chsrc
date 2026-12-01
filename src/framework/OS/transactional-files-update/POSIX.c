@@ -6,7 +6,7 @@
  * Contributors  : @ccmywish
  *               |
  * Created On    : <2026-11-12>
- * Last Modified : <2026-11-13>
+ * Last Modified : <2026-12-01>
  *
  * POSIX 后端：Linux、macOS、BSD 共用 mkstemp/rename/link 暂存与提交流程。
  * 三者均保留目标属主和权限位；Linux 上额外尽力复制 ACL 等扩展属性。
@@ -72,7 +72,9 @@ txfu_create_parent_dirs (const char *path)
   if (ok)
     {
       struct stat st;
-      /* 同名路径可能是普通文件，mkdir 的 EEXIST 不能直接当作成功。 */
+      /**
+       * 同名路径可能是普通文件，mkdir 的 EEXIST 不能直接当作成功。
+       */
       if (0 != stat (dir, &st) || !S_ISDIR (st.st_mode))
         {
           ok = false;
@@ -133,7 +135,9 @@ txfu_copy_xattrs (const char *from, int fd)
 
   for (char *name = names; name < names + got; name += strlen (name) + 1)
     {
-      /* 默认 ACL 只对目录有意义，普通文件的 ACL 位于 system.posix_acl_access。 */
+      /**
+       * 默认 ACL 只对目录有意义，普通文件的 ACL 位于 system.posix_acl_access。
+       */
       if (0 == strcmp (name, "system.posix_acl_default")) continue;
 
       ssize_t value_size = getxattr (from, name, NULL, 0);
@@ -171,7 +175,9 @@ txfu_write_temp_file (const char *target_file, const char *original_path,
 {
   char *dir = txfu_get_parent_dir (target_file);
 
-  /* 临时文件名只取固定短名，避免受目标 basename 的 NAME_MAX 限制。 */
+  /**
+   * 临时文件名只取固定短名，避免受目标 basename 的 NAME_MAX 限制。
+   */
   char *path = xy_path_join (dir, ".chsrc-XXXXXX");
   free (dir);
 
@@ -190,8 +196,10 @@ txfu_write_temp_file (const char *target_file, const char *original_path,
     }
   else
     {
-      /* 与普通配置文件的创建方式保持一致：/etc/environment 必须能被
-       * 登录会话读取。本 CLI 为单线程，读取并恢复 umask 不会产生竞争。 */
+      /**
+       * 与普通配置文件的创建方式保持一致：/etc/environment 必须能被
+       * 登录会话读取。本 CLI 为单线程，读取并恢复 umask 不会产生竞争。
+       */
       mode_t mask = umask (0);
       umask (mask);
       ok = 0 == fchmod (fd, 0666 & ~mask);
@@ -210,7 +218,10 @@ txfu_write_temp_file (const char *target_file, const char *original_path,
 
   errno = 0;
   ok = 0 == len || len == fwrite (bytes, 1, len, fp);
-  if (!ok && 0 == errno) errno = EIO;   /* 短写时 fwrite 可能不设置 errno。 */
+  /**
+   * 短写时 fwrite 可能不设置 errno。
+   */
+  if (!ok && 0 == errno) errno = EIO;
   if (ok) ok = 0 == fflush (fp);
   if (ok) ok = 0 == fsync (fd);
   int err = errno;
@@ -250,8 +261,10 @@ txfu_stage (const FileUpdate_Plan_t *op, StagedFileUpdate_t *stage)
       if (!stage->target_file) goto done;
       if (0 != stat (stage->target_file, &st)) goto done;
       if (!S_ISREG (st.st_mode)) { errno = EINVAL; goto done; }
-      /* access() 按真实 UID 判断，root 或 ACL 场景可能偏乐观；这里只作为
-       * 尽早失败的前置检查，最终权限由临时文件写入与替换决定。 */
+      /**
+       * access() 按真实 UID 判断，root 或 ACL 场景可能偏乐观；这里只作为
+       * 尽早失败的前置检查，最终权限由临时文件写入与替换决定。
+       */
       if (0 != access (stage->target_file, W_OK)) goto done;
 
       char *current = NULL;
@@ -269,7 +282,9 @@ txfu_stage (const FileUpdate_Plan_t *op, StagedFileUpdate_t *stage)
     }
   else
     {
-      /* 不替换悬空符号链接，也不替换计划生成后才出现的路径。 */
+      /**
+       * 不替换悬空符号链接，也不替换计划生成后才出现的路径。
+       */
       if (0 == lstat (norm, &st)) { errno = EEXIST; goto done; }
       if (ENOENT != errno) goto done;
       if (!txfu_create_parent_dirs (norm)) goto done;
@@ -326,24 +341,32 @@ txfu_commit (StagedFileUpdate_t *stage, const FileUpdate_Plan_t *op)
     }
   else
     {
-      /* 目标可能在计划生成后被其他程序创建。Win32 后端的 MoveFileExW 不带
-       * REPLACE_EXISTING，会拒绝覆盖；这里用 link 取得同样的不覆盖语义。 */
+      /**
+       * 目标可能在计划生成后被其他程序创建。Win32 后端的 MoveFileExW 不带
+       * REPLACE_EXISTING，会拒绝覆盖；这里用 link 取得同样的不覆盖语义。
+       */
       if (0 != link (stage->tmp_file_to_replace_target_later, stage->target_file))
         {
           int err = errno;
-          /* 无法保证“不覆盖”时失败，不能退回会覆盖其他程序新文件的 rename。 */
+          /**
+           * 无法保证“不覆盖”时失败，不能退回会覆盖其他程序新文件的 rename。
+           */
           errno = err;
           return false;
         }
       else if (0 != unlink (stage->tmp_file_to_replace_target_later))
         {
-          /* 目标已建立、提交已经生效；临时名留给 discard 再清理一次。 */
+          /**
+           * 目标已建立、提交已经生效；临时名留给 discard 再清理一次。
+           */
           txfu_sync_parent_dir (stage->target_file);
           return true;
         }
     }
 
-  /* 提交成功后清空指针，避免 discard 误删已不存在的临时路径。 */
+  /**
+   * 提交成功后清空指针，避免 discard 误删已不存在的临时路径。
+   */
   free (stage->tmp_file_to_replace_target_later);
   stage->tmp_file_to_replace_target_later = NULL;
   txfu_sync_parent_dir (stage->target_file);
