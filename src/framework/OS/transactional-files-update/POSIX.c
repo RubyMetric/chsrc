@@ -245,8 +245,8 @@ txfu_stage (const FileUpdate_Plan_t *op, StagedFileUpdate_t *stage)
 
       original = &st;
       stage->has_id = true;
-      stage->dev = st.st_dev;
-      stage->ino = st.st_ino;
+      stage->id.dev = st.st_dev;
+      stage->id.ino = st.st_ino;
     }
   else
     {
@@ -363,7 +363,7 @@ txfu_identity (const StagedFileUpdate_t *a, const StagedFileUpdate_t *b)
   if (a->target_file && b->target_file && xy_streql (a->target_file, b->target_file))
     return FileUpdate_SamePath;
 
-  if (a->has_id && b->has_id && a->dev == b->dev && a->ino == b->ino)
+  if (a->has_id && b->has_id && a->id.dev == b->id.dev && a->id.ino == b->id.ino)
     return FileUpdate_SameFile;
 
   return FileUpdate_Different;
