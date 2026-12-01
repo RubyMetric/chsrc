@@ -31,7 +31,6 @@ static char *
 txfu_get_parent_dir (const char *target_file)
 {
   char *dir = xy_parent_dir (target_file);
-  if (!dir) return NULL;
 
   if ('\0' == *dir)
     {
@@ -51,7 +50,6 @@ static bool
 txfu_create_parent_dirs (const char *path)
 {
   char *dir = txfu_get_parent_dir (path);
-  if (!dir) { errno = ENOMEM; return false; }
 
   for (char *p = dir + 1; *p; p++)
     {
@@ -85,7 +83,6 @@ static void
 txfu_sync_parent_dir (const char *target_file)
 {
   char *dir = txfu_get_parent_dir (target_file);
-  if (!dir) return;
 
   int flags = O_RDONLY;
 #ifdef O_DIRECTORY
@@ -111,8 +108,7 @@ txfu_copy_xattrs (const char *from, int fd)
   ssize_t size = listxattr (from, NULL, 0);
   if (size <= 0) return;
 
-  char *names = malloc ((size_t) size);
-  if (!names) return;
+  char *names = xy_malloc0 ((size_t) size);
 
   ssize_t got = listxattr (from, names, size);
   if (got < 0) { free (names); return; }
@@ -125,8 +121,7 @@ txfu_copy_xattrs (const char *from, int fd)
       ssize_t value_size = getxattr (from, name, NULL, 0);
       if (value_size <= 0) continue;
 
-      void *value = malloc ((size_t) value_size);
-      if (!value) continue;
+      void *value = xy_malloc0 ((size_t) value_size);
 
       if (getxattr (from, name, value, (size_t) value_size) == value_size)
         (void) fsetxattr (fd, name, value, (size_t) value_size, 0);
@@ -154,12 +149,10 @@ txfu_write_temp_file (const char *target_file, const char *original_path,
                              const char *bytes, size_t len, const struct stat *original)
 {
   char *dir = txfu_get_parent_dir (target_file);
-  if (!dir) { errno = ENOMEM; return NULL; }
 
   /* 临时文件名只取固定短名，避免受目标 basename 的 NAME_MAX 限制。 */
   char *path = xy_path_join (dir, ".chsrc-XXXXXX");
   free (dir);
-  if (!path) { errno = ENOMEM; return NULL; }
 
   int fd = mkstemp (path);
   if (fd < 0) { free (path); return NULL; }
@@ -219,7 +212,6 @@ static bool
 txfu_stage (const FileUpdate_Plan_t *op, StagedFileUpdate_t *stage)
 {
   char *norm = xy_normalize_path (op->norm_path);
-  if (!norm) { errno = ENOMEM; return false; }
 
   bool ok = false;
   struct stat st;
@@ -256,7 +248,6 @@ txfu_stage (const FileUpdate_Plan_t *op, StagedFileUpdate_t *stage)
       if (!txfu_create_parent_dirs (norm)) goto done;
 
       char *dir = txfu_get_parent_dir (norm);
-      if (!dir) { errno = ENOMEM; goto done; }
       char *resolved = realpath (dir, NULL);
       free (dir);
       if (!resolved) goto done;
@@ -271,7 +262,6 @@ txfu_stage (const FileUpdate_Plan_t *op, StagedFileUpdate_t *stage)
         }
       stage->target_file = xy_path_join (resolved, base);
       free (resolved);
-      if (!stage->target_file) { errno = ENOMEM; goto done; }
     }
 
   stage->tmp_file_to_replace_target_later = txfu_write_temp_file (
