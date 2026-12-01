@@ -493,7 +493,7 @@ static void
 txfu_discard (StagedFileUpdate_t *stage)
 {
   if (stage->tmp_file_to_replace_target_later_w) DeleteFileW (stage->tmp_file_to_replace_target_later_w);
-  if (stage->target_backup_file_w && !stage->keep_rollback) DeleteFileW (stage->target_backup_file_w);
+  if (stage->target_backup_file_w && !stage->need_to_keep_backup_file) DeleteFileW (stage->target_backup_file_w);
   free (stage->target_file);
   free (stage->tmp_file_to_replace_target_later);
   free (stage->target_backup_file);
