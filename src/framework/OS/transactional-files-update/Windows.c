@@ -330,9 +330,9 @@ txfu_stage (const FileUpdate_Plan_t *op, StagedFileUpdate_t *stage)
       if (!stage->target_file) { errno = ENOMEM; goto done; }
 
       stage->has_id = true;
-      stage->volume = info.dwVolumeSerialNumber;
-      stage->index_high = info.nFileIndexHigh;
-      stage->index_low = info.nFileIndexLow;
+      stage->id.volume = info.dwVolumeSerialNumber;
+      stage->id.index_high = info.nFileIndexHigh;
+      stage->id.index_low = info.nFileIndexLow;
 
       char *current = NULL;
       size_t current_len = 0;
@@ -518,9 +518,9 @@ txfu_identity (const StagedFileUpdate_t *a, const StagedFileUpdate_t *b)
     }
 
   if (a->has_id && b->has_id
-      && a->volume == b->volume
-      && a->index_high == b->index_high
-      && a->index_low == b->index_low)
+      && a->id.volume == b->id.volume
+      && a->id.index_high == b->id.index_high
+      && a->id.index_low == b->id.index_low)
     return FileUpdate_SameFile;
 
   return FileUpdate_Different;

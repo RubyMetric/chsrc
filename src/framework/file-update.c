@@ -57,6 +57,23 @@ FileUpdate_Plan_t;
 static int FileUpdate_Test_Fail_Commit = -1;
 #endif
 
+#ifdef XY_Build_On_Windows
+typedef struct FileID_Windows_t
+{
+  DWORD volume;
+  DWORD index_high;
+  DWORD index_low;
+}
+FileID_Windows_t;
+#else
+typedef struct FileID_POSIX_t
+{
+  dev_t dev;
+  ino_t ino;
+}
+FileID_POSIX_t;
+#endif
+
 typedef struct StagedFileUpdate_t
 {
   char *target_file;
@@ -65,18 +82,19 @@ typedef struct StagedFileUpdate_t
   bool  is_committed;
   bool  need_to_keep_backup_file;
   bool  duplicate;
-  /* has_id 与平台 id 用于识别硬链接；新建文件没有 id。 */
+  /**
+   * id 是文件系统用于识别文件的标识：POSIX 下为设备号和 inode，
+   * Windows 下为卷序列号和文件索引，用于判断不同路径是否为同一文件的硬链接。
+   * 新建文件在暂存时尚无目标文件 ID，has_id 保持为 false。
+   */
   bool  has_id;
 #ifdef XY_Build_On_Windows
-  DWORD    volume;
-  DWORD    index_high;
-  DWORD    index_low;
+  FileID_Windows_t id;
   wchar_t *target_file_w;
   wchar_t *tmp_file_to_replace_target_later_w;
   wchar_t *target_backup_file_w;
 #else
-  dev_t    dev;
-  ino_t    ino;
+  FileID_POSIX_t id;
 #endif
 }
 StagedFileUpdate_t;
