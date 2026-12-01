@@ -91,7 +91,7 @@ txfu_is_content_changed (const FileUpdate_Plan_t *op)
 #ifdef XY_Build_On_Windows
 #include "file-update-win32.c"
 #else
-#include "file-update-posix.c"
+#include "OS/transactional-files-update/POSIX.c"
 #endif
 
 /* 暂存完成后若进程被 exit() 终止（例如备份命令失败会直接退出），临时文件
