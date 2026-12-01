@@ -117,7 +117,7 @@ file_update_cleanup_active_stages (void)
  * 目标若为硬链接，只会重建其中一条目录项，其余链接仍指向旧内容。
  * 平台后端负责保留符号链接及权限/ACL；复核快照不能消除外部写入竞态。 */
 static TxFilesUpdate_Result_t
-chsrc_update_files (const FileUpdate_Plan_t *ops, size_t count, char **out_err)
+chsrc_update_files_transactionally (const FileUpdate_Plan_t *ops, size_t count, char **out_err)
 {
   if (out_err) *out_err = NULL;
   if (count > 0 && !ops)
