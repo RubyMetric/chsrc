@@ -6,7 +6,7 @@
  * Contributors  : @ccmywish
  *               |
  * Created On    : <2026-10-28>
- * Last Modified : <2026-11-13>
+ * Last Modified : <2026-12-01>
  *
  * 文件更新统一入口；按平台包含 POSIX 或 Win32 后端。
  * 本层只处理字节，不解释配置语法、镜像地址或管理区块。
@@ -26,7 +26,9 @@ typedef enum TxFilesUpdate_Result_t
 }
 TxFilesUpdate_Result_t;
 
-/* 两个暂存项的关系：路径相同可直接合并，inode 相同只能用于冲突检测。 */
+/**
+ * 两个暂存项的关系：路径相同可直接合并，inode 相同只能用于冲突检测。
+ */
 typedef enum FileUpdateIdentity_t
 {
   FileUpdate_Different,
@@ -35,10 +37,12 @@ typedef enum FileUpdateIdentity_t
 }
 FileUpdateIdentity_t;
 
-/* 路径与缓冲区均由调用方持有，提交完成前不得修改或释放。
+/**
+ * 路径与缓冲区均由调用方持有，提交完成前不得修改或释放。
  * norm_path 是平台相关路径；长度不包含用于方便文本处理的尾部 NUL。
  * 已有文件的新内容为空时截断文件；不存在且新内容为空时不创建文件。
- * 不提供删除文件操作，也不负责判断某条配置是否由 chsrc 管理。 */
+ * 不提供删除文件操作，也不负责判断某条配置是否由 chsrc 管理。
+ */
 typedef struct FileUpdate_Plan_t
 {
   const char *display_path;
@@ -52,8 +56,10 @@ typedef struct FileUpdate_Plan_t
 FileUpdate_Plan_t;
 
 #ifdef CHSRC_TESTING
-/* 仅测试构建可用：把批次中下标等于该值的提交强制判为失败，用于验证回滚；
- * -1 表示不注入。测试在调用前设为目标下标，验证完成后立即恢复为 -1。 */
+/**
+ * 仅测试构建可用：把批次中下标等于该值的提交强制判为失败，用于验证回滚；
+ * -1 表示不注入。测试在调用前设为目标下标，验证完成后立即恢复为 -1。
+ */
 static int FileUpdate_Test_Fail_Commit = -1;
 #endif
 
@@ -121,9 +127,11 @@ txfu_is_content_changed (const FileUpdate_Plan_t *op)
 #include "OS/transactional-files-update/POSIX.c"
 #endif
 
-/* 暂存完成后若进程被 exit() 终止（例如备份命令失败会直接退出），临时文件
+/**
+ * 暂存完成后若进程被 exit() 终止（例如备份命令失败会直接退出），临时文件
  * 不应留在用户目录里；这里记录当前批次，退出时复用各后端的 discard 清理。
- * 单线程模型：同一时刻只有一个批次处于暂存状态。 */
+ * 单线程模型：同一时刻只有一个批次处于暂存状态。
+ */
 static StagedFileUpdate_t *FileUpdate_Active_Stages = NULL;
 static size_t FileUpdate_Active_Count = 0;
 static bool FileUpdate_Exit_Hook_Installed = false;
@@ -194,7 +202,9 @@ chsrc_update_files_transactionally (const FileUpdate_Plan_t *ops, size_t count, 
   StagedFileUpdate_t *stages = xy_malloc0 (count * sizeof (StagedFileUpdate_t));
   if (!FileUpdate_Exit_Hook_Installed)
     {
-      /* 批次结束时指针会复位，正常退出时钩子不会访问已释放的内存。 */
+      /**
+       * 批次结束时指针会复位，正常退出时钩子不会访问已释放的内存。
+       */
       atexit (txfu_cleanup_active_stages);
       FileUpdate_Exit_Hook_Installed = true;
     }
@@ -211,8 +221,10 @@ chsrc_update_files_transactionally (const FileUpdate_Plan_t *ops, size_t count, 
       if (!txfu_is_content_changed (&ops[i])) continue;
       if (!txfu_stage (&ops[i], &stages[i]))
         { failed = i; err = errno; ok = false; break; }
-      /* Shell 启动文件可能互为符号链接：相同更新合并，冲突更新拒绝。
-       * 硬链接解析出的路径不同但 inode 相同，必须分别提交，否则会漏写。 */
+      /**
+       * Shell 启动文件可能互为符号链接：相同更新合并，冲突更新拒绝。
+       * 硬链接解析出的路径不同但 inode 相同，必须分别提交，否则会漏写。
+       */
       for (size_t j = 0; j < i; j++)
         {
           FileUpdateIdentity_t identity = txfu_identity (&stages[j], &stages[i]);
@@ -233,7 +245,9 @@ chsrc_update_files_transactionally (const FileUpdate_Plan_t *ops, size_t count, 
       if (!ok) break;
     }
 
-  /* 先完成全部暂存与备份，再开始写入第一个目标文件。 */
+  /**
+   * 先完成全部暂存与备份，再开始写入第一个目标文件。
+   */
   if (ok)
     {
       for (size_t i = 0; i < count; i++)

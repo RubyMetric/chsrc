@@ -1892,6 +1892,9 @@ xy_dir_exist (const char *path)
 /**
  * @brief 将宽字符路径展开为绝对路径，并消除其中的 . 与 ..
  *
+ * @param path 待展开的宽字符路径
+ * @return 调用方负责 free 的绝对路径；失败返回 NULL
+ *
  * @note 失败时返回 NULL，同时保留 GetLastError() 供调用方映射为 errno
  *
  * @memory SAFE
