@@ -59,9 +59,9 @@ static int FileUpdate_Test_Fail_Commit = -1;
 
 typedef struct StagedFileUpdate_t
 {
-  char *target;
-  char *replacement;
-  char *rollback;
+  char *target_file;
+  char *tmp_file_to_replace_target_later;
+  char *target_backup_file;
   bool  committed;
   bool  keep_rollback;
   bool  duplicate;
@@ -71,9 +71,9 @@ typedef struct StagedFileUpdate_t
   DWORD    volume;
   DWORD    index_high;
   DWORD    index_low;
-  wchar_t *target_w;
-  wchar_t *replacement_w;
-  wchar_t *rollback_w;
+  wchar_t *target_file_w;
+  wchar_t *tmp_file_to_replace_target_later_w;
+  wchar_t *target_backup_file_w;
 #else
   dev_t    dev;
   ino_t    ino;
@@ -221,7 +221,7 @@ chsrc_update_files_transactionally (const FileUpdate_Plan_t *ops, size_t count, 
               stages[i].keep_rollback = true;
               char *recover = xy_2strcat (
                 ENGLISH ? "Rollback failed; recover using backup: " : "回滚失败，请使用备份恢复: ",
-                stages[i].rollback ? stages[i].rollback : stages[i].target);
+                stages[i].target_backup_file ? stages[i].target_backup_file : stages[i].target_file);
               chsrc_error2 (recover);
               free (recover);
             }

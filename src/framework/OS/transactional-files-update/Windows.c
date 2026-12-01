@@ -183,11 +183,11 @@ txfu_create_parent_dirs (const wchar_t *path)
  * 其他进程刚创建的文件，命名冲突时重新生成。前导点与 POSIX 后端一致，
  * 便于用户和测试识别残留的临时文件。 */
 static bool
-txfu_make_temp (const wchar_t *target, HANDLE *out_handle, wchar_t **out_path)
+txfu_make_temp (const wchar_t *target_file, HANDLE *out_handle, wchar_t **out_path)
 {
-  size_t len = wcslen (target);
+  size_t len = wcslen (target_file);
   wchar_t *pattern = xy_malloc0 ((len + 16) * sizeof (wchar_t));
-  wcscpy (pattern, target);
+  wcscpy (pattern, target_file);
   wchar_t *slash = wcsrchr (pattern, L'\\');
   if (!slash) { free (pattern); errno = EINVAL; return false; }
   slash[1] = L'\0';
@@ -230,14 +230,14 @@ txfu_make_temp (const wchar_t *target, HANDLE *out_handle, wchar_t **out_path)
 
 /* 写入并 FlushFileBuffers；已有文件复制目标属性，ACL 由 ReplaceFileW 合并。 */
 static bool
-txfu_write_temp_file (const wchar_t *target, const char *bytes, size_t len,
+txfu_write_temp_file (const wchar_t *target_file, const char *bytes, size_t len,
                                    bool preserve_attrs, DWORD attrs, wchar_t **out_path)
 {
   *out_path = NULL;
 
   HANDLE handle;
   wchar_t *path;
-  if (!txfu_make_temp (target, &handle, &path)) return false;
+  if (!txfu_make_temp (target_file, &handle, &path)) return false;
 
   bool ok = true;
   DWORD error = 0;
@@ -305,29 +305,29 @@ txfu_stage (const FileUpdate_Plan_t *op, StagedFileUpdate_t *stage)
   if (op->existed)
     {
       BY_HANDLE_FILE_INFORMATION info;
-      wchar_t *target = txfu_final_path (wnorm, &info);
-      if (!target) goto done;
+      wchar_t *target_file = txfu_final_path (wnorm, &info);
+      if (!target_file) goto done;
       if (info.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)
         {
           errno = EINVAL;
-          free (target);
+          free (target_file);
           goto done;
         }
 
-      HANDLE access = CreateFileW (target, GENERIC_WRITE,
+      HANDLE access = CreateFileW (target_file, GENERIC_WRITE,
                                    FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
                                    NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
       if (INVALID_HANDLE_VALUE == access)
         {
           txfu_seterrno (GetLastError ());
-          free (target);
+          free (target_file);
           goto done;
         }
       CloseHandle (access);
 
-      stage->target_w = target;
-      stage->target = xy_wstr_to_utf8 (target);
-      if (!stage->target) { errno = ENOMEM; goto done; }
+      stage->target_file_w = target_file;
+      stage->target_file = xy_wstr_to_utf8 (target_file);
+      if (!stage->target_file) { errno = ENOMEM; goto done; }
 
       stage->has_id = true;
       stage->volume = info.dwVolumeSerialNumber;
@@ -336,23 +336,23 @@ txfu_stage (const FileUpdate_Plan_t *op, StagedFileUpdate_t *stage)
 
       char *current = NULL;
       size_t current_len = 0;
-      if (!xy_file_read_bytes (stage->target, &current, &current_len)) goto done;
+      if (!xy_file_read_bytes (stage->target_file, &current, &current_len)) goto done;
       bool same = current_len == op->old_len
                && (0 == current_len || 0 == memcmp (current, op->old_content, current_len));
       free (current);
       if (!same) { errno = EAGAIN; goto done; }
 
-      if (!txfu_write_temp_file (target, op->new_content, op->new_len,
+      if (!txfu_write_temp_file (target_file, op->new_content, op->new_len,
                                               true, info.dwFileAttributes,
-                                              &stage->replacement_w)) goto done;
-      stage->replacement = xy_wstr_to_utf8 (stage->replacement_w);
-      if (!stage->replacement) { errno = ENOMEM; goto done; }
+                                              &stage->tmp_file_to_replace_target_later_w)) goto done;
+      stage->tmp_file_to_replace_target_later = xy_wstr_to_utf8 (stage->tmp_file_to_replace_target_later_w);
+      if (!stage->tmp_file_to_replace_target_later) { errno = ENOMEM; goto done; }
 
-      if (!txfu_write_temp_file (target, op->old_content, op->old_len,
+      if (!txfu_write_temp_file (target_file, op->old_content, op->old_len,
                                               true, info.dwFileAttributes,
-                                              &stage->rollback_w)) goto done;
-      stage->rollback = xy_wstr_to_utf8 (stage->rollback_w);
-      if (!stage->rollback) { errno = ENOMEM; goto done; }
+                                              &stage->target_backup_file_w)) goto done;
+      stage->target_backup_file = xy_wstr_to_utf8 (stage->target_backup_file_w);
+      if (!stage->target_backup_file) { errno = ENOMEM; goto done; }
     }
   else
     {
@@ -415,22 +415,22 @@ txfu_stage (const FileUpdate_Plan_t *op, StagedFileUpdate_t *stage)
       size_t parent_len = wcslen (parent_final);
       size_t base_len = wcslen (base);
       bool need_sep = parent_len > 0 && L'\\' != parent_final[parent_len - 1];
-      wchar_t *target = xy_malloc0 ((parent_len + (need_sep ? 1 : 0) + base_len + 1)
+      wchar_t *target_file = xy_malloc0 ((parent_len + (need_sep ? 1 : 0) + base_len + 1)
                                     * sizeof (wchar_t));
-      memcpy (target, parent_final, parent_len * sizeof (wchar_t));
-      if (need_sep) target[parent_len++] = L'\\';
-      memcpy (target + parent_len, base, (base_len + 1) * sizeof (wchar_t));
+      memcpy (target_file, parent_final, parent_len * sizeof (wchar_t));
+      if (need_sep) target_file[parent_len++] = L'\\';
+      memcpy (target_file + parent_len, base, (base_len + 1) * sizeof (wchar_t));
       free (parent_final);
       free (full);
 
-      stage->target_w = target;
-      stage->target = xy_wstr_to_utf8 (target);
-      if (!stage->target) { errno = ENOMEM; goto done; }
+      stage->target_file_w = target_file;
+      stage->target_file = xy_wstr_to_utf8 (target_file);
+      if (!stage->target_file) { errno = ENOMEM; goto done; }
 
-      if (!txfu_write_temp_file (target, op->new_content, op->new_len,
-                                              false, 0, &stage->replacement_w)) goto done;
-      stage->replacement = xy_wstr_to_utf8 (stage->replacement_w);
-      if (!stage->replacement) { errno = ENOMEM; goto done; }
+      if (!txfu_write_temp_file (target_file, op->new_content, op->new_len,
+                                              false, 0, &stage->tmp_file_to_replace_target_later_w)) goto done;
+      stage->tmp_file_to_replace_target_later = xy_wstr_to_utf8 (stage->tmp_file_to_replace_target_later_w);
+      if (!stage->tmp_file_to_replace_target_later) { errno = ENOMEM; goto done; }
     }
   ok = true;
 
@@ -442,9 +442,9 @@ done:
 
 /* 无法保留目标 ACL 时必须失败，不能以继承目录权限替代文件原有权限。 */
 static BOOL
-txfu_replace (const wchar_t *target, const wchar_t *replacement)
+txfu_replace (const wchar_t *target_file, const wchar_t *tmp_file_to_replace_target_later)
 {
-  return ReplaceFileW (target, replacement, NULL, 0, NULL, NULL);
+  return ReplaceFileW (target_file, tmp_file_to_replace_target_later, NULL, 0, NULL, NULL);
 }
 
 
@@ -452,17 +452,17 @@ static bool
 txfu_commit (StagedFileUpdate_t *stage, const FileUpdate_Plan_t *op)
 {
   BOOL ok = op->existed
-    ? txfu_replace (stage->target_w, stage->replacement_w)
-    : MoveFileExW (stage->replacement_w, stage->target_w, MOVEFILE_WRITE_THROUGH);
+    ? txfu_replace (stage->target_file_w, stage->tmp_file_to_replace_target_later_w)
+    : MoveFileExW (stage->tmp_file_to_replace_target_later_w, stage->target_file_w, MOVEFILE_WRITE_THROUGH);
   if (!ok)
     {
       txfu_seterrno (GetLastError ());
       return false;
     }
-  free (stage->replacement);
-  stage->replacement = NULL;
-  free (stage->replacement_w);
-  stage->replacement_w = NULL;
+  free (stage->tmp_file_to_replace_target_later);
+  stage->tmp_file_to_replace_target_later = NULL;
+  free (stage->tmp_file_to_replace_target_later_w);
+  stage->tmp_file_to_replace_target_later_w = NULL;
   return true;
 }
 
@@ -471,8 +471,8 @@ static bool
 txfu_rollback (StagedFileUpdate_t *stage, const FileUpdate_Plan_t *op)
 {
   BOOL ok = op->existed
-    ? txfu_replace (stage->target_w, stage->rollback_w)
-    : DeleteFileW (stage->target_w);
+    ? txfu_replace (stage->target_file_w, stage->target_backup_file_w)
+    : DeleteFileW (stage->target_file_w);
   if (!ok)
     {
       txfu_seterrno (GetLastError ());
@@ -480,10 +480,10 @@ txfu_rollback (StagedFileUpdate_t *stage, const FileUpdate_Plan_t *op)
     }
   if (op->existed)
     {
-      free (stage->rollback);
-      stage->rollback = NULL;
-      free (stage->rollback_w);
-      stage->rollback_w = NULL;
+      free (stage->target_backup_file);
+      stage->target_backup_file = NULL;
+      free (stage->target_backup_file_w);
+      stage->target_backup_file_w = NULL;
     }
   return true;
 }
@@ -492,14 +492,14 @@ txfu_rollback (StagedFileUpdate_t *stage, const FileUpdate_Plan_t *op)
 static void
 txfu_discard (StagedFileUpdate_t *stage)
 {
-  if (stage->replacement_w) DeleteFileW (stage->replacement_w);
-  if (stage->rollback_w && !stage->keep_rollback) DeleteFileW (stage->rollback_w);
-  free (stage->target);
-  free (stage->replacement);
-  free (stage->rollback);
-  free (stage->target_w);
-  free (stage->replacement_w);
-  free (stage->rollback_w);
+  if (stage->tmp_file_to_replace_target_later_w) DeleteFileW (stage->tmp_file_to_replace_target_later_w);
+  if (stage->target_backup_file_w && !stage->keep_rollback) DeleteFileW (stage->target_backup_file_w);
+  free (stage->target_file);
+  free (stage->tmp_file_to_replace_target_later);
+  free (stage->target_backup_file);
+  free (stage->target_file_w);
+  free (stage->tmp_file_to_replace_target_later_w);
+  free (stage->target_backup_file_w);
 }
 
 
@@ -509,10 +509,10 @@ txfu_discard (StagedFileUpdate_t *stage)
 static FileUpdateIdentity_t
 txfu_identity (const StagedFileUpdate_t *a, const StagedFileUpdate_t *b)
 {
-  if (a->target_w && b->target_w)
+  if (a->target_file_w && b->target_file_w)
     {
-      int result = CompareStringOrdinal (a->target_w, -1, b->target_w, -1, TRUE);
-      bool same_path = 0 == result ? 0 == _wcsicmp (a->target_w, b->target_w)
+      int result = CompareStringOrdinal (a->target_file_w, -1, b->target_file_w, -1, TRUE);
+      bool same_path = 0 == result ? 0 == _wcsicmp (a->target_file_w, b->target_file_w)
                                    : CSTR_EQUAL == result;
       if (same_path) return FileUpdate_SamePath;
     }
