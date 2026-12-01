@@ -172,20 +172,28 @@ txfu_create_parent_dirs (const wchar_t *path)
 }
 
 
-/* 在目标文件同目录生成 .chsrc-XXXXXX 临时文件；CREATE_NEW 保证不会覆盖
- * 其他进程刚创建的文件，命名冲突时重新生成。前导点与 POSIX 后端一致，
- * 便于用户和测试识别残留的临时文件。 */
+/**
+ * 在目标文件同目录创建 .chsrc-XXXXXX 临时文件。
+ * 文件名开头的点号与 POSIX 后端一致，便于识别并清理临时文件。
+ *
+ * @param target_file 目标文件的绝对路径
+ * @param out_handle 成功时接收可写句柄，调用方负责 CloseHandle
+ * @param out_path 成功时接收临时文件路径，调用方负责 free 及删除文件
+ * @return 成功返回 true；失败返回 false 并设置 errno，输出参数不变
+ */
 static bool
-txfu_make_temp (const wchar_t *target_file, HANDLE *out_handle, wchar_t **out_path)
+txfu_make_tmpfile_in_same_dir (const wchar_t *target_file, HANDLE *out_handle, wchar_t **out_path)
 {
-  size_t len = wcslen (target_file);
-  wchar_t *pattern = xy_malloc0 ((len + 16) * sizeof (wchar_t));
-  wcscpy (pattern, target_file);
-  wchar_t *slash = wcsrchr (pattern, L'\\');
-  if (!slash) { free (pattern); errno = EINVAL; return false; }
-  slash[1] = L'\0';
-  wcscat (pattern, L".chsrc-XXXXXX");
+  const wchar_t *slash = wcsrchr (target_file, L'\\');
+  if (!slash) { errno = EINVAL; return false; }
+  size_t dir_len = (size_t) (slash - target_file) + 1;
+  const wchar_t suffix[] = L".chsrc-XXXXXX";
+  /* 目录部分加完整后缀，sizeof suffix 已包含结尾 NUL。 */
+  wchar_t *pattern = xy_malloc0 (dir_len * sizeof (wchar_t) + sizeof suffix);
+  memcpy (pattern, target_file, dir_len * sizeof (wchar_t));
+  memcpy (pattern + dir_len, suffix, sizeof suffix);
 
+  /* 16 次是命名竞争的重试上限：容忍短暂冲突，同时避免持续竞争时无限循环。 */
   for (int i = 0; i < 16; i++)
     {
       wchar_t *candidate = _wcsdup (pattern);
@@ -196,6 +204,7 @@ txfu_make_temp (const wchar_t *target_file, HANDLE *out_handle, wchar_t **out_pa
           errno = EEXIST;
           return false;
         }
+      /* CREATE_NEW 保证不覆盖其他进程在生成名字后抢先创建的文件。 */
       HANDLE handle = CreateFileW (candidate, GENERIC_WRITE, 0, NULL, CREATE_NEW,
                                    FILE_ATTRIBUTE_NORMAL, NULL);
       if (INVALID_HANDLE_VALUE != handle)
@@ -229,7 +238,7 @@ txfu_write_temp_file (const wchar_t *target_file, const char *bytes, size_t len,
 
   HANDLE handle;
   wchar_t *path;
-  if (!txfu_make_temp (target_file, &handle, &path)) return false;
+  if (!txfu_make_tmpfile_in_same_dir (target_file, &handle, &path)) return false;
 
   bool ok = true;
   DWORD error = 0;
