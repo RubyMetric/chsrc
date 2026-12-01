@@ -57,6 +57,11 @@ jobs:
       - name: 检出代码
         uses: actions/checkout@v7
 
+      - name: 安装 CLI 测试所需的 Perl
+        run: |
+          brew install perl
+          echo "$(brew --prefix perl)/bin" >> "$GITHUB_PATH"
+
       - name: 测试构建与调试入口
         run: |
           make build bd
