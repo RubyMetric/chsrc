@@ -8,8 +8,9 @@
  * Created On    : <2026-11-12>
  * Last Modified : <2026-11-13>
  *
- * POSIX 后端：使用 mkstemp/rename 暂存并原子替换目标文件。
- * 保留目标属主与权限，Linux 上尽力复制 ACL 等扩展属性。
+ * POSIX 后端：Linux、macOS、BSD 共用 mkstemp/rename/link 暂存与提交流程。
+ * 三者均保留目标属主和权限位；Linux 上额外尽力复制 ACL 等扩展属性。
+ * macOS、BSD 的 ACL、扩展属性和文件标志尚未复制。
  * rename 后刷新父目录，尽可能保证替换在崩溃后仍然可见。
  * ------------------------------------------------------------*/
 
