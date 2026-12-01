@@ -63,7 +63,7 @@ typedef struct StagedFileUpdate_t
   char *tmp_file_to_replace_target_later;
   char *target_backup_file;
   bool  committed;
-  bool  keep_rollback;
+  bool  need_to_keep_backup_file;
   bool  duplicate;
   /* has_id 与平台 id 用于识别硬链接；新建文件没有 id。 */
   bool  has_id;
@@ -220,7 +220,7 @@ chsrc_update_files_transactionally (const FileUpdate_Plan_t *ops, size_t count, 
           if (!txfu_rollback (&stages[i], &ops[i]))
             {
               rollback_ok = false;
-              stages[i].keep_rollback = true;
+              stages[i].need_to_keep_backup_file = true;
               char *recover = xy_2strcat (
                 ENGLISH ? "Rollback failed; recover using backup: " : "回滚失败，请使用备份恢复: ",
                 stages[i].target_backup_file ? stages[i].target_backup_file : stages[i].target_file);
