@@ -885,6 +885,12 @@ chsrc_backup (const char *path)
   else if (xy.on_windows)
     {
 #ifdef XY_Build_On_Windows
+      /**
+       * 原先通过 cmd 的 copy 命令备份，保留实现供参考。
+       * /Y 表示覆盖，1>nul 隐藏“已复制 1 个文件”的输出。
+       * 现在直接使用 CopyFileW，使文件名中的 &、% 等字符保持字面值。
+       */
+      // cmd = xy_strcat (5, "copy /Y \"", norm_path, "\" \"", norm_path, ".bak\" 1>nul");
       char *backup = xy_2strcat (norm_path, ".bak");
       wchar_t *source_w = xy_utf8_to_wstr (norm_path);
       wchar_t *backup_w = xy_utf8_to_wstr (backup);
