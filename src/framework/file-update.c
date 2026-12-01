@@ -102,6 +102,12 @@ typedef struct StagedFileUpdate_t
 }
 StagedFileUpdate_t;
 
+/**
+ * 按长度和字节比较新旧内容，支持内嵌 NUL 的二进制文件。
+ *
+ * @param op 已通过参数校验的更新计划
+ * @return 内容不同返回 true；完全一致返回 false
+ */
 static bool
 txfu_is_content_changed (const FileUpdate_Plan_t *op)
 {
@@ -122,6 +128,9 @@ static StagedFileUpdate_t *FileUpdate_Active_Stages = NULL;
 static size_t FileUpdate_Active_Count = 0;
 static bool FileUpdate_Exit_Hook_Installed = false;
 
+/**
+ * 通过 atexit 清理当前批次尚未释放的暂存文件；同一进程同时只运行一个批次。
+ */
 static void
 txfu_cleanup_active_stages (void)
 {
@@ -132,11 +141,20 @@ txfu_cleanup_active_stages (void)
   FileUpdate_Active_Count = 0;
 }
 
-/* 全部内容由调用方预先生成。本层比较字节并复核旧快照，再暂存、备份、替换。
+/**
+ * 全部内容由调用方预先生成。本层比较字节并复核旧快照，再暂存、备份、替换。
  * 无变化时不写入、不备份；Dry Run 只显示将要修改的文件。
  * 每个文件原子替换，后续失败回滚已替换文件；不保证崩溃时的多文件原子性。
  * 目标若为硬链接，只会重建其中一条目录项，其余链接仍指向旧内容。
- * 平台后端负责保留符号链接及权限/ACL；复核快照不能消除外部写入竞态。 */
+ * 平台后端保留符号链接；权限及 ACL 的保留程度取决于平台。
+ * 复核快照不能消除外部写入竞态；chsrc_backup 失败沿用其退出进程的行为。
+ *
+ * @param ops 更新计划数组；count 为零时可为 NULL
+ * @param count 计划项数
+ * @param out_err 可为 NULL；失败时接收调用方负责 free 的错误说明，其余情况置 NULL
+ * @return 无变化返回 TxFilesUpdate_Unchanged；成功或 Dry Run 返回 TxFilesUpdate_OK；
+ *         参数、暂存或提交失败返回 TxFilesUpdate_Failed
+ */
 static TxFilesUpdate_Result_t
 chsrc_update_files_transactionally (const FileUpdate_Plan_t *ops, size_t count, char **out_err)
 {

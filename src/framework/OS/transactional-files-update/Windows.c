@@ -15,6 +15,11 @@
 
 #ifdef XY_Build_On_Windows
 
+/**
+ * 将 Windows 文件系统错误映射为统一入口使用的 errno。
+ *
+ * @param error 紧接失败的系统调用取得的 GetLastError() 值
+ */
 static void
 txfu_seterrno (DWORD error)
 {
@@ -47,11 +52,14 @@ txfu_seterrno (DWORD error)
 }
 
 
-/* 解析链接后的最终路径，并输出文件信息。
+/**
+ * 解析链接后的最终路径，并输出文件信息。
  * 将 API 返回的设备前缀还原为普通盘符或 UNC 路径。
+ *
  * @param path 目标路径
  * @param out_info 可为 NULL；非空时写入文件信息
- * @return 调用方负责 free 的宽字符路径；失败返回 NULL 并设置 errno */
+ * @return 调用方负责 free 的宽字符路径；失败返回 NULL 并设置 errno
+ */
 static wchar_t *
 txfu_final_path (const wchar_t *path, BY_HANDLE_FILE_INFORMATION *out_info)
 {
@@ -74,6 +82,7 @@ txfu_final_path (const wchar_t *path, BY_HANDLE_FILE_INFORMATION *out_info)
     }
   if (out_info) *out_info = info;
 
+  /* 512 个宽字符作为初始容量；不足时按 API 返回的实际需求扩容。 */
   DWORD cap = 512;
   wchar_t *buf = NULL;
   for (;;)
@@ -102,7 +111,12 @@ txfu_final_path (const wchar_t *path, BY_HANDLE_FILE_INFORMATION *out_info)
 }
 
 
-/* 复用 xy.h 的宽字符绝对路径实现，这里只补 errno 映射。 */
+/**
+ * 取得绝对路径并消除 . 和 ..，供新文件解析父目录。
+ *
+ * @param path 待展开的宽字符路径
+ * @return 调用方负责 free 的绝对路径；失败返回 NULL 并设置 errno
+ */
 static wchar_t *
 txfu_full_path (const wchar_t *path)
 {
@@ -113,8 +127,12 @@ txfu_full_path (const wchar_t *path)
 }
 
 
-/* 逐级创建 path 的父目录；已存在的目录视为成功。
- * 失败返回 false 并设置 errno。 */
+/**
+ * 逐级创建目标文件的父目录；已存在的目录视为成功。
+ *
+ * @param path 目标文件的绝对路径
+ * @return 父目录已存在或全部创建成功时返回 true；失败返回 false 并设置 errno
+ */
 static bool
 txfu_create_parent_dirs (const wchar_t *path)
 {
@@ -322,9 +340,15 @@ txfu_backup_target_file_in_same_dir (const wchar_t *target_file, const FileUpdat
 }
 
 
-/* 解析已有符号链接/重解析点，替换最终目标以保留链接本身；再把新内容与
+/**
+ * 解析已有符号链接/重解析点，替换最终目标以保留链接本身；再把新内容与
  * 回滚内容写入同目录临时文件。旧快照已被外部修改时以 EAGAIN 拒绝整批更新。
- * 记录卷序列号与文件索引，供重复检测识别硬链接。 */
+ * 记录卷序列号与文件索引，供重复检测识别硬链接。
+ *
+ * @param op 待暂存的单文件更新计划
+ * @param stage 已清零的暂存项；无论成功或失败，调用方最后均须调用 txfu_discard
+ * @return 成功返回 true；失败返回 false 并设置 errno
+ */
 static bool
 txfu_stage (const FileUpdate_Plan_t *op, StagedFileUpdate_t *stage)
 {
@@ -463,7 +487,13 @@ done:
 }
 
 
-/* 无法保留目标 ACL 时必须失败，不能以继承目录权限替代文件原有权限。 */
+/**
+ * 替换已有文件并保留目标 ACL；无法合并权限时让系统调用失败。
+ *
+ * @param target_file 已有目标文件
+ * @param tmp_file_to_replace_target_later 已写入并关闭的同目录临时文件
+ * @return 成功返回非零；失败返回零，调用方通过 GetLastError() 取得错误
+ */
 static BOOL
 txfu_replace (const wchar_t *target_file, const wchar_t *tmp_file_to_replace_target_later)
 {
@@ -471,6 +501,13 @@ txfu_replace (const wchar_t *target_file, const wchar_t *tmp_file_to_replace_tar
 }
 
 
+/**
+ * 提交暂存内容；已有文件原位替换，新文件拒绝覆盖后来出现的同名路径。
+ *
+ * @param stage 暂存完成的更新项，成功后清空已消耗的临时路径
+ * @param op 更新计划，existed 决定替换或新建
+ * @return 成功返回 true；失败返回 false 并设置 errno
+ */
 static bool
 txfu_commit (StagedFileUpdate_t *stage, const FileUpdate_Plan_t *op)
 {
@@ -488,6 +525,13 @@ txfu_commit (StagedFileUpdate_t *stage, const FileUpdate_Plan_t *op)
 }
 
 
+/**
+ * 恢复已提交的文件；已有文件换回旧快照，新建文件直接删除。
+ *
+ * @param stage 已提交的暂存项，成功后清空已消耗的回滚备份路径
+ * @param op 原更新计划
+ * @return 成功返回 true；失败返回 false 并设置 errno，保留恢复路径
+ */
 static bool
 txfu_rollback (StagedFileUpdate_t *stage, const FileUpdate_Plan_t *op)
 {
@@ -521,6 +565,11 @@ txfu_recovery_path (const StagedFileUpdate_t *stage)
 }
 
 
+/**
+ * 尝试删除未消耗的临时文件并释放路径；回滚失败的备份按标志保留。
+ *
+ * @param stage 待清理的暂存项，可为部分暂存或全零状态，清理后不再使用
+ */
 static void
 txfu_discard (StagedFileUpdate_t *stage)
 {
@@ -532,9 +581,15 @@ txfu_discard (StagedFileUpdate_t *stage)
 }
 
 
-/* 判断两个暂存项是否指向同一文件。
+/**
+ * 判断两个暂存项是否指向同一文件。
  * 路径相同（大小写不敏感）表示同一条目录项；路径不同但卷序列号与文件
- * 索引相同表示硬链接。硬链接必须分别提交，因此仅在冲突检测时使用。 */
+ * 索引相同表示硬链接。硬链接必须分别提交，因此仅在冲突检测时使用。
+ *
+ * @param a 第一个暂存项
+ * @param b 第二个暂存项
+ * @return 相同路径、同一文件的不同硬链接或不同文件
+ */
 static FileUpdateIdentity_t
 txfu_identity (const StagedFileUpdate_t *a, const StagedFileUpdate_t *b)
 {
