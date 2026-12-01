@@ -25,12 +25,12 @@
 #endif
 
 
-/* 返回 target 的父目录；根目录下的路径返回 "/"。
+/* 返回 target_file 的父目录；根目录下的路径返回 "/"。
  * 调用方负责 free；失败返回 NULL 并保留 errno。 */
 static char *
-txfu_get_parent_dir (const char *target)
+txfu_get_parent_dir (const char *target_file)
 {
-  char *dir = xy_parent_dir (target);
+  char *dir = xy_parent_dir (target_file);
   if (!dir) return NULL;
 
   if ('\0' == *dir)
@@ -82,9 +82,9 @@ txfu_create_parent_dirs (const char *path)
 /* 刷新目录项，确保 rename/unlink 在崩溃后仍然可见。
  * 目录 fsync 失败不改变已完成的替换，因此不返回错误。 */
 static void
-txfu_sync_parent_dir (const char *target)
+txfu_sync_parent_dir (const char *target_file)
 {
-  char *dir = txfu_get_parent_dir (target);
+  char *dir = txfu_get_parent_dir (target_file);
   if (!dir) return;
 
   int flags = O_RDONLY;
@@ -143,17 +143,17 @@ txfu_copy_xattrs (const char *from, int fd)
 
 /* 在目标文件同目录创建临时文件并写入指定字节。
  * original 非空时复制其属主、权限与（Linux）扩展属性；否则按 umask 设置权限。
- * @param target 目标文件路径
+ * @param target_file 目标文件路径
  * @param original_path 读取扩展属性的源路径，可为 NULL
  * @param bytes 待写入内容
  * @param len 内容长度
  * @param original 源文件状态，可为 NULL
  * @return 临时文件路径（调用方负责 free）；失败返回 NULL 并保留 errno */
 static char *
-txfu_write_temp_file (const char *target, const char *original_path,
+txfu_write_temp_file (const char *target_file, const char *original_path,
                              const char *bytes, size_t len, const struct stat *original)
 {
-  char *dir = txfu_get_parent_dir (target);
+  char *dir = txfu_get_parent_dir (target_file);
   if (!dir) { errno = ENOMEM; return NULL; }
 
   /* 临时文件名只取固定短名，避免受目标 basename 的 NAME_MAX 限制。 */
@@ -227,17 +227,17 @@ txfu_stage (const FileUpdate_Plan_t *op, StagedFileUpdate_t *stage)
 
   if (op->existed)
     {
-      stage->target = realpath (norm, NULL);
-      if (!stage->target) goto done;
-      if (0 != stat (stage->target, &st)) goto done;
+      stage->target_file = realpath (norm, NULL);
+      if (!stage->target_file) goto done;
+      if (0 != stat (stage->target_file, &st)) goto done;
       if (!S_ISREG (st.st_mode)) { errno = EINVAL; goto done; }
       /* access() 按真实 UID 判断，root 或 ACL 场景可能偏乐观；这里只作为
        * 尽早失败的前置检查，最终权限由临时文件写入与替换决定。 */
-      if (0 != access (stage->target, W_OK)) goto done;
+      if (0 != access (stage->target_file, W_OK)) goto done;
 
       char *current = NULL;
       size_t len = 0;
-      if (!xy_file_read_bytes (stage->target, &current, &len)) goto done;
+      if (!xy_file_read_bytes (stage->target_file, &current, &len)) goto done;
       bool same = len == op->old_len
                && (0 == len || 0 == memcmp (current, op->old_content, len));
       free (current);
@@ -269,21 +269,21 @@ txfu_stage (const FileUpdate_Plan_t *op, StagedFileUpdate_t *stage)
           errno = EINVAL;
           goto done;
         }
-      stage->target = xy_path_join (resolved, base);
+      stage->target_file = xy_path_join (resolved, base);
       free (resolved);
-      if (!stage->target) { errno = ENOMEM; goto done; }
+      if (!stage->target_file) { errno = ENOMEM; goto done; }
     }
 
-  stage->replacement = txfu_write_temp_file (
-    stage->target, op->existed ? stage->target : NULL,
+  stage->tmp_file_to_replace_target_later = txfu_write_temp_file (
+    stage->target_file, op->existed ? stage->target_file : NULL,
     op->new_content, op->new_len, original);
-  if (!stage->replacement) goto done;
+  if (!stage->tmp_file_to_replace_target_later) goto done;
 
   if (op->existed)
     {
-      stage->rollback = txfu_write_temp_file (
-        stage->target, stage->target, op->old_content, op->old_len, original);
-      if (!stage->rollback) goto done;
+      stage->target_backup_file = txfu_write_temp_file (
+        stage->target_file, stage->target_file, op->old_content, op->old_len, original);
+      if (!stage->target_backup_file) goto done;
     }
   ok = true;
 
@@ -298,31 +298,31 @@ txfu_commit (StagedFileUpdate_t *stage, const FileUpdate_Plan_t *op)
 {
   if (op->existed)
     {
-      if (0 != rename (stage->replacement, stage->target)) return false;
+      if (0 != rename (stage->tmp_file_to_replace_target_later, stage->target_file)) return false;
     }
   else
     {
       /* 目标可能在计划生成后被其他程序创建。Win32 后端的 MoveFileExW 不带
        * REPLACE_EXISTING，会拒绝覆盖；这里用 link 取得同样的不覆盖语义。 */
-      if (0 != link (stage->replacement, stage->target))
+      if (0 != link (stage->tmp_file_to_replace_target_later, stage->target_file))
         {
           int err = errno;
           /* 无法保证“不覆盖”时失败，不能退回会覆盖其他程序新文件的 rename。 */
           errno = err;
           return false;
         }
-      else if (0 != unlink (stage->replacement))
+      else if (0 != unlink (stage->tmp_file_to_replace_target_later))
         {
           /* 目标已建立、提交已经生效；临时名留给 discard 再清理一次。 */
-          txfu_sync_parent_dir (stage->target);
+          txfu_sync_parent_dir (stage->target_file);
           return true;
         }
     }
 
   /* 提交成功后清空指针，避免 discard 误删已不存在的临时路径。 */
-  free (stage->replacement);
-  stage->replacement = NULL;
-  txfu_sync_parent_dir (stage->target);
+  free (stage->tmp_file_to_replace_target_later);
+  stage->tmp_file_to_replace_target_later = NULL;
+  txfu_sync_parent_dir (stage->target_file);
   return true;
 }
 
@@ -332,13 +332,13 @@ txfu_rollback (StagedFileUpdate_t *stage, const FileUpdate_Plan_t *op)
 {
   if (op->existed)
     {
-      if (0 != rename (stage->rollback, stage->target)) return false;
-      free (stage->rollback);
-      stage->rollback = NULL;
+      if (0 != rename (stage->target_backup_file, stage->target_file)) return false;
+      free (stage->target_backup_file);
+      stage->target_backup_file = NULL;
     }
-  else if (0 != unlink (stage->target)) return false;
+  else if (0 != unlink (stage->target_file)) return false;
 
-  txfu_sync_parent_dir (stage->target);
+  txfu_sync_parent_dir (stage->target_file);
   return true;
 }
 
@@ -346,11 +346,11 @@ txfu_rollback (StagedFileUpdate_t *stage, const FileUpdate_Plan_t *op)
 static void
 txfu_discard (StagedFileUpdate_t *stage)
 {
-  if (stage->replacement) unlink (stage->replacement);
-  if (stage->rollback && !stage->keep_rollback) unlink (stage->rollback);
-  free (stage->target);
-  free (stage->replacement);
-  free (stage->rollback);
+  if (stage->tmp_file_to_replace_target_later) unlink (stage->tmp_file_to_replace_target_later);
+  if (stage->target_backup_file && !stage->keep_rollback) unlink (stage->target_backup_file);
+  free (stage->target_file);
+  free (stage->tmp_file_to_replace_target_later);
+  free (stage->target_backup_file);
 }
 
 
@@ -360,7 +360,7 @@ txfu_discard (StagedFileUpdate_t *stage)
 static FileUpdateIdentity_t
 txfu_identity (const StagedFileUpdate_t *a, const StagedFileUpdate_t *b)
 {
-  if (a->target && b->target && xy_streql (a->target, b->target))
+  if (a->target_file && b->target_file && xy_streql (a->target_file, b->target_file))
     return FileUpdate_SamePath;
 
   if (a->has_id && b->has_id && a->dev == b->dev && a->ino == b->ino)
