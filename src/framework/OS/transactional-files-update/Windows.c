@@ -1,7 +1,7 @@
 /** ------------------------------------------------------------
  * SPDX-License-Identifier: GPL-3.0-or-later
  * -------------------------------------------------------------
- * File Name     : file-update-win32.c
+ * File Name     : Windows.c
  * File Authors  : @Mikachu2333
  * Contributors  : @ccmywish
  *               |
