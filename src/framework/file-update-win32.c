@@ -293,7 +293,7 @@ file_update_win32_write_temp_file (const wchar_t *target, const char *bytes, siz
  * 回滚内容写入同目录临时文件。旧快照已被外部修改时以 EAGAIN 拒绝整批更新。
  * 记录卷序列号与文件索引，供重复检测识别硬链接。 */
 static bool
-file_update_stage (const FileUpdate_t *op, StagedFileUpdate_t *stage)
+file_update_stage (const FileUpdate_Plan_t *op, StagedFileUpdate_t *stage)
 {
   char *norm = xy_normalize_path (op->norm_path);
   if (!norm) { errno = ENOMEM; return false; }
@@ -449,7 +449,7 @@ file_update_win32_replace (const wchar_t *target, const wchar_t *replacement)
 
 
 static bool
-file_update_commit (StagedFileUpdate_t *stage, const FileUpdate_t *op)
+file_update_commit (StagedFileUpdate_t *stage, const FileUpdate_Plan_t *op)
 {
   BOOL ok = op->existed
     ? file_update_win32_replace (stage->target_w, stage->replacement_w)
@@ -468,7 +468,7 @@ file_update_commit (StagedFileUpdate_t *stage, const FileUpdate_t *op)
 
 
 static bool
-file_update_rollback (StagedFileUpdate_t *stage, const FileUpdate_t *op)
+file_update_rollback (StagedFileUpdate_t *stage, const FileUpdate_Plan_t *op)
 {
   BOOL ok = op->existed
     ? file_update_win32_replace (stage->target_w, stage->rollback_w)

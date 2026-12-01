@@ -51,10 +51,10 @@ assert_file_with_bytes (const char *path, const char *expected, size_t expected_
   free (actual);
 }
 
-static FileUpdate_t
+static FileUpdate_Plan_t
 plan_file_update (char *path, char *content, size_t len)
 {
-  FileUpdate_t op = {
+  FileUpdate_Plan_t op = {
     .display_path = path, .norm_path = path, .existed = xy_file_exist (path),
     .new_content = content, .new_len = len
   };
@@ -214,7 +214,7 @@ test_binary_update_and_noop (void)
   desired[8000] = '!';
   char *path = new_path ("binary config");
   overwrite_file_with_bytes (path, old, sizeof (old));
-  FileUpdate_t op = plan_file_update (path, desired, sizeof (desired));
+  FileUpdate_Plan_t op = plan_file_update (path, desired, sizeof (desired));
   char *err = NULL;
   assert (FileUpdate_OK == chsrc_update_files (&op, 1, &err));
   assert (NULL == err);
@@ -248,7 +248,7 @@ test_dry_run_has_no_side_effects (void)
   char original[] = "{\"registry\":\"old\"}\r\n";
   char desired[] = "{\"registry\":\"new\"}\r\n";
   overwrite_file_with_bytes (path, original, strlen (original));
-  FileUpdate_t ops[] = { plan_file_update (path, desired, strlen (desired)),
+  FileUpdate_Plan_t ops[] = { plan_file_update (path, desired, strlen (desired)),
                          plan_file_update (missing, desired, strlen (desired)) };
   size_t entries = get_TestRootDir_entries_count ();
   ProgMode.DryRunMode = true;
@@ -275,7 +275,7 @@ test_backup_uses_literal_path (void)
   char *path = new_path ("config $HOME ' \" `printf injected` $(printf injected)");
 #endif
   overwrite_file_with_bytes (path, "old", 3);
-  FileUpdate_t op = plan_file_update (path, "new", 3);
+  FileUpdate_Plan_t op = plan_file_update (path, "new", 3);
   char *err = NULL;
   assert (FileUpdate_OK == chsrc_update_files (&op, 1, &err));
   assert (NULL == err);
@@ -298,7 +298,7 @@ test_commit_rollback (void)
   assert (0 == chmod (first, 0640));
   struct stat st;
 #endif
-  FileUpdate_t ops[2] = { plan_file_update (first, "new\n", 4), plan_file_update (second, "new\n", 4) };
+  FileUpdate_Plan_t ops[2] = { plan_file_update (first, "new\n", 4), plan_file_update (second, "new\n", 4) };
   char *err = NULL;
   FileUpdate_Test_Fail_Commit = 1;
   assert (FileUpdate_Failed == chsrc_update_files (ops, 2, &err));
@@ -347,7 +347,7 @@ test_stale_snapshot_rejects_batch (void)
   char *second = new_path ("stale-second");
   overwrite_file_with_bytes (first, "old", 3);
   overwrite_file_with_bytes (second, "old", 3);
-  FileUpdate_t ops[] = { plan_file_update (first, "new", 3), plan_file_update (second, "new", 3) };
+  FileUpdate_Plan_t ops[] = { plan_file_update (first, "new", 3), plan_file_update (second, "new", 3) };
   overwrite_file_with_bytes (second, "edited by user", 14);
   size_t entries = get_TestRootDir_entries_count ();
   char *err = NULL;
@@ -368,7 +368,7 @@ test_duplicate_existing_targets (void)
 {
   char *path = new_path ("duplicate-existing");
   overwrite_file_with_bytes (path, "old", 3);
-  FileUpdate_t ops[] = { plan_file_update (path, "first", 5),
+  FileUpdate_Plan_t ops[] = { plan_file_update (path, "first", 5),
                          plan_file_update (path, "second", 6) };
   size_t entries = get_TestRootDir_entries_count ();
   char *err = NULL;
@@ -398,7 +398,7 @@ test_symlink_and_duplicate_targets (void)
   overwrite_file_with_bytes (target, "old", 3);
   assert (0 == chmod (target, 0640));
   assert (0 == symlink (target, link));
-  FileUpdate_t op = plan_file_update (link, "new", 3);
+  FileUpdate_Plan_t op = plan_file_update (link, "new", 3);
   char *err = NULL;
   assert (FileUpdate_OK == chsrc_update_files (&op, 1, &err));
   struct stat st;
@@ -407,7 +407,7 @@ test_symlink_and_duplicate_targets (void)
   assert_file_with_bytes (target, "new", 3);
   free (op.old_content);
 
-  FileUpdate_t ops[] = { plan_file_update (link, "first", 5), plan_file_update (target, "second", 6) };
+  FileUpdate_Plan_t ops[] = { plan_file_update (link, "first", 5), plan_file_update (target, "second", 6) };
   size_t entries = get_TestRootDir_entries_count ();
   assert (FileUpdate_Failed == chsrc_update_files (ops, 2, &err));
   free (err);
@@ -433,7 +433,7 @@ test_duplicate_new_paths (void)
 {
   char *missing = new_path ("duplicate-new");
   char *alias = new_path ("./duplicate-new");
-  FileUpdate_t ops[] = { plan_file_update (missing, "first", 5),
+  FileUpdate_Plan_t ops[] = { plan_file_update (missing, "first", 5),
                          plan_file_update (alias, "second", 6) };
   size_t entries = get_TestRootDir_entries_count ();
   char *err = NULL;
@@ -449,7 +449,7 @@ static void
 test_empty_content (void)
 {
   char *path = new_path ("empty-config");
-  FileUpdate_t op = plan_file_update (path, NULL, 0);
+  FileUpdate_Plan_t op = plan_file_update (path, NULL, 0);
   char *err = NULL;
   assert (FileUpdate_Unchanged == chsrc_update_files (&op, 1, &err));
   assert (!xy_path_exist (path));
@@ -470,7 +470,7 @@ test_dangling_symlink_target (void)
   char *link = new_path ("dangling-link");
   char *missing = new_path ("missing-target");
   assert (0 == symlink (missing, link));
-  FileUpdate_t op = plan_file_update (link, "new", 3);
+  FileUpdate_Plan_t op = plan_file_update (link, "new", 3);
   size_t entries = get_TestRootDir_entries_count ();
   char *err = NULL;
   assert (FileUpdate_Failed == chsrc_update_files (&op, 1, &err));
@@ -501,7 +501,7 @@ test_hardlink_targets (void)
 
   size_t entries = get_TestRootDir_entries_count ();
 
-  FileUpdate_t conflict[] = { plan_file_update (first, "aaa", 3),
+  FileUpdate_Plan_t conflict[] = { plan_file_update (first, "aaa", 3),
                               plan_file_update (second, "bbb", 3) };
   char *err = NULL;
   assert (FileUpdate_Failed == chsrc_update_files (conflict, 2, &err));
@@ -512,7 +512,7 @@ test_hardlink_targets (void)
   free (conflict[0].old_content);
   free (conflict[1].old_content);
 
-  FileUpdate_t same[] = { plan_file_update (first, "new", 3),
+  FileUpdate_Plan_t same[] = { plan_file_update (first, "new", 3),
                           plan_file_update (second, "new", 3) };
   err = NULL;
   assert (FileUpdate_OK == chsrc_update_files (same, 2, &err));
@@ -534,7 +534,7 @@ test_long_basename_target (void)
   memcpy (name + 245, ".conf", 6);
 
   char *path = new_path (name);
-  FileUpdate_t op = plan_file_update (path, "v1", 2);
+  FileUpdate_Plan_t op = plan_file_update (path, "v1", 2);
   char *err = NULL;
   assert (FileUpdate_OK == chsrc_update_files (&op, 1, &err));
   assert (NULL == err);
@@ -562,7 +562,7 @@ test_readonly_target_rejected (void)
   assert (NULL != wpath);
   assert (SetFileAttributesW (wpath, FILE_ATTRIBUTE_READONLY));
 
-  FileUpdate_t op = plan_file_update (path, "new", 3);
+  FileUpdate_Plan_t op = plan_file_update (path, "new", 3);
   size_t entries = get_TestRootDir_entries_count ();
   char *err = NULL;
   assert (FileUpdate_Failed == chsrc_update_files (&op, 1, &err));
@@ -641,7 +641,7 @@ test_long_path_target (void)
   free (wdir);
 
   char *path = xy_path_join (dir, "deep.conf");
-  FileUpdate_t op = plan_file_update (path, "deep", 4);
+  FileUpdate_Plan_t op = plan_file_update (path, "deep", 4);
   char *err = NULL;
   assert (FileUpdate_OK == chsrc_update_files (&op, 1, &err));
   assert (NULL == err);
@@ -680,7 +680,7 @@ test_invalid_update_plans (void)
   assert (NULL != err);
   free (err);
   err = NULL;
-  FileUpdate_t op = { .display_path = Test_Root, .norm_path = Test_Root,
+  FileUpdate_Plan_t op = { .display_path = Test_Root, .norm_path = Test_Root,
                       .existed = true, .new_content = "new", .new_len = 3 };
   assert (FileUpdate_Failed == chsrc_update_files (&op, 1, &err));
   assert (NULL != err);
