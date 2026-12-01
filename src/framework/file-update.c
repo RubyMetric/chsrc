@@ -135,7 +135,9 @@ static void
 txfu_cleanup_active_stages (void)
 {
   for (size_t i = 0; i < FileUpdate_Active_Count; i++)
-    txfu_discard (&FileUpdate_Active_Stages[i]);
+    {
+      txfu_discard (&FileUpdate_Active_Stages[i]);
+    }
 
   FileUpdate_Active_Stages = NULL;
   FileUpdate_Active_Count = 0;
@@ -183,7 +185,9 @@ chsrc_update_files_transactionally (const FileUpdate_Plan_t *ops, size_t count, 
   if (in_dry_run_mode ())
     {
       for (size_t i = 0; i < count; i++)
-        if (txfu_is_content_changed (&ops[i])) log_for_file_write (ops[i].display_path, true);
+        {
+          if (txfu_is_content_changed (&ops[i])) log_for_file_write (ops[i].display_path, true);
+        }
       return TxFilesUpdate_OK;
     }
 
@@ -231,9 +235,13 @@ chsrc_update_files_transactionally (const FileUpdate_Plan_t *ops, size_t count, 
 
   /* 先完成全部暂存与备份，再开始写入第一个目标文件。 */
   if (ok)
-    for (size_t i = 0; i < count; i++)
-      if (txfu_is_content_changed (&ops[i]) && !stages[i].duplicate && ops[i].existed)
-        chsrc_backup (ops[i].display_path);
+    {
+      for (size_t i = 0; i < count; i++)
+        {
+          if (txfu_is_content_changed (&ops[i]) && !stages[i].duplicate && ops[i].existed)
+            chsrc_backup (ops[i].display_path);
+        }
+    }
 
   for (size_t i = 0; ok && i < count; i++)
     {
@@ -293,14 +301,18 @@ chsrc_update_files_transactionally (const FileUpdate_Plan_t *ops, size_t count, 
   else
     {
       for (size_t i = 0; i < count; i++)
-        if (txfu_is_content_changed (&ops[i]) && !stages[i].duplicate)
-          log_for_file_write (ops[i].display_path, true);
+        {
+          if (txfu_is_content_changed (&ops[i]) && !stages[i].duplicate)
+            log_for_file_write (ops[i].display_path, true);
+        }
     }
 
   FileUpdate_Active_Stages = NULL;
   FileUpdate_Active_Count = 0;
   for (size_t i = 0; i < count; i++)
-    txfu_discard (&stages[i]);
+    {
+      txfu_discard (&stages[i]);
+    }
   free (stages);
   return ok ? TxFilesUpdate_OK : TxFilesUpdate_Failed;
 }
