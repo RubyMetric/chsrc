@@ -16,7 +16,7 @@
 #ifdef XY_Build_On_Windows
 
 static void
-file_update_win32_seterrno (DWORD error)
+txfu_seterrno (DWORD error)
 {
   switch (error)
     {
@@ -53,14 +53,14 @@ file_update_win32_seterrno (DWORD error)
  * @param out_info 可为 NULL；非空时写入文件信息
  * @return 调用方负责 free 的宽字符路径；失败返回 NULL 并设置 errno */
 static wchar_t *
-file_update_win32_final_path (const wchar_t *path, BY_HANDLE_FILE_INFORMATION *out_info)
+txfu_final_path (const wchar_t *path, BY_HANDLE_FILE_INFORMATION *out_info)
 {
   HANDLE handle = CreateFileW (path, 0,
                                FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
                                NULL, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, NULL);
   if (INVALID_HANDLE_VALUE == handle)
     {
-      file_update_win32_seterrno (GetLastError ());
+      txfu_seterrno (GetLastError ());
       return NULL;
     }
 
@@ -69,7 +69,7 @@ file_update_win32_final_path (const wchar_t *path, BY_HANDLE_FILE_INFORMATION *o
     {
       DWORD error = GetLastError ();
       CloseHandle (handle);
-      file_update_win32_seterrno (error);
+      txfu_seterrno (error);
       return NULL;
     }
   if (out_info) *out_info = info;
@@ -85,7 +85,7 @@ file_update_win32_final_path (const wchar_t *path, BY_HANDLE_FILE_INFORMATION *o
           DWORD error = GetLastError ();
           free (buf);
           CloseHandle (handle);
-          file_update_win32_seterrno (error);
+          txfu_seterrno (error);
           return NULL;
         }
       if (len < cap) break;
@@ -100,11 +100,11 @@ file_update_win32_final_path (const wchar_t *path, BY_HANDLE_FILE_INFORMATION *o
 
 /* 复用 xy.h 的宽字符绝对路径实现，这里只补 errno 映射。 */
 static wchar_t *
-file_update_win32_full_path (const wchar_t *path)
+txfu_full_path (const wchar_t *path)
 {
   wchar_t *ret = _xy_win_full_path (path);
   if (!ret)
-    file_update_win32_seterrno (GetLastError ());
+    txfu_seterrno (GetLastError ());
   return ret;
 }
 
@@ -112,7 +112,7 @@ file_update_win32_full_path (const wchar_t *path)
 /* 逐级创建 path 的父目录；已存在的目录视为成功。
  * 失败返回 false 并设置 errno。 */
 static bool
-file_update_win32_create_parent_dirs (const wchar_t *path)
+txfu_create_parent_dirs (const wchar_t *path)
 {
   wchar_t *dir = _wcsdup (path);
   if (!dir) { errno = ENOMEM; return false; }
@@ -167,7 +167,7 @@ file_update_win32_create_parent_dirs (const wchar_t *path)
             {
               *p = saved;
               free (dir);
-              file_update_win32_seterrno (error);
+              txfu_seterrno (error);
               return false;
             }
         }
@@ -183,7 +183,7 @@ file_update_win32_create_parent_dirs (const wchar_t *path)
  * 其他进程刚创建的文件，命名冲突时重新生成。前导点与 POSIX 后端一致，
  * 便于用户和测试识别残留的临时文件。 */
 static bool
-file_update_win32_make_temp (const wchar_t *target, HANDLE *out_handle, wchar_t **out_path)
+txfu_make_temp (const wchar_t *target, HANDLE *out_handle, wchar_t **out_path)
 {
   size_t len = wcslen (target);
   wchar_t *pattern = xy_malloc0 ((len + 16) * sizeof (wchar_t));
@@ -218,7 +218,7 @@ file_update_win32_make_temp (const wchar_t *target, HANDLE *out_handle, wchar_t 
       if (ERROR_FILE_EXISTS != error && ERROR_ALREADY_EXISTS != error)
         {
           free (pattern);
-          file_update_win32_seterrno (error);
+          txfu_seterrno (error);
           return false;
         }
     }
@@ -230,14 +230,14 @@ file_update_win32_make_temp (const wchar_t *target, HANDLE *out_handle, wchar_t 
 
 /* 写入并 FlushFileBuffers；已有文件复制目标属性，ACL 由 ReplaceFileW 合并。 */
 static bool
-file_update_win32_write_temp_file (const wchar_t *target, const char *bytes, size_t len,
+txfu_write_temp_file (const wchar_t *target, const char *bytes, size_t len,
                                    bool preserve_attrs, DWORD attrs, wchar_t **out_path)
 {
   *out_path = NULL;
 
   HANDLE handle;
   wchar_t *path;
-  if (!file_update_win32_make_temp (target, &handle, &path)) return false;
+  if (!txfu_make_temp (target, &handle, &path)) return false;
 
   bool ok = true;
   DWORD error = 0;
@@ -266,7 +266,7 @@ file_update_win32_write_temp_file (const wchar_t *target, const char *bytes, siz
     {
       DeleteFileW (path);
       free (path);
-      file_update_win32_seterrno (error ? error : ERROR_WRITE_FAULT);
+      txfu_seterrno (error ? error : ERROR_WRITE_FAULT);
       return false;
     }
 
@@ -279,7 +279,7 @@ file_update_win32_write_temp_file (const wchar_t *target, const char *bytes, siz
           error = GetLastError ();
           DeleteFileW (path);
           free (path);
-          file_update_win32_seterrno (error);
+          txfu_seterrno (error);
           return false;
         }
     }
@@ -293,7 +293,7 @@ file_update_win32_write_temp_file (const wchar_t *target, const char *bytes, siz
  * 回滚内容写入同目录临时文件。旧快照已被外部修改时以 EAGAIN 拒绝整批更新。
  * 记录卷序列号与文件索引，供重复检测识别硬链接。 */
 static bool
-file_update_stage (const FileUpdate_Plan_t *op, StagedFileUpdate_t *stage)
+txfu_stage (const FileUpdate_Plan_t *op, StagedFileUpdate_t *stage)
 {
   char *norm = xy_normalize_path (op->norm_path);
   if (!norm) { errno = ENOMEM; return false; }
@@ -305,7 +305,7 @@ file_update_stage (const FileUpdate_Plan_t *op, StagedFileUpdate_t *stage)
   if (op->existed)
     {
       BY_HANDLE_FILE_INFORMATION info;
-      wchar_t *target = file_update_win32_final_path (wnorm, &info);
+      wchar_t *target = txfu_final_path (wnorm, &info);
       if (!target) goto done;
       if (info.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)
         {
@@ -319,7 +319,7 @@ file_update_stage (const FileUpdate_Plan_t *op, StagedFileUpdate_t *stage)
                                    NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
       if (INVALID_HANDLE_VALUE == access)
         {
-          file_update_win32_seterrno (GetLastError ());
+          txfu_seterrno (GetLastError ());
           free (target);
           goto done;
         }
@@ -342,13 +342,13 @@ file_update_stage (const FileUpdate_Plan_t *op, StagedFileUpdate_t *stage)
       free (current);
       if (!same) { errno = EAGAIN; goto done; }
 
-      if (!file_update_win32_write_temp_file (target, op->new_content, op->new_len,
+      if (!txfu_write_temp_file (target, op->new_content, op->new_len,
                                               true, info.dwFileAttributes,
                                               &stage->replacement_w)) goto done;
       stage->replacement = xy_wstr_to_utf8 (stage->replacement_w);
       if (!stage->replacement) { errno = ENOMEM; goto done; }
 
-      if (!file_update_win32_write_temp_file (target, op->old_content, op->old_len,
+      if (!txfu_write_temp_file (target, op->old_content, op->old_len,
                                               true, info.dwFileAttributes,
                                               &stage->rollback_w)) goto done;
       stage->rollback = xy_wstr_to_utf8 (stage->rollback_w);
@@ -361,7 +361,7 @@ file_update_stage (const FileUpdate_Plan_t *op, StagedFileUpdate_t *stage)
       DWORD error = GetLastError ();
       if (ERROR_FILE_NOT_FOUND != error && ERROR_PATH_NOT_FOUND != error)
         {
-          file_update_win32_seterrno (error);
+          txfu_seterrno (error);
           goto done;
         }
 
@@ -379,11 +379,11 @@ file_update_stage (const FileUpdate_Plan_t *op, StagedFileUpdate_t *stage)
       error = GetLastError ();
       if (ERROR_FILE_NOT_FOUND != error && ERROR_PATH_NOT_FOUND != error)
         {
-          file_update_win32_seterrno (error);
+          txfu_seterrno (error);
           goto done;
         }
 
-      wchar_t *full = file_update_win32_full_path (wnorm);
+      wchar_t *full = txfu_full_path (wnorm);
       if (!full) goto done;
 
       wchar_t *parent = _wcsdup (full);
@@ -401,14 +401,14 @@ file_update_stage (const FileUpdate_Plan_t *op, StagedFileUpdate_t *stage)
         }
 
       /* 先校验最终组件，再创建父目录，避免非法计划留下空目录。 */
-      if (!file_update_win32_create_parent_dirs (full))
+      if (!txfu_create_parent_dirs (full))
         {
           free (parent);
           free (full);
           goto done;
         }
 
-      wchar_t *parent_final = file_update_win32_final_path (parent, NULL);
+      wchar_t *parent_final = txfu_final_path (parent, NULL);
       free (parent);
       if (!parent_final) { free (full); goto done; }
 
@@ -427,7 +427,7 @@ file_update_stage (const FileUpdate_Plan_t *op, StagedFileUpdate_t *stage)
       stage->target = xy_wstr_to_utf8 (target);
       if (!stage->target) { errno = ENOMEM; goto done; }
 
-      if (!file_update_win32_write_temp_file (target, op->new_content, op->new_len,
+      if (!txfu_write_temp_file (target, op->new_content, op->new_len,
                                               false, 0, &stage->replacement_w)) goto done;
       stage->replacement = xy_wstr_to_utf8 (stage->replacement_w);
       if (!stage->replacement) { errno = ENOMEM; goto done; }
@@ -442,21 +442,21 @@ done:
 
 /* 无法保留目标 ACL 时必须失败，不能以继承目录权限替代文件原有权限。 */
 static BOOL
-file_update_win32_replace (const wchar_t *target, const wchar_t *replacement)
+txfu_replace (const wchar_t *target, const wchar_t *replacement)
 {
   return ReplaceFileW (target, replacement, NULL, 0, NULL, NULL);
 }
 
 
 static bool
-file_update_commit (StagedFileUpdate_t *stage, const FileUpdate_Plan_t *op)
+txfu_commit (StagedFileUpdate_t *stage, const FileUpdate_Plan_t *op)
 {
   BOOL ok = op->existed
-    ? file_update_win32_replace (stage->target_w, stage->replacement_w)
+    ? txfu_replace (stage->target_w, stage->replacement_w)
     : MoveFileExW (stage->replacement_w, stage->target_w, MOVEFILE_WRITE_THROUGH);
   if (!ok)
     {
-      file_update_win32_seterrno (GetLastError ());
+      txfu_seterrno (GetLastError ());
       return false;
     }
   free (stage->replacement);
@@ -468,14 +468,14 @@ file_update_commit (StagedFileUpdate_t *stage, const FileUpdate_Plan_t *op)
 
 
 static bool
-file_update_rollback (StagedFileUpdate_t *stage, const FileUpdate_Plan_t *op)
+txfu_rollback (StagedFileUpdate_t *stage, const FileUpdate_Plan_t *op)
 {
   BOOL ok = op->existed
-    ? file_update_win32_replace (stage->target_w, stage->rollback_w)
+    ? txfu_replace (stage->target_w, stage->rollback_w)
     : DeleteFileW (stage->target_w);
   if (!ok)
     {
-      file_update_win32_seterrno (GetLastError ());
+      txfu_seterrno (GetLastError ());
       return false;
     }
   if (op->existed)
@@ -490,7 +490,7 @@ file_update_rollback (StagedFileUpdate_t *stage, const FileUpdate_Plan_t *op)
 
 
 static void
-file_update_discard (StagedFileUpdate_t *stage)
+txfu_discard (StagedFileUpdate_t *stage)
 {
   if (stage->replacement_w) DeleteFileW (stage->replacement_w);
   if (stage->rollback_w && !stage->keep_rollback) DeleteFileW (stage->rollback_w);
@@ -507,7 +507,7 @@ file_update_discard (StagedFileUpdate_t *stage)
  * 路径相同（大小写不敏感）表示同一条目录项；路径不同但卷序列号与文件
  * 索引相同表示硬链接。硬链接必须分别提交，因此仅在冲突检测时使用。 */
 static FileUpdateIdentity_t
-file_update_identity (const StagedFileUpdate_t *a, const StagedFileUpdate_t *b)
+txfu_identity (const StagedFileUpdate_t *a, const StagedFileUpdate_t *b)
 {
   if (a->target_w && b->target_w)
     {
