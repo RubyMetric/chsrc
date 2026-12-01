@@ -4,13 +4,13 @@
  * -------------------------------------------------------------
  * Lib Authors   :  曾奥然      <ccmywish@qq.com>
  *               |   郭恒       <2085471348@qq.com>
- * Contributors  : Mikachu2333  <linkchou@yandex.com>
- *               | juzeon       <skyjuzheng@gmail.com>
+ *               | Mikachu2333  <linkchou@yandex.com>
+ * Contributors  : juzeon       <skyjuzheng@gmail.com>
  *               | BingChunMoLi <bingchunmoli@bingchunmoli.com>
  *               | AnonTokio    <anontokio@163.com>
  *               |
  * Created On    : <2023-08-28>
- * Last Modified : <2026-08-13>
+ * Last Modified : <2026-11-13>
  *
  *
  *                     xy: 襄阳、咸阳
@@ -33,7 +33,7 @@
 #ifndef XY_H
 #define XY_H
 
-#define _XY_Version       "v0.2.4-2026/08/13"
+#define _XY_Version       "v0.2.5-2026/11/13"
 #define _XY_Maintain_URL  "https://github.com/RubyMetric/chsrc/blob/dev/lib/xy.h"
 #define _XY_Maintain_URL2 "https://gitee.com/RubyMetric/chsrc/blob/dev/lib/xy.h"
 
@@ -46,18 +46,27 @@
 #endif
 
 #include <assert.h>
-#include <ctype.h>
 #include <errno.h>
 #include <limits.h>
 #include <stdarg.h>
 #include <stdbool.h>
+#include <ctype.h>
 #include <stddef.h>
+#include <wchar.h>
 #include <stdio.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
-#include <unistd.h>
-#include <dirent.h> // opendir() closedir()
+
+/**
+ * 关于 Windows:
+ *   xy.h 不支持在 MSVC 中编译，仅支持在 MinGW-w64 中编译，所以
+ *   可以直接 #include 以下 POSIX 头文件
+ */
+#include <unistd.h> /* POSIX: access(), read(), write(), close() */
+#include <dirent.h> /* POSIX: opendir() closedir() */
+#include <sys/stat.h>
+
 
 #if defined(__STDC__) && __STDC_VERSION__ >= 202311
   #define XY_Deprecate_This(msg) [[deprecated(msg)]]
@@ -79,6 +88,8 @@ struct
   bool inited;
 
   bool on_windows;
+  bool on_cygwin_like;
+  bool on_msys;
   bool on_linux;
   bool on_macos;
   bool on_bsd;
@@ -97,6 +108,8 @@ xy =
   .inited = false,
 
   .on_windows = false,
+  .on_cygwin_like = false,
+  .on_msys  = false,
   .on_linux = false,
   .on_macos = false,
   .on_bsd = false,
@@ -111,8 +124,19 @@ xy =
 #ifdef _WIN32
   #define XY_Build_On_Windows 1
 
+  // #pragma message("Build for _WIN32")
   #include <windows.h>
   #include <shlobj.h>
+
+#elif defined(__CYGWIN__) /* 与 _WIN32 互斥 */
+
+  // #pragma message("Build for Cygwin")
+  #define XY_Build_For_Cygwin_Like  1
+
+  #if defined(__MSYS__)
+    // #pragma message("Build for MSYS")
+    #define XY_Build_For_MSYS 1
+  #endif
 
 #elif defined(__linux__) || defined(__linux)
   #define XY_Build_On_Linux 1
@@ -125,7 +149,9 @@ xy =
 #elif defined(__OpenBSD__) || defined(__NetBSD__) || defined(__FreeBSD__)
   #define XY_Build_On_BSD  1
   #define XY_Build_On_Unix 1
+
 #endif
+
 
 
 
@@ -860,6 +886,185 @@ xy_str_next_nonempty_line (const char *str)
 
 
 
+/******************************************************
+ *              UTF-8 / UTF-16 与系统调用封装
+ *
+ *  xy 内部统一使用 UTF-8。Windows 上 CRT 的文件、命令与
+ *  环境变量接口都按 ANSI 代码页解释 char*，非 ASCII 路径会
+ *  失败或乱码，因此字符串在跨出 C 运行时的每一处都先转为宽字符。
+ ******************************************************/
+#ifdef XY_Build_On_Windows
+/**
+ * @brief UTF-8 -> Windows 宽字符
+ *
+ * @memory SAFE
+ *   return caller-free
+ */
+static wchar_t *
+xy_utf8_to_wstr (const char *utf8)
+{
+  if (!utf8)
+    return NULL;
+
+  int wlen = MultiByteToWideChar (CP_UTF8, 0, utf8, -1, NULL, 0);
+  if (wlen <= 0)
+    return NULL;
+
+  wchar_t *wstr = xy_malloc0 ((size_t) wlen * sizeof (wchar_t));
+  if (0 == MultiByteToWideChar (CP_UTF8, 0, utf8, -1, wstr, wlen))
+    {
+      free (wstr);
+      return NULL;
+    }
+  return wstr;
+}
+
+/**
+ * @brief Windows 宽字符 -> UTF-8
+ *
+ * @memory SAFE
+ *   return caller-free
+ */
+static char *
+xy_wstr_to_utf8 (const wchar_t *wstr)
+{
+  if (!wstr)
+    return NULL;
+
+  int len = WideCharToMultiByte (CP_UTF8, 0, wstr, -1, NULL, 0, NULL, NULL);
+  if (len <= 0)
+    return NULL;
+
+  char *utf8 = xy_malloc0 ((size_t) len);
+  if (0 == WideCharToMultiByte (CP_UTF8, 0, wstr, -1, utf8, len, NULL, NULL))
+    {
+      free (utf8);
+      return NULL;
+    }
+  return utf8;
+}
+#endif
+
+
+/**
+ * @brief 以 UTF-8 路径打开文件
+ *
+ * @memory SAFE
+ *   return caller-free
+ */
+static FILE *
+xy_fopen (const char *path, const char *mode)
+{
+#ifdef XY_Build_On_Windows
+  wchar_t *wpath = xy_utf8_to_wstr (path);
+  wchar_t *wmode = xy_utf8_to_wstr (mode);
+  FILE    *f     = (wpath && wmode) ? _wfopen (wpath, wmode) : NULL;
+  free (wmode);
+  free (wpath);
+  return f;
+#else
+  return fopen (path, mode);
+#endif
+}
+
+
+/**
+ * @brief 删除文件
+ *
+ * @return 同 remove()
+ */
+static int
+xy_file_remove (const char *path)
+{
+#ifdef XY_Build_On_Windows
+  wchar_t *wpath = xy_utf8_to_wstr (path);
+  int ret = wpath ? _wremove (wpath) : -1;
+  free (wpath);
+  return ret;
+#else
+  return remove (path);
+#endif
+}
+
+
+/**
+ * @brief 执行命令
+ *
+ * @return 同 system()
+ */
+static int
+xy_system (const char *cmd)
+{
+#ifdef XY_Build_On_Windows
+  wchar_t *wcmd = xy_utf8_to_wstr (cmd);
+  int status = wcmd ? _wsystem (wcmd) : -1;
+  free (wcmd);
+  return status;
+#else
+  return system (cmd);
+#endif
+}
+
+
+/**
+ * @brief 以管道执行命令
+ *
+ * @return 同 popen()，需要以 xy_pclose() 关闭
+ */
+static FILE *
+xy_popen (const char *cmd, const char *mode)
+{
+#ifdef XY_Build_On_Windows
+  wchar_t *wcmd  = xy_utf8_to_wstr (cmd);
+  wchar_t *wmode = xy_utf8_to_wstr (mode);
+  FILE    *f     = (wcmd && wmode) ? _wpopen (wcmd, wmode) : NULL;
+  free (wmode);
+  free (wcmd);
+  return f;
+#else
+  return popen (cmd, mode);
+#endif
+}
+
+
+static int
+xy_pclose (FILE *stream)
+{
+#ifdef XY_Build_On_Windows
+  return _pclose (stream);
+#else
+  return pclose (stream);
+#endif
+}
+
+
+/**
+ * @brief 读取环境变量
+ *
+ * @note Windows 上 getenv() 把环境块按 ANSI 代码页转换，非 ASCII 值会乱码，
+ *       这里改用 _wgetenv() 再转为 UTF-8
+ *
+ * @memory SAFE
+ *   return caller-free
+ */
+static char *
+xy_env_get (const char *name)
+{
+#ifdef XY_Build_On_Windows
+  wchar_t *wname = xy_utf8_to_wstr (name);
+  if (!wname)
+    return NULL;
+
+  wchar_t *wval = _wgetenv (wname);
+  free (wname);
+  return wval ? xy_wstr_to_utf8 (wval) : NULL;
+#else
+  const char *val = getenv (name);
+  return val ? xy_strdup (val) : NULL;
+#endif
+}
+
+
 /**
  * @brief 读取文件内容并返回字符串，失败时返回空字符串
  *
@@ -873,7 +1078,7 @@ xy_str_next_nonempty_line (const char *str)
 static char *
 xy_file_read (const char *path)
 {
-  FILE *fp = fopen (path, "rb");
+  FILE *fp = xy_fopen (path, "rb");
   if (!fp)
     return xy_strdup ("");
 
@@ -1126,7 +1331,7 @@ xy_run_iter_lines (const char *cmd,  unsigned long n,  bool (*func) (const char 
   const int size = 512;
   char *buf = (char *) malloc (size);
 
-  FILE *stream = popen (cmd, "r");
+  FILE *stream = xy_popen (cmd, "r");
   if (stream == NULL)
     {
       _xy_internal_warn ("xy_run_iter_lines(): popen() failed");
@@ -1155,7 +1360,7 @@ xy_run_iter_lines (const char *cmd,  unsigned long n,  bool (*func) (const char 
     }
 
   free (buf);
-  pclose (stream);
+  xy_pclose (stream);
   return ret;
 }
 
@@ -1186,7 +1391,7 @@ xy_run_get_status (char *cmd)
 {
   char * command = xy_quiet_cmd (cmd);
 
-  int status = system (command);
+  int status = xy_system (command);
   free (command);
   return status;
 }
@@ -1210,7 +1415,7 @@ xy_run_get_stdout (const char *cmd, char **output)
   int cap  = 8192; /* 假如1行100个字符，大约支持80行输出 */
   char *buf = (char *) xy_malloc0 (cap);
 
-  FILE *stream = popen (cmd, "r");
+  FILE *stream = xy_popen (cmd, "r");
   if (stream == NULL)
     {
       _xy_internal_warn ("xy_run_get_stdout(): popen() failed");
@@ -1231,7 +1436,7 @@ xy_run_get_stdout (const char *cmd, char **output)
     }
   buf[size] = '\0';
 
-  int status = pclose (stream);
+  int status = xy_pclose (stream);
 
   if (output)
     *output = buf;
@@ -1272,11 +1477,12 @@ xy_os_depend_str (const char *str_for_win, const char *str_for_unix)
 static char *
 _xy_os_home ()
 {
-  char *home = NULL;
-  if (xy.on_windows)
-    home = getenv ("USERPROFILE");
-  else
-    home = getenv ("HOME");
+  /* 进程级缓存：返回值生命周期与进程相同，调用者无需释放 */
+  static char *home = NULL;
+  if (home)
+    return home;
+
+  home = xy_env_get (xy.on_windows ? "USERPROFILE" : "HOME");
   return home;
 }
 
@@ -1294,12 +1500,12 @@ static char *
 _xy_win_documents ()
 {
 #ifdef XY_Build_On_Windows
-  char documents_path[MAX_PATH];
-  HRESULT result = SHGetFolderPathA (NULL, CSIDL_MYDOCUMENTS, NULL,
+  wchar_t documents_path[MAX_PATH];
+  HRESULT result = SHGetFolderPathW (NULL, CSIDL_MYDOCUMENTS, NULL,
                                      SHGFP_TYPE_CURRENT, documents_path);
 
   if (SUCCEEDED (result))
-    return xy_strdup (documents_path);
+    return xy_wstr_to_utf8 (documents_path);
 
   return xy_2strcat (xy_os_home, "\\Documents");
 #else
@@ -1359,84 +1565,244 @@ _xy_win_powershellv5_profile ()
 #define xy_bashrc "~/.bashrc"
 #define xy_fishrc "~/.config/fish/config.fish"
 
+static char *
+xy_normalize_path (const char *path);
+
+
+enum _XyStat
+{
+  _XY_Path_Error,
+  _XY_Path_Missing,
+  _XY_Path_File,
+  _XY_Path_Dir,
+  _XY_Path_Other
+};
+
+
+enum XyStatError
+{
+  XY_Stat_Ok,
+  XY_Stat_Not_Found,
+  XY_Stat_Not_Directory,
+  XY_Stat_Not_File,
+  XY_Stat_Invalid_Path,
+  XY_Stat_Access_Denied,
+  XY_Stat_Link_Loop,
+  XY_Stat_Name_Too_Long,
+  XY_Stat_IO_Error,
+  XY_Stat_Busy,
+  XY_Stat_Resource_Limit,
+  XY_Stat_Query_Error
+};
+
+
+static enum XyStatError
+_xy_stat_error (unsigned long code)
+{
+  switch (code)
+    {
+#ifdef XY_Build_On_Windows
+    case ERROR_FILE_NOT_FOUND:
+    case ERROR_PATH_NOT_FOUND:       return XY_Stat_Not_Found;
+    case ERROR_DIRECTORY:           return XY_Stat_Not_Directory;
+    case ERROR_INVALID_NAME:
+    case ERROR_BAD_PATHNAME:
+    case ERROR_INVALID_PARAMETER:
+    case ERROR_NO_UNICODE_TRANSLATION: return XY_Stat_Invalid_Path;
+    case ERROR_ACCESS_DENIED:
+    case ERROR_PRIVILEGE_NOT_HELD:   return XY_Stat_Access_Denied;
+    case ERROR_CANT_RESOLVE_FILENAME: return XY_Stat_Link_Loop;
+    case ERROR_FILENAME_EXCED_RANGE: return XY_Stat_Name_Too_Long;
+    case ERROR_IO_DEVICE:
+    case ERROR_READ_FAULT:
+    case ERROR_GEN_FAILURE:         return XY_Stat_IO_Error;
+    case ERROR_SHARING_VIOLATION:
+    case ERROR_LOCK_VIOLATION:       return XY_Stat_Busy;
+    case ERROR_NOT_ENOUGH_MEMORY:
+    case ERROR_OUTOFMEMORY:
+    case ERROR_TOO_MANY_OPEN_FILES:  return XY_Stat_Resource_Limit;
+#else
+    case ENOENT:                    return XY_Stat_Not_Found;
+    case ENOTDIR:                   return XY_Stat_Not_Directory;
+    case EINVAL:                    return XY_Stat_Invalid_Path;
+    case EACCES:
+    case EPERM:                     return XY_Stat_Access_Denied;
+    case ELOOP:                     return XY_Stat_Link_Loop;
+    case ENAMETOOLONG:               return XY_Stat_Name_Too_Long;
+    case EIO:                       return XY_Stat_IO_Error;
+    case EBUSY:                     return XY_Stat_Busy;
+    case ENOMEM:
+    case EMFILE:
+    case ENFILE:                    return XY_Stat_Resource_Limit;
+#endif
+    default:                        return XY_Stat_Query_Error;
+    }
+}
+
+
 /**
- * @note Windows上，`path` 不要夹带变量名，因为最终 access() 不会帮你转换
+ * @internal 规范化路径后跟随链接查询目标类型，区分不存在与查询错误
+ *
+ * @memory SAFE
+ */
+static enum _XyStat
+xy_stat (const char *path, enum XyStatError *error)
+{
+  if (error)
+    *error = XY_Stat_Invalid_Path;
+  if (!path)
+    return _XY_Path_Error;
+
+  char *normalized_path = xy_normalize_path (path);
+  enum _XyStat result = _XY_Path_Error;
+  if (!normalized_path[0])
+    {
+      free (normalized_path);
+      return result;
+    }
+
+  enum XyStatError status = XY_Stat_Ok;
+#ifdef XY_Build_On_Windows
+  wchar_t *wpath = xy_utf8_to_wstr (normalized_path);
+  if (wpath)
+    {
+      /* 不请求读写权限；允许目录，且不使用 OPEN_REPARSE_POINT，以跟随链接和 junction。 */
+      HANDLE handle = CreateFileW (wpath, 0, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                                   NULL, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, NULL);
+      if (INVALID_HANDLE_VALUE == handle)
+        status = _xy_stat_error (GetLastError ());
+      else
+        {
+          BY_HANDLE_FILE_INFORMATION info;
+          if (GetFileInformationByHandle (handle, &info))
+            result = (info.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) ? _XY_Path_Dir : _XY_Path_File;
+          else
+            {
+              status = _xy_stat_error (GetLastError ());
+              SetLastError (ERROR_SUCCESS);
+              DWORD type = GetFileType (handle);
+              /* 磁盘元数据查询失败不能被后续成功的类型查询掩盖。 */
+              if (FILE_TYPE_DISK != type && (FILE_TYPE_UNKNOWN != type || ERROR_SUCCESS == GetLastError ()))
+                {
+                  result = _XY_Path_Other;
+                  status = XY_Stat_Ok;
+                }
+            }
+          CloseHandle (handle);
+        }
+      free (wpath);
+    }
+  else
+    status = XY_Stat_Invalid_Path;
+#else
+  struct stat info;
+  if (0 == stat (normalized_path, &info))
+    {
+      if (S_ISDIR (info.st_mode))
+        result = _XY_Path_Dir;
+      else if (S_ISREG (info.st_mode))
+        result = _XY_Path_File;
+      else
+        result = _XY_Path_Other;
+    }
+  else
+    status = _xy_stat_error (errno);
+#endif
+
+  if (XY_Stat_Not_Found == status || XY_Stat_Not_Directory == status)
+    result = _XY_Path_Missing;
+  if (error)
+    *error = status;
+  free (normalized_path);
+  return result;
+}
+
+
+/**
+ * @brief 路径指向的对象是否存在，包括目录、普通文件及 socket 等特殊文件
+ *
+ * @note 先调用 xy_normalize_path()，再跟随符号链接（Windows 上包括 junction）查询目标。
+ *       断链、NULL 或规范化后的空路径返回 false。
+ *       权限不足等查询错误也可能返回 false；需要区分时可直接调用 xy_stat()。
+ *       本函数不保证目标可读、可写或可执行。
+ *
+ * @memory SAFE
+ */
+static bool
+xy_path_exist (const char *path)
+{
+  enum _XyStat type = xy_stat (path, NULL);
+  return _XY_Path_Error != type && _XY_Path_Missing != type;
+}
+
+
+/**
+ * @brief 路径指向的对象是否为目录，仅判断类型，不检查目录能否读取或写入
+ *
+ * @param[out] error 可传 NULL；返回 true 时置为 XY_Stat_Ok，否则返回具体的 XyStatError。
+ *
+ * @note 先调用 xy_normalize_path()，再跟随符号链接（Windows 上包括 junction）查询目标。
+ *       不存在、类型不符或查询出错时返回 false；类型和错误信息来自同一次查询。
+ *
+ * @memory SAFE
+ */
+static bool
+xy_stat_is_dir (const char *path, enum XyStatError *error)
+{
+  enum _XyStat type = xy_stat (path, error);
+  if (error && (_XY_Path_File == type || _XY_Path_Other == type))
+    *error = XY_Stat_Not_Directory;
+  return _XY_Path_Dir == type;
+}
+
+
+/**
+ * @brief 路径指向的对象是否为普通文件，仅判断类型，不检查文件能否读取、写入或执行
+ *
+ * @param[out] error 可传 NULL；错误语义同 xy_stat_is_dir()。
+ *
+ * @note 先调用 xy_normalize_path()，再跟随符号链接查询目标。
+ *       目录、socket、FIFO、设备等均不是普通文件。
+ *       不存在、类型不符或查询出错时返回 false；类型和错误信息来自同一次查询。
+ *
+ * @memory SAFE
+ */
+static bool
+xy_stat_is_file (const char *path, enum XyStatError *error)
+{
+  enum _XyStat type = xy_stat (path, error);
+  if (error && (_XY_Path_Dir == type || _XY_Path_Other == type))
+    *error = XY_Stat_Not_File;
+  return _XY_Path_File == type;
+}
+
+
+/**
+ * @brief xy_stat_is_file() 的语法糖，判断普通文件是否存在
+ *
+ * @note 一次查询同时确认存在性和类型，先规范化路径并跟随链接；目录和特殊文件返回 false。
+ *       权限不足等查询错误也可能返回 false；需要区分时可使用 xy_stat_is_file() 的 error 参数。
  *
  * @memory SAFE
  */
 static bool
 xy_file_exist (const char *path)
 {
-  char *expanded_path = NULL;
-  const char *check_path = path;
-
-  if (xy_str_start_with (path, "~"))
-    {
-      expanded_path = xy_2strcat (xy_os_home, path + 1);
-      check_path = expanded_path;
-    }
-
-  // 0 即 F_OK
-  bool result = (0 == access (check_path, 0)) ? true : false;
-  if (expanded_path) free (expanded_path);
-  return result;
+  return xy_stat_is_file (path, NULL);
 }
 
+
 /**
- * @note `xy_file_exist()` 和 `xy_dir_exist()` 两个函数在所有平台默认都支持使用 '~'，
- *       但实现中都没有调用 `xy_normalize_path()`，以防万一，调用前可能需要用户手动调用它
+ * @brief xy_stat_is_dir() 的语法糖，先规范化路径并跟随链接，仅判断目标是否为目录
+ *
+ * @note 权限不足等查询错误也可能返回 false；需要区分时可使用 xy_stat_is_dir() 的 error 参数。
  *
  * @memory SAFE
  */
 static bool
 xy_dir_exist (const char *path)
 {
-  char *allocated_dir = NULL;
-  const char *dir = path;
-  if (xy.on_windows)
-    {
-      if (xy_str_start_with (path, "~"))
-        {
-          allocated_dir = xy_2strcat (xy_os_home, path + 1);
-          dir = allocated_dir;
-        }
-    }
-
-  if (xy.on_windows)
-    {
-#ifdef XY_Build_On_Windows
-      // 也可以用 opendir() #include <dirent.h>
-      DWORD attr = GetFileAttributesA (dir);
-
-      bool result = false;
-      if (attr == INVALID_FILE_ATTRIBUTES)
-        {
-          // Q: 我们应该报错吗？
-          result = false;
-        }
-      else if (attr & FILE_ATTRIBUTE_DIRECTORY)
-        {
-          result = true;
-        }
-      else
-        {
-          result = false;
-        }
-      if (allocated_dir) free (allocated_dir);
-      return result;
-#endif
-    }
-  else
-    {
-      char *tmp_cmd = xy_2strcat ("test -d ", dir);
-      int status = system (tmp_cmd);
-      free (tmp_cmd);
-      bool result = (0==status);
-      if (allocated_dir) free (allocated_dir);
-      return result;
-    }
-
-  return false;
+  return xy_stat_is_dir (path, NULL);
 }
 
 /**
@@ -1446,8 +1812,9 @@ xy_dir_exist (const char *path)
  *   1. 删除路径左右两边多出来的空白符
  *      - 防止通过间接方式得到的路径包含了空白字符 (如 grep 出来的结果)
  *      - 防止维护者多写了空白字符
- *   2. 将 ~ 转换为绝对路径
- *   3. 在Windows上，使用标准的 \ 作为路径分隔符
+ *   2. 将开头的 ~ 转换为当前用户的 HOME/USERPROFILE
+ *   3. Windows 上展开 %NAME% 环境变量
+ *   4. 在Windows上，使用标准的 \ 作为路径分隔符
  *
  * @memory SAFE
  *   return caller-free
@@ -1457,17 +1824,44 @@ xy_normalize_path (const char *path)
 {
   char *new = xy_str_strip (path);
 
-  if (xy_str_start_with (new, "~"))
+  if ('~' == new[0] && ('\0' == new[1] || '/' == new[1] || '\\' == new[1]))
     {
-      char *tmp = xy_str_delete_prefix (new, "~");
-      char *joined = xy_2strcat (xy_os_home, tmp);
-      free (tmp);
-      xy_ptr_replace (&new, joined);
+      const char *home = xy_os_home;
+      if (home)
+        xy_ptr_replace (&new, xy_2strcat (home, new + 1));
     }
+
+#ifdef XY_Build_On_Windows
+  /* '%' 是 ASCII 字符，可直接在 UTF-8 中检查；普通路径无需进行编码转换。 */
+  if (strchr (new, '%'))
+    {
+      wchar_t *wpath = xy_utf8_to_wstr (new);
+      if (wpath)
+        {
+          DWORD needed = ExpandEnvironmentStringsW (wpath, NULL, 0);
+          if (needed > 0)
+            {
+              wchar_t *wexpanded = xy_malloc0 ((size_t) needed * sizeof (wchar_t));
+              DWORD written = ExpandEnvironmentStringsW (wpath, wexpanded, needed);
+              if (written > 0 && written <= needed)
+                {
+                  char *utf8 = xy_wstr_to_utf8 (wexpanded);
+                  if (utf8)
+                    xy_ptr_replace (&new, utf8);
+                }
+              free (wexpanded);
+            }
+          free (wpath);
+        }
+    }
+#endif
 
   if (xy.on_windows)
     {
-      xy_ptr_replace (&new, xy_str_gsub (new, "/", "\\"));
+      /* 分隔符替换不改变长度，直接复用规范化过程分配的缓冲区。 */
+      for (char *p = new; *p; p++)
+        if ('/' == *p)
+          *p = '\\';
     }
   return new;
 }
@@ -1547,19 +1941,37 @@ void
 _xy_detect_os ()
 {
   /**
-   * 首先判断是否为 Windows
+   * 首先要判断是否在 MSYS 环境 (原始 Cygwin 环境暂不支持)
+   *
+   * 这里的困难就在于：为 Windows 编译的程序，可能被放在 MSYS 环境中运行
+   *
+   * 因为 MSYSTEM 为 UCRT64 时，也会通过下面的 Windows 测试，
+   * 而 MSYSTEM 为其他时，则不会通过下面的 Windows 测试，固
+   * 需要放置到 Windows 之前测试
+   */
+  const char *msystem = getenv ("MSYSTEM");
+  if (msystem) /* MINGW64 MINGW32 MSYS2 等 */
+    {
+      xy.on_cygwin_like = true;
+      xy.on_msys = true;
+      xy.os_family = "unix";
+      return;
+    }
+
+  /**
+   * 其次判断是否为 Windows
    *
    * SystemDrive 为 C:
    */
-  char *drive = getenv ("SystemDrive");
-  if (drive)
+  const char *system_drive = getenv ("SystemDrive");
+  if (system_drive)
     {
       char path[256];
       /**
        * C:\Users 目录都可能不存在！
        * https://github.com/RubyMetric/chsrc/issues/361
        */
-      snprintf (path, sizeof (path), "%s\\Windows", drive);
+      snprintf (path, sizeof (path), "%s\\Windows", system_drive);
       DIR *d = opendir (path);
       if (d)
         {
@@ -1617,12 +2029,12 @@ _xy_detect_os ()
     }
 
   /* 最后判断 BSD */
-  fp = popen ("uname -s", "r");
+  fp = xy_popen ("uname -s", "r");
   if (fp)
     {
       char buf[256];
       fgets (buf, sizeof (buf), fp);
-      pclose (fp);
+      xy_pclose (fp);
       if (strstr (buf, "BSD") != NULL)
         {
           xy.on_bsd = true;
@@ -1642,7 +2054,7 @@ _xy_detect_os ()
         }
     }
 
-  if (!(xy.on_windows || xy.on_linux || xy.on_android || xy.on_macos || xy.on_bsd))
+  if (!(xy.on_msys || xy.on_cygwin_like || xy.on_windows || xy.on_linux || xy.on_android || xy.on_macos || xy.on_bsd))
     xy_throw ("Unknown operating system");
 }
 
@@ -1651,10 +2063,10 @@ _xy_detect_os ()
  * @memory SAFE
  */
 void
-xy_use_utf8 ()
+xy_console_use_utf8 ()
 {
 #ifdef XY_Build_On_Windows
-  SetConsoleOutputCP (65001);
+  SetConsoleOutputCP (CP_UTF8); /* 即著名的 65001 */
 #endif
 }
 
@@ -1674,7 +2086,7 @@ xy_init ()
   else
     xy.os_devnull = "/dev/null";
 
-  xy_use_utf8 ();
+  xy_console_use_utf8 ();
 
   xy.inited = true;
 }

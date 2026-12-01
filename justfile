@@ -8,7 +8,7 @@
 #               | @NewbieXvwu
 #               |
 # Created On    : <2025-06-18>
-# Last Modified : <2026-07-25>
+# Last Modified : <2026-11-10>
 #
 # 该文件主要用于在原生Windows上执行项目的基本任务，而不借助于
 # GNU make 以及相应的 MSYS2、Cygwin 环境
@@ -81,14 +81,18 @@ CFLAGS_chk_static := if STATIC == '1' {
 
 CFLAGS_optimization := "-O2"
 
+LDLIBS_win := if os() == 'windows' {
+	'-ladvapi32 -lkernel32 -luser32 -lshell32'
+} else { '' }
+
 
 CFLAGS_dev_mode_prompt 	   := CFLAGS_base
 CFLAGS_debug_mode_prompt 	 := CFLAGS_base + ' ' + CFLAGS_debug
 CFLAGS_release_mode_prompt := CFLAGS_base + ' ' + CFLAGS_optimization + ' ' + CFLAGS_chk_static
 
-CFLAGS_dev_mode     := CFLAGS_dev_mode_prompt     + ' ' + CFLAGS_warn
-CFLAGS_debug_mode   := CFLAGS_debug_mode_prompt   + ' ' + CFLAGS_warn
-CFLAGS_release_mode := CFLAGS_release_mode_prompt + ' ' + CFLAGS_warn
+CFLAGS_dev_mode     := CFLAGS_dev_mode_prompt     + ' ' + LDLIBS_win + ' ' + CFLAGS_warn
+CFLAGS_debug_mode   := CFLAGS_debug_mode_prompt   + ' ' + LDLIBS_win + ' ' + CFLAGS_warn
+CFLAGS_release_mode := CFLAGS_release_mode_prompt + ' ' + LDLIBS_win + ' ' + CFLAGS_warn
 
 #=======================
 
@@ -135,7 +139,7 @@ debug: build-in-debug-mode
 
 test: test-xy test-fw
 
-# 这两个测试文件都用 DEBUG mode
+# 这些测试文件都用 DEBUG mode
 test-xy:
 	@{{CC}} test/xy.c {{CFLAGS_debug_mode}} -o xy
 	@{{BIN_xy}}

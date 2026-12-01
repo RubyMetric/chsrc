@@ -10,7 +10,7 @@
  *               | @NewbieXvwu
  *               |
  * Created On    : <2023-08-29>
- * Last Modified : <2026-08-19>
+ * Last Modified : <2026-10-28>
  *
  * chsrc OS operations
  * ------------------------------------------------------------*/
@@ -18,6 +18,12 @@
 #define YesMark "✓"
 #define NoMark "x"
 #define HalfYesMark "⍻"
+
+#ifdef XY_Build_On_Windows
+#include <ntsecapi.h>
+#include <fcntl.h>
+#include <io.h>
+#endif
 
 static void
 log_for_file_write (const char *filename, bool is_overwrite)
@@ -132,7 +138,7 @@ query_program_exist (char *check_cmd, char *prog_name, int mode)
 {
   char *which = check_cmd;
 
-  int status = system (which);
+  int status = xy_system (which);
 
   // char buf[32] = {0}; sprintf(buf, "错误码: %d", status);
 
@@ -276,26 +282,49 @@ chsrc_check_file (char *path)
 
 
 
+bool
+chsrc_is_root (void)
+{
+#ifdef XY_Build_On_Windows
+  BOOL is_admin = FALSE;
+  SID_IDENTIFIER_AUTHORITY nt_authority = SECURITY_NT_AUTHORITY;
+  PSID admin_group = NULL;
+
+  if (AllocateAndInitializeSid (&nt_authority, 2,
+                                SECURITY_BUILTIN_DOMAIN_RID,
+                                DOMAIN_ALIAS_RID_ADMINS,
+                                0, 0, 0, 0, 0, 0, &admin_group))
+    {
+      if (!CheckTokenMembership (NULL, admin_group, &is_admin))
+        {
+          is_admin = FALSE;
+        }
+      FreeSid (admin_group);
+    }
+  return (is_admin != FALSE);
+#else
+  return (0 == geteuid ());
+#endif
+}
+
+
 void
 chsrc_ensure_root ()
 {
-  char *euid = getenv ("$EUID");
-  if (NULL==euid)
+  if (chsrc_is_root ())
+    return;
+
+  char *msg = NULL;
+  if (xy.on_windows)
     {
-      char *buf = xy_run ("id -u", 0);
-      if (0!=xy_str2int(buf)) goto not_root;
-      else return;
+      msg = ENGLISH ? "Please run the terminal as Administrator to ensure the necessary permissions"
+                    : "请以管理员身份运行终端来保证必要的权限";
     }
   else
     {
-      if (0!=xy_str2int(euid)) goto not_root;
-      else return;
+      msg = ENGLISH ? "Use sudo before the command or switch to root to ensure the necessary permissions"
+                    : "请在命令前使用 sudo 或切换为root用户来保证必要的权限";
     }
-
-  char *msg = NULL;
-not_root:
-  msg = ENGLISH ? "Use sudo before the command or switch to root to ensure the necessary permissions"
-                         : "请在命令前使用 sudo 或切换为root用户来保证必要的权限";
   chsrc_error (msg);
   exit (Exit_UserCause);
 }
@@ -326,7 +355,7 @@ chsrc_run (const char *cmd, int run_option)
       return; // Dry Run 此时立即结束，并不真正执行
     }
 
-  int status = system (cmd);
+  int status = xy_system (cmd);
   bool use_yellow_for_error = (run_option & RunOpt_Dont_Abort_On_Failure) != 0;
 
   if (0==status)
@@ -383,13 +412,54 @@ chsrc_run_directly (const char *cmd)
     {
       return 0; // Dry Run 此时立即结束，并不真正执行
     }
-  int status = system (cmd);
+  int status = xy_system (cmd);
   return status;
 }
 
 
+#ifdef XY_Build_On_Windows
 /**
- * @brief 在本目录创建一个临时文件
+ * @brief 使用加密安全随机源生成十六进制字符串
+ *
+ * @param[in] nbytes 随机字节数，上限 64，越界时终止程序
+ *
+ * @return 长度为 2 * nbytes 的随机字符串，调用者需要 free
+ */
+static char *
+_chsrc_random_hex_string (size_t nbytes)
+{
+  unsigned char rnd[64];
+  if (nbytes > sizeof (rnd))
+    {
+      chsrc_error2 (CHINESE
+        ? "随机字符串的随机字节数不能超过 64"
+        : "The random byte count for a random string must not exceed 64");
+      abort ();
+    }
+
+  if (!RtlGenRandom (rnd, (ULONG) nbytes))
+    {
+      chsrc_error2 (CHINESE
+        ? "无法生成随机字符串"
+        : "Unable to generate a random string");
+      exit (Exit_ExternalError);
+    }
+
+  char *out = xy_malloc0 (2 * nbytes + 1);
+  static const char hex_digits[] = "0123456789abcdef";
+  for (size_t i = 0; i < nbytes; i++)
+    {
+      out[2 * i]     = hex_digits[rnd[i] >> 4];
+      out[2 * i + 1] = hex_digits[rnd[i] & 0x0F];
+    }
+  out[2 * nbytes] = '\0';
+  return out;
+}
+#endif
+
+
+/**
+ * @brief 在系统临时目录创建一个临时文件
  *
  * @param[in]  filename    文件名，不包含后缀名
  * @param[in]  postfix     后缀名，需要自己加 '.'
@@ -399,71 +469,154 @@ chsrc_run_directly (const char *cmd)
  * @return 返回一个 FILE*，调用者需要关闭该文件
  */
 FILE *
-chsrc_make_tmpfile (char *filename, char *postfix, bool loud, char **tmpfilepath)
+chsrc_make_tmpfile (const char *filename, const char *postfix, bool loud, char **tmpfilepath)
 {
   char *tmpfile = NULL;
   FILE *f = NULL;
 
 #ifdef XY_Build_On_Windows
   /**
-   * Windows 上使用 GetTempPath 和 GetTempFileName 创建临时文件
-   * 这是 Windows API 推荐的标准方法
+   * Windows 上自行生成不可预测的临时文件名，并通过 CREATE_NEW 原子创建。
    *
-   * 由于 GetTempFileName 不支持自定义后缀，我们需要：
-   * 1. 使用 GetTempFileName 生成唯一的临时文件名
-   * 2. 将其重命名为带有正确后缀的文件名（PowerShell 需要 .ps1 后缀）
+   * GetTempFileNameW() 不支持指定后缀；若先创建、删除再用目标后缀重建，
+   * 删除和重新创建之间会产生竞态。因此这里直接生成随机文件名。
    */
-  char temp_path[MAX_PATH];
-  char temp_filename[MAX_PATH];
+  /* 与 chsrc_make_tmpdir() 相同：返回值 MAX_PATH + 1 表示缓冲区不足，路径不保证以 NUL 结尾。 */
+  WCHAR temp_dir[MAX_PATH + 2] = {0};
+  DWORD temp_dir_len = GetTempPathW (MAX_PATH + 1, temp_dir);
 
-  /* 获取系统临时目录 */
-  DWORD ret = GetTempPathA (MAX_PATH, temp_path);
-  if (ret == 0 || ret > MAX_PATH)
+  if (0 == temp_dir_len || temp_dir_len >= MAX_PATH + 1)
     {
-      char *msg = CHINESE ? "无法获取系统临时目录" : "Unable to get system temp directory";
-      chsrc_error2 (msg);
+      chsrc_error2 (CHINESE
+        ? "无法获取系统临时目录"
+        : "Unable to get system temp directory");
       exit (Exit_ExternalError);
     }
 
-  /* 生成唯一的临时文件名 (会自动创建文件) */
-  ret = GetTempFileNameA (temp_path, "chsrc_", 0, temp_filename);
-  if (ret == 0)
+  char *temp_path = xy_wstr_to_utf8 (temp_dir);
+  if (!temp_path)
     {
-      char *msg = CHINESE ? "无法生成临时文件名" : "Unable to generate temporary filename";
-      chsrc_error2 (msg);
+      chsrc_error2 (CHINESE
+        ? "无法转换系统临时目录"
+        : "Unable to convert the system temp directory");
       exit (Exit_ExternalError);
     }
 
-  tmpfile = xy_strcat (4, temp_filename, "_", filename, postfix);
+  /*
+   * CREATE_NEW 保证文件名已存在时不会覆盖原文件。
+   * 极小概率随机名碰撞时重新生成名字。
+   */
+  for (int attempt = 0; attempt < 8; attempt++)
+    {
+      char *hex = _chsrc_random_hex_string (8);
+      char *path = xy_strcat (6, temp_path, "chsrc_", hex, "_", filename, postfix);
+      free (hex);
 
-  /* 删除 GetTempFileName 自动创建的文件 */
-  DeleteFileA (temp_filename);
+      WCHAR *wpath = xy_utf8_to_wstr (path);
+      if (!wpath)
+        {
+          free (path);
+          chsrc_error2 (CHINESE
+            ? "无法转换临时文件路径"
+            : "Unable to convert the temporary file path");
+          exit (Exit_ExternalError);
+        }
 
-  /* 创建带有正确后缀的文件 */
-  f = fopen (tmpfile, "w+");
+      HANDLE h = CreateFileW (
+        wpath,
+        GENERIC_READ | GENERIC_WRITE,
+        0,
+        NULL,
+        CREATE_NEW,
+        FILE_ATTRIBUTE_NORMAL,
+        NULL
+      );
+
+      if (INVALID_HANDLE_VALUE == h)
+        {
+          DWORD err = GetLastError ();
+
+          free (wpath);
+          free (path);
+
+          if (ERROR_FILE_EXISTS == err || ERROR_ALREADY_EXISTS == err)
+            continue;
+
+          char *err_s = xy_int2str ((int) err);
+          char *msg = CHINESE
+            ? xy_2strcat ("无法创建临时文件，错误码: ", err_s)
+            : xy_2strcat ("Unable to create temporary file, error: ", err_s);
+
+          free (err_s);
+          chsrc_error2 (msg);
+          exit (Exit_ExternalError);
+        }
+
+      int fd = _open_osfhandle ((intptr_t) h, _O_RDWR | _O_TEXT);
+      if (-1 == fd)
+        {
+          CloseHandle (h);
+          DeleteFileW (wpath);
+          free (wpath);
+          free (path);
+
+          chsrc_error2 (CHINESE
+            ? "无法创建临时文件"
+            : "Unable to create temporary file");
+          exit (Exit_ExternalError);
+        }
+
+      f = _fdopen (fd, "w+");
+      if (!f)
+        {
+          /*
+           * _open_osfhandle() 成功后 fd 拥有 HANDLE，
+           * 因此这里只需关闭 fd，不能再次 CloseHandle(h)。
+           */
+          _close (fd);
+          DeleteFileW (wpath);
+          free (wpath);
+          free (path);
+
+          chsrc_error2 (CHINESE
+            ? "无法打开临时文件"
+            : "Unable to open temporary file");
+          exit (Exit_ExternalError);
+        }
+
+      tmpfile = path;
+      free (wpath);
+      break;
+    }
+  free (temp_path);
 
   if (!f)
     {
-      char *msg = CHINESE ? "无法创建临时文件: " : "Unable to create temporary file: ";
-            msg = xy_2strcat (msg, tmpfile);
-      chsrc_error2 (msg);
+      chsrc_error2 (CHINESE
+        ? "无法创建具有唯一名称的临时文件"
+        : "Unable to create a uniquely named temporary file");
       exit (Exit_ExternalError);
     }
+
 #else
   /**
    * 非 Windows 平台使用 mkstemps() 创建临时文件
-   * 这是 POSIX 标准方法，可以指定后缀名
+   * 这是 Unix 系统上常见的扩展接口（非 POSIX 标准），可以指定后缀名
    */
-  tmpfile = xy_strcat (5, "/tmp/", "chsrc_tmp_", filename, "_XXXXXX", postfix);
+  tmpfile = xy_strcat (
+    5, "/tmp/", "chsrc_tmp_", filename, "_XXXXXX", postfix);
+
   size_t postfix_len = strlen (postfix);
 
   /* mkstemps() 会原子性地创建文件并返回文件描述符 */
   int fd = mkstemps (tmpfile, postfix_len);
 
-  if (fd == -1)
+  if (-1 == fd)
     {
-      char *msg = CHINESE ? "无法创建临时文件: " : "Unable to create temporary file: ";
-            msg = xy_2strcat (msg, tmpfile);
+      char *msg = CHINESE
+        ? xy_2strcat ("无法创建临时文件: ", tmpfile)
+        : xy_2strcat ("Unable to create temporary file: ", tmpfile);
+
       chsrc_error2 (msg);
       exit (Exit_ExternalError);
     }
@@ -473,8 +626,11 @@ chsrc_make_tmpfile (char *filename, char *postfix, bool loud, char **tmpfilepath
   if (!f)
     {
       close (fd);  /* 关闭文件描述符以避免泄漏 */
-      char *msg = CHINESE ? "无法打开临时文件: " : "Unable to open temporary file: ";
-            msg = xy_2strcat (msg, tmpfile);
+
+      char *msg = CHINESE
+        ? xy_2strcat ("无法打开临时文件: ", tmpfile)
+        : xy_2strcat ("Unable to open temporary file: ", tmpfile);
+
       chsrc_error2 (msg);
       exit (Exit_ExternalError);
     }
@@ -482,8 +638,10 @@ chsrc_make_tmpfile (char *filename, char *postfix, bool loud, char **tmpfilepath
 
   if (loud)
     {
-      char *msg = CHINESE ? "已创建临时文件: " : "Temporary file created: ";
-            msg = xy_2strcat (msg, tmpfile);
+      char *msg = CHINESE
+        ? xy_2strcat ("已创建临时文件: ", tmpfile)
+        : xy_2strcat ("Temporary file created: ", tmpfile);
+
       chsrc_succ2 (msg);
     }
 
@@ -494,8 +652,12 @@ chsrc_make_tmpfile (char *filename, char *postfix, bool loud, char **tmpfilepath
    */
   if (xy.on_windows && !tmpfilepath)
     {
+      fclose (f);
+      xy_file_remove (tmpfile);
+      free (tmpfile);
+
       chsrc_error2 ("在 Windows 上，创建临时文件时必须指定返回的临时文件名");
-      xy_unreached();
+      xy_unreached ();
     }
 
   if (tmpfilepath)
@@ -503,7 +665,157 @@ chsrc_make_tmpfile (char *filename, char *postfix, bool loud, char **tmpfilepath
       *tmpfilepath = xy_normalize_path (xy_strdup (tmpfile));
     }
 
+  free (tmpfile);
+
   return f;
+}
+
+
+/**
+ * @brief 在系统临时目录下创建一个本进程独占、名字不可预测的目录
+ *
+ * @details
+ *   Windows 上用 RtlGenRandom 生成名字，POSIX 上用 mkdtemp；无论哪个平台，目录都必须由本进程
+ *   创建成功（重名换名重试），绝不复用已存在的目录。可预测的名字（如 PID、操作序号）可能被
+ *   提前占位，或以 junction / symlink 重定向，使后续写入落到攻击者指定的位置
+ *
+ * @param[in]  prefix  目录名前缀（UTF-8）
+ * @param[out] out_err 失败原因，可为 NULL
+ *
+ * @return 目录路径，调用者需要 free；失败返回 NULL
+ */
+char *
+chsrc_make_tmpdir (const char *prefix, char **out_err)
+{
+#ifdef XY_Build_On_Windows
+  /*
+   * GetTempPathW() 成功时返回不含结尾 NUL 的长度；缓冲区不足时返回所需长度（含 NUL），
+   * 最大为 MAX_PATH + 1。故返回值等于 MAX_PATH + 1 一定是失败而非有效长度：若接受它，
+   * temp_dir 可能没有 NUL 结尾，xy_wstr_to_utf8() 会越界读取。
+   */
+  WCHAR temp_dir[MAX_PATH + 2] = {0};
+  DWORD tlen = GetTempPathW (MAX_PATH + 1, temp_dir);
+  if (0 == tlen || tlen >= MAX_PATH + 1)
+    {
+      if (out_err)
+        {
+          *out_err = ENGLISH
+            ? xy_strdup ("Failed to locate the system temp directory (GetTempPathW)")
+            : xy_strdup ("无法获取系统临时目录路径");
+        }
+      return NULL;
+    }
+
+  char *temp_path = xy_wstr_to_utf8 (temp_dir);
+  if (!temp_path)
+    {
+      if (out_err)
+        {
+          *out_err = ENGLISH
+            ? xy_strdup ("Failed to convert the system temp directory to UTF-8")
+            : xy_strdup ("无法将系统临时目录转换为 UTF-8");
+        }
+      return NULL;
+    }
+
+  for (int attempt = 0; attempt < 8; attempt++)
+    {
+      char *hex = _chsrc_random_hex_string (8);
+      char *name = xy_strcat (3, prefix, "-", hex);
+      char *path = xy_2strcat (temp_path, name);
+      free (hex);
+
+      WCHAR *wpath = xy_utf8_to_wstr (path);
+      if (!wpath)
+        {
+          free (path);
+          free (name);
+          free (temp_path);
+          if (out_err)
+            {
+              *out_err = ENGLISH
+                ? xy_strdup ("Failed to convert the temporary directory path to UTF-16")
+                : xy_strdup ("无法将临时目录路径转换为 UTF-16");
+            }
+          return NULL;
+        }
+
+      if (CreateDirectoryW (wpath, NULL))
+        {
+          free (wpath);
+          free (name);
+          free (temp_path);
+          return path;
+        }
+
+      DWORD err = GetLastError ();
+      free (wpath);
+      free (path);
+      if (ERROR_ALREADY_EXISTS != err)
+        {
+          char *err_s = xy_int2str ((int) err);
+          if (out_err)
+            {
+              *out_err = ENGLISH
+                ? xy_strcat (4, "Failed to create temporary directory `", name, "` (Win32 error ", err_s)
+                : xy_strcat (4, "无法创建临时目录 `", name, "`，错误码: ", err_s);
+            }
+          free (err_s);
+          free (name);
+          free (temp_path);
+          return NULL;
+        }
+      free (name);
+
+      /* 名字已被占位（预先放置的目录或 junction），换一个随机名重试 */
+    }
+  free (temp_path);
+
+  if (out_err)
+    {
+      *out_err = ENGLISH
+        ? xy_strdup ("Failed to create a uniquely named temporary directory")
+        : xy_strdup ("无法创建具有唯一名称的临时目录");
+    }
+  return NULL;
+#else
+  const char *tmp = getenv ("TMPDIR");
+  if (!tmp || '\0' == tmp[0])
+    tmp = "/tmp";
+
+  char *tmpl = xy_strcat (4, tmp, "/", prefix, "-XXXXXX");
+  if (!mkdtemp (tmpl))
+    {
+      if (out_err)
+        {
+          *out_err = ENGLISH
+            ? xy_strcat (3, "Failed to create temporary directory `", tmpl, "`")
+            : xy_strcat (3, "无法创建临时目录 `", tmpl, "`");
+        }
+      free (tmpl);
+      return NULL;
+    }
+  return tmpl;
+#endif
+}
+
+
+static void
+chsrc_run_as_script_file (const char *script_content, const char *filename, const char *postfix,
+                          const char *cmd_prefix, const char *msg)
+{
+  char *tmpfile = NULL;
+  FILE *f = chsrc_make_tmpfile (filename, postfix, false, &tmpfile);
+  fwrite (script_content, strlen (script_content), 1, f);
+  fclose (f);
+
+  chsrc_note2 (msg);
+  println (faint(script_content));
+  char *cmd = xy_strcat (3, cmd_prefix, tmpfile, "\"");
+  chsrc_run (cmd, RunOpt_Dont_Abort_On_Failure);
+  free (cmd);
+  xy_file_remove (tmpfile);
+  free (tmpfile);
 }
 
 
@@ -513,18 +825,8 @@ chsrc_make_tmpfile (char *filename, char *postfix, bool loud, char **tmpfilepath
 void
 chsrc_run_as_bash_file (const char *script_content)
 {
-  char *tmpfile = NULL;
-  FILE *f = chsrc_make_tmpfile ("bash_script", ".bash", false, &tmpfile);
-  fwrite (script_content, strlen (script_content), 1, f);
-  fclose (f);
-  // chmod (tmpfile, 0700);
-  char *msg = CHINESE ? "即将执行 Bash 脚本内容:" : "The Bash script content will be executed:";
-  chsrc_note2 (msg);
-  println (faint(script_content));
-  char *cmd = xy_2strcat ("bash ", tmpfile);
-  chsrc_run (cmd, RunOpt_Dont_Abort_On_Failure);
-  remove (tmpfile);
-  free (tmpfile);  /* 释放 tmpfile 路径内存 */
+  chsrc_run_as_script_file (script_content, "bash_script", ".bash", "bash \"",
+                            CHINESE ? "即将执行 Bash 脚本内容:" : "The Bash script content will be executed:");
 }
 
 
@@ -534,18 +836,8 @@ chsrc_run_as_bash_file (const char *script_content)
 void
 chsrc_run_as_sh_file (const char *script_content)
 {
-  char *tmpfile = NULL;
-  FILE *f = chsrc_make_tmpfile ("sh_script", ".sh", false, &tmpfile);
-  fwrite (script_content, strlen (script_content), 1, f);
-  fclose (f);
-  // chmod (tmpfile, 0700);
-  char *msg = CHINESE ? "即将执行 sh 脚本内容:" : "The sh script content will be executed:";
-  chsrc_note2 (msg);
-  println (faint(script_content));
-  char *cmd = xy_2strcat ("sh ", tmpfile);
-  chsrc_run (cmd, RunOpt_Dont_Abort_On_Failure);
-  remove (tmpfile);
-  free (tmpfile);
+  chsrc_run_as_script_file (script_content, "sh_script", ".sh", "sh \"",
+                            CHINESE ? "即将执行 sh 脚本内容:" : "The sh script content will be executed:");
 }
 
 
@@ -555,17 +847,8 @@ chsrc_run_as_sh_file (const char *script_content)
 void
 chsrc_run_as_pwsh_file (const char *script_content)
 {
-  char *tmpfile = NULL;
-  FILE *f = chsrc_make_tmpfile ("pwsh_script", ".ps1", false, &tmpfile);
-  fwrite (script_content, strlen (script_content), 1, f);
-  fclose (f);
-  char *msg = CHINESE ? "即将执行 PowerShell (v7以上) 脚本内容:" : "The PowerShell script content will be executed:";
-  chsrc_note2 (msg);
-  println (faint(script_content));
-  char *cmd = xy_2strcat ("pwsh ", tmpfile);
-  chsrc_run (cmd, RunOpt_Dont_Abort_On_Failure);
-  remove (tmpfile);
-  free (tmpfile);
+  chsrc_run_as_script_file (script_content, "pwsh_script", ".ps1", "pwsh -ExecutionPolicy Bypass -File \"",
+                            CHINESE ? "即将执行 PowerShell (v7以上) 脚本内容:" : "The PowerShell script content will be executed:");
 }
 
 
@@ -575,18 +858,8 @@ chsrc_run_as_pwsh_file (const char *script_content)
 void
 chsrc_run_as_powershellv5_file (const char *script_content)
 {
-  char *tmpfile = NULL;
-  FILE *f = chsrc_make_tmpfile ("psv5_script", ".ps1", false, &tmpfile);
-  fwrite (script_content, strlen (script_content), 1, f);
-  fclose (f);
-  char *msg = CHINESE ? "即将执行 PowerShell v5 脚本内容:" : "The PowerShell v5 script content will be executed:";
-  chsrc_note2 (msg);
-  println (faint(script_content));
-  // -ExecutionPolicy Bypass
-  char *cmd = xy_2strcat ("powershell -File ", tmpfile);
-  chsrc_run (cmd, RunOpt_Dont_Abort_On_Failure);
-  remove (tmpfile);
-  free (tmpfile);
+  chsrc_run_as_script_file (script_content, "psv5_script", ".ps1", "powershell -ExecutionPolicy Bypass -File \"",
+                            CHINESE ? "即将执行 PowerShell v5 脚本内容:" : "The PowerShell v5 script content will be executed:");
 }
 
 
@@ -686,7 +959,7 @@ chsrc_view_env (const char *var1, ...)
        * 这个错误过于醒目。我们应该像在 sh 一样，默默地没有输出即可，而不是报错
        */
       // chsrc_run (cmd, RunOpt_Dont_Notify_On_Success|RunOpt_No_Last_New_Line|RunOpt_Dont_Abort_On_Failure);
-      int status = system (cmd);
+      int status = xy_system (cmd);
       if (status!=0) { xy_noop(); }
     }
   else
@@ -756,7 +1029,7 @@ chsrc_append_to_file (const char *str, const char *filename)
   char *dir = xy_parent_dir (file);
   chsrc_ensure_dir (dir);
 
-  FILE *f = fopen (file, "a");
+  FILE *f = xy_fopen (file, "a");
   if (NULL==f)
     {
       char *msg = ENGLISH ? xy_2strcat ("Unable to open file to write: ", file)
@@ -812,7 +1085,7 @@ chsrc_prepend_to_file (const char *str, const char *filename)
   char *file_content = xy_file_read (file);
   char *content = xy_2strcat (str, file_content);
 
-  FILE *f = fopen (file, "w");
+  FILE *f = xy_fopen (file, "w");
 
   if (f)
     {
@@ -842,7 +1115,7 @@ chsrc_overwrite_file (const char *str, const char *filename)
   char *dir = xy_parent_dir (file);
   chsrc_ensure_dir (dir);
 
-  FILE *f = fopen (file, "w");
+  FILE *f = xy_fopen (file, "w");
   if (NULL==f)
     {
       char *msg = ENGLISH ? xy_2strcat ("Unable to open file to overwrite: ", file)
@@ -954,7 +1227,7 @@ chsrc_get_cpuarch ()
   char *ret;
   char *msg;
 
-#if XY_Build_On_Windows
+#ifdef XY_Build_On_Windows
   SYSTEM_INFO info;
   GetNativeSystemInfo (&info);
   WORD num = info.wProcessorArchitecture;
@@ -1009,7 +1282,7 @@ chsrc_get_cpucore ()
 {
   int cores = 2;
 
-#if XY_Build_On_Windows
+#ifdef XY_Build_On_Windows
   SYSTEM_INFO info;
   GetSystemInfo (&info);
   DWORD num = info.dwNumberOfProcessors;

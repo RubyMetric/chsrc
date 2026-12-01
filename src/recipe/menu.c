@@ -113,6 +113,7 @@
 #include "ware/Flatpak.c"
 #include "ware/Docker/Docker.c"
 #include "ware/Anaconda/Anaconda.c"
+#include "ware/Huggingface.c"
 
 
 void
@@ -245,6 +246,7 @@ chsrc_init_menu ()
   add (emacs);
   add (tex);
   add (anaconda);
+  add (huggingface_cli);
 #undef add
 
   chef_set_preparefn_for_sources_only_dish (pl_pypi);
