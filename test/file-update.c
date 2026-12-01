@@ -552,6 +552,36 @@ test_long_basename_target (void)
 
 #ifdef XY_Build_On_Windows
 
+/**
+ * 创建父目录成功或目录已存在时返回 true；同名普通文件必须报错并保持内容。
+ */
+static void
+test_create_parent_dirs_result (void)
+{
+  char *dir = new_path ("created-parent");
+  char *path = xy_path_join (dir, "config");
+  wchar_t *wpath = xy_utf8_to_wstr (path);
+  assert (txfu_create_parent_dirs (wpath));
+  assert (xy_dir_exist (dir));
+  assert (txfu_create_parent_dirs (wpath));
+  assert (!xy_path_exist (path));
+  free (wpath);
+  free (path);
+  free (dir);
+
+  char *file = new_path ("occupied-parent");
+  overwrite_file_with_bytes (file, "keep", 4);
+  path = xy_path_join (file, "config");
+  wpath = xy_utf8_to_wstr (path);
+  errno = 0;
+  assert (!txfu_create_parent_dirs (wpath));
+  assert (ENOTDIR == errno);
+  assert_file_with_bytes (file, "keep", 4);
+  free (wpath);
+  free (path);
+  free (file);
+}
+
 /* Windows 只读属性必须让写入在暂存阶段失败，不能先备份再破坏目标。 */
 static void
 test_readonly_target_rejected (void)
@@ -679,6 +709,7 @@ main (void)
   test_long_basename_target ();
 #endif
 #ifdef XY_Build_On_Windows
+  test_create_parent_dirs_result ();
   test_path_limit_error ();
   test_drive_root_resolution ();
   test_readonly_target_rejected ();
