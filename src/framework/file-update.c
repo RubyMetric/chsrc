@@ -76,9 +76,15 @@ FileID_POSIX_t;
 
 typedef struct StagedFileUpdate_t
 {
+#ifdef XY_Build_On_Windows
+  wchar_t *target_file;
+  wchar_t *tmp_file_to_replace_target_later;
+  wchar_t *target_backup_file;
+#else
   char *target_file;
   char *tmp_file_to_replace_target_later;
   char *target_backup_file;
+#endif
   bool  is_committed;
   bool  need_to_keep_backup_file;
   bool  duplicate;
@@ -90,9 +96,6 @@ typedef struct StagedFileUpdate_t
   bool  has_id;
 #ifdef XY_Build_On_Windows
   FileID_Windows_t id;
-  wchar_t *target_file_w;
-  wchar_t *tmp_file_to_replace_target_later_w;
-  wchar_t *target_backup_file_w;
 #else
   FileID_POSIX_t id;
 #endif
@@ -237,11 +240,13 @@ chsrc_update_files_transactionally (const FileUpdate_Plan_t *ops, size_t count, 
             {
               rollback_ok = false;
               stages[i].need_to_keep_backup_file = true;
+              char *recovery_path = txfu_recovery_path (&stages[i]);
               char *recover = xy_2strcat (
                 ENGLISH ? "Rollback failed; recover using backup: " : "回滚失败，请使用备份恢复: ",
-                stages[i].target_backup_file ? stages[i].target_backup_file : stages[i].target_file);
+                recovery_path);
               chsrc_error2 (recover);
               free (recover);
+              free (recovery_path);
             }
         }
       if (out_err)

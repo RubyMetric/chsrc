@@ -343,6 +343,19 @@ txfu_rollback (StagedFileUpdate_t *stage, const FileUpdate_Plan_t *op)
 }
 
 
+/**
+ * 返回供错误消息显示的恢复路径。
+ *
+ * @param stage 回滚失败的暂存项；有备份时优先使用备份路径
+ * @return 调用方负责 free 的路径副本
+ */
+static char *
+txfu_recovery_path (const StagedFileUpdate_t *stage)
+{
+  return xy_strdup (stage->target_backup_file ? stage->target_backup_file : stage->target_file);
+}
+
+
 static void
 txfu_discard (StagedFileUpdate_t *stage)
 {
