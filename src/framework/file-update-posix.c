@@ -28,7 +28,7 @@
 /* 返回 target 的父目录；根目录下的路径返回 "/"。
  * 调用方负责 free；失败返回 NULL 并保留 errno。 */
 static char *
-file_update_parent_dir (const char *target)
+txfu_get_parent_dir (const char *target)
 {
   char *dir = xy_parent_dir (target);
   if (!dir) return NULL;
@@ -48,9 +48,9 @@ file_update_parent_dir (const char *target)
  * @param path 目标文件路径，可为相对路径
  * @return 成功 true；失败 false 并设置 errno */
 static bool
-file_update_create_parent_dirs (const char *path)
+txfu_create_parent_dirs (const char *path)
 {
-  char *dir = file_update_parent_dir (path);
+  char *dir = txfu_get_parent_dir (path);
   if (!dir) { errno = ENOMEM; return false; }
 
   for (char *p = dir + 1; *p; p++)
@@ -82,9 +82,9 @@ file_update_create_parent_dirs (const char *path)
 /* 刷新目录项，确保 rename/unlink 在崩溃后仍然可见。
  * 目录 fsync 失败不改变已完成的替换，因此不返回错误。 */
 static void
-file_update_sync_parent_dir (const char *target)
+txfu_sync_parent_dir (const char *target)
 {
-  char *dir = file_update_parent_dir (target);
+  char *dir = txfu_get_parent_dir (target);
   if (!dir) return;
 
   int flags = O_RDONLY;
@@ -105,7 +105,7 @@ file_update_sync_parent_dir (const char *target)
 /* 尽力把 from 的扩展属性复制到 fd；ACL 在 Linux 上以 xattr 形式保存。
  * 复制失败（权限不足、文件系统不支持等）时忽略，不影响更新结果。 */
 static void
-file_update_copy_xattrs (const char *from, int fd)
+txfu_copy_xattrs (const char *from, int fd)
 {
 #ifdef __linux__
   ssize_t size = listxattr (from, NULL, 0);
@@ -150,10 +150,10 @@ file_update_copy_xattrs (const char *from, int fd)
  * @param original 源文件状态，可为 NULL
  * @return 临时文件路径（调用方负责 free）；失败返回 NULL 并保留 errno */
 static char *
-file_update_write_temp_file (const char *target, const char *original_path,
+txfu_write_temp_file (const char *target, const char *original_path,
                              const char *bytes, size_t len, const struct stat *original)
 {
-  char *dir = file_update_parent_dir (target);
+  char *dir = txfu_get_parent_dir (target);
   if (!dir) { errno = ENOMEM; return NULL; }
 
   /* 临时文件名只取固定短名，避免受目标 basename 的 NAME_MAX 限制。 */
@@ -172,7 +172,7 @@ file_update_write_temp_file (const char *target, const char *original_path,
       if (ok && (created.st_uid != original->st_uid || created.st_gid != original->st_gid))
         ok = 0 == fchown (fd, original->st_uid, original->st_gid);
       if (ok) ok = 0 == fchmod (fd, original->st_mode & 07777);
-      if (ok && original_path) file_update_copy_xattrs (original_path, fd);
+      if (ok && original_path) txfu_copy_xattrs (original_path, fd);
     }
   else
     {
@@ -216,7 +216,7 @@ file_update_write_temp_file (const char *target, const char *original_path,
  * 写入同目录临时文件。旧快照已被外部修改时以 EAGAIN 拒绝整批更新。
  * 已有文件记录 (st_dev, st_ino)，供重复检测识别硬链接与其他别名。 */
 static bool
-file_update_stage (const FileUpdate_Plan_t *op, StagedFileUpdate_t *stage)
+txfu_stage (const FileUpdate_Plan_t *op, StagedFileUpdate_t *stage)
 {
   char *norm = xy_normalize_path (op->norm_path);
   if (!norm) { errno = ENOMEM; return false; }
@@ -253,9 +253,9 @@ file_update_stage (const FileUpdate_Plan_t *op, StagedFileUpdate_t *stage)
       /* 不替换悬空符号链接，也不替换计划生成后才出现的路径。 */
       if (0 == lstat (norm, &st)) { errno = EEXIST; goto done; }
       if (ENOENT != errno) goto done;
-      if (!file_update_create_parent_dirs (norm)) goto done;
+      if (!txfu_create_parent_dirs (norm)) goto done;
 
-      char *dir = file_update_parent_dir (norm);
+      char *dir = txfu_get_parent_dir (norm);
       if (!dir) { errno = ENOMEM; goto done; }
       char *resolved = realpath (dir, NULL);
       free (dir);
@@ -274,14 +274,14 @@ file_update_stage (const FileUpdate_Plan_t *op, StagedFileUpdate_t *stage)
       if (!stage->target) { errno = ENOMEM; goto done; }
     }
 
-  stage->replacement = file_update_write_temp_file (
+  stage->replacement = txfu_write_temp_file (
     stage->target, op->existed ? stage->target : NULL,
     op->new_content, op->new_len, original);
   if (!stage->replacement) goto done;
 
   if (op->existed)
     {
-      stage->rollback = file_update_write_temp_file (
+      stage->rollback = txfu_write_temp_file (
         stage->target, stage->target, op->old_content, op->old_len, original);
       if (!stage->rollback) goto done;
     }
@@ -294,7 +294,7 @@ done:
 
 
 static bool
-file_update_commit (StagedFileUpdate_t *stage, const FileUpdate_Plan_t *op)
+txfu_commit (StagedFileUpdate_t *stage, const FileUpdate_Plan_t *op)
 {
   if (op->existed)
     {
@@ -314,7 +314,7 @@ file_update_commit (StagedFileUpdate_t *stage, const FileUpdate_Plan_t *op)
       else if (0 != unlink (stage->replacement))
         {
           /* 目标已建立、提交已经生效；临时名留给 discard 再清理一次。 */
-          file_update_sync_parent_dir (stage->target);
+          txfu_sync_parent_dir (stage->target);
           return true;
         }
     }
@@ -322,13 +322,13 @@ file_update_commit (StagedFileUpdate_t *stage, const FileUpdate_Plan_t *op)
   /* 提交成功后清空指针，避免 discard 误删已不存在的临时路径。 */
   free (stage->replacement);
   stage->replacement = NULL;
-  file_update_sync_parent_dir (stage->target);
+  txfu_sync_parent_dir (stage->target);
   return true;
 }
 
 
 static bool
-file_update_rollback (StagedFileUpdate_t *stage, const FileUpdate_Plan_t *op)
+txfu_rollback (StagedFileUpdate_t *stage, const FileUpdate_Plan_t *op)
 {
   if (op->existed)
     {
@@ -338,13 +338,13 @@ file_update_rollback (StagedFileUpdate_t *stage, const FileUpdate_Plan_t *op)
     }
   else if (0 != unlink (stage->target)) return false;
 
-  file_update_sync_parent_dir (stage->target);
+  txfu_sync_parent_dir (stage->target);
   return true;
 }
 
 
 static void
-file_update_discard (StagedFileUpdate_t *stage)
+txfu_discard (StagedFileUpdate_t *stage)
 {
   if (stage->replacement) unlink (stage->replacement);
   if (stage->rollback && !stage->keep_rollback) unlink (stage->rollback);
@@ -358,7 +358,7 @@ file_update_discard (StagedFileUpdate_t *stage)
  * 路径相同表示同一条目录项；路径不同但 inode 相同表示硬链接。
  * 硬链接必须分别提交，因此调用方只在冲突检测和同路径合并时使用本函数。 */
 static FileUpdateIdentity_t
-file_update_identity (const StagedFileUpdate_t *a, const StagedFileUpdate_t *b)
+txfu_identity (const StagedFileUpdate_t *a, const StagedFileUpdate_t *b)
 {
   if (a->target && b->target && xy_streql (a->target, b->target))
     return FileUpdate_SamePath;

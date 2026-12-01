@@ -82,7 +82,7 @@ typedef struct StagedFileUpdate_t
 StagedFileUpdate_t;
 
 static bool
-file_update_changed (const FileUpdate_Plan_t *op)
+txfu_is_content_changed (const FileUpdate_Plan_t *op)
 {
   return op->old_len != op->new_len
     || (op->old_len > 0 && 0 != memcmp (op->old_content, op->new_content, op->old_len));
@@ -102,10 +102,10 @@ static size_t FileUpdate_Active_Count = 0;
 static bool FileUpdate_Exit_Hook_Installed = false;
 
 static void
-file_update_cleanup_active_stages (void)
+txfu_cleanup_active_stages (void)
 {
   for (size_t i = 0; i < FileUpdate_Active_Count; i++)
-    file_update_discard (&FileUpdate_Active_Stages[i]);
+    txfu_discard (&FileUpdate_Active_Stages[i]);
 
   FileUpdate_Active_Stages = NULL;
   FileUpdate_Active_Count = 0;
@@ -137,14 +137,14 @@ chsrc_update_files_transactionally (const FileUpdate_Plan_t *ops, size_t count, 
           if (out_err) *out_err = xy_strdup (ENGLISH ? "Invalid file update plan" : "无效的文件更新计划");
           return TxFilesUpdate_Failed;
         }
-      if (file_update_changed (&ops[i])) any_changed = true;
+      if (txfu_is_content_changed (&ops[i])) any_changed = true;
     }
   if (!any_changed) return TxFilesUpdate_Unchanged;
 
   if (in_dry_run_mode ())
     {
       for (size_t i = 0; i < count; i++)
-        if (file_update_changed (&ops[i]))
+        if (txfu_is_content_changed (&ops[i]))
           log_for_file_write (ops[i].display_path,
                               ops[i].existed ? FileWriteOp_Overwrite : FileWriteOp_Createwrite);
       return TxFilesUpdate_OK;
@@ -154,7 +154,7 @@ chsrc_update_files_transactionally (const FileUpdate_Plan_t *ops, size_t count, 
   if (!FileUpdate_Exit_Hook_Installed)
     {
       /* 批次结束时指针会复位，正常退出时钩子不会访问已释放的内存。 */
-      atexit (file_update_cleanup_active_stages);
+      atexit (txfu_cleanup_active_stages);
       FileUpdate_Exit_Hook_Installed = true;
     }
   FileUpdate_Active_Stages = stages;
@@ -167,14 +167,14 @@ chsrc_update_files_transactionally (const FileUpdate_Plan_t *ops, size_t count, 
   int err = 0;
   for (size_t i = 0; i < count; i++)
     {
-      if (!file_update_changed (&ops[i])) continue;
-      if (!file_update_stage (&ops[i], &stages[i]))
+      if (!txfu_is_content_changed (&ops[i])) continue;
+      if (!txfu_stage (&ops[i], &stages[i]))
         { failed = i; err = errno; ok = false; break; }
       /* Shell 启动文件可能互为符号链接：相同更新合并，冲突更新拒绝。
        * 硬链接解析出的路径不同但 inode 相同，必须分别提交，否则会漏写。 */
       for (size_t j = 0; j < i; j++)
         {
-          FileUpdateIdentity_t identity = file_update_identity (&stages[j], &stages[i]);
+          FileUpdateIdentity_t identity = txfu_identity (&stages[j], &stages[i]);
           if (FileUpdate_Different == identity) continue;
 
           if (ops[j].new_len != ops[i].new_len
@@ -195,18 +195,18 @@ chsrc_update_files_transactionally (const FileUpdate_Plan_t *ops, size_t count, 
   /* 先完成全部暂存与备份，再开始写入第一个目标文件。 */
   if (ok)
     for (size_t i = 0; i < count; i++)
-      if (file_update_changed (&ops[i]) && !stages[i].duplicate && ops[i].existed)
+      if (txfu_is_content_changed (&ops[i]) && !stages[i].duplicate && ops[i].existed)
         chsrc_backup (ops[i].display_path);
 
   for (size_t i = 0; ok && i < count; i++)
     {
-      if (!file_update_changed (&ops[i]) || stages[i].duplicate) continue;
+      if (!txfu_is_content_changed (&ops[i]) || stages[i].duplicate) continue;
       int retcode;
 #ifdef CHSRC_TESTING
       if ((int) i == FileUpdate_Test_Fail_Commit) { errno = EIO; retcode = -1; }
       else
 #endif
-        retcode = file_update_commit (&stages[i], &ops[i]) ? 0 : -1;
+        retcode = txfu_commit (&stages[i], &ops[i]) ? 0 : -1;
       if (0 != retcode) { failed = i; err = errno; ok = false; break; }
       stages[i].committed = true;
     }
@@ -217,7 +217,7 @@ chsrc_update_files_transactionally (const FileUpdate_Plan_t *ops, size_t count, 
         {
           size_t i = n - 1;
           if (!stages[i].committed) continue;
-          if (!file_update_rollback (&stages[i], &ops[i]))
+          if (!txfu_rollback (&stages[i], &ops[i]))
             {
               rollback_ok = false;
               stages[i].keep_rollback = true;
@@ -254,7 +254,7 @@ chsrc_update_files_transactionally (const FileUpdate_Plan_t *ops, size_t count, 
   else
     {
       for (size_t i = 0; i < count; i++)
-        if (file_update_changed (&ops[i]) && !stages[i].duplicate)
+        if (txfu_is_content_changed (&ops[i]) && !stages[i].duplicate)
           log_for_file_write (ops[i].display_path,
                               ops[i].existed ? FileWriteOp_Overwrite : FileWriteOp_Createwrite);
     }
@@ -262,7 +262,7 @@ chsrc_update_files_transactionally (const FileUpdate_Plan_t *ops, size_t count, 
   FileUpdate_Active_Stages = NULL;
   FileUpdate_Active_Count = 0;
   for (size_t i = 0; i < count; i++)
-    file_update_discard (&stages[i]);
+    txfu_discard (&stages[i]);
   free (stages);
   return ok ? TxFilesUpdate_OK : TxFilesUpdate_Failed;
 }
