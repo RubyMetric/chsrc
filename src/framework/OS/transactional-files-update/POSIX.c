@@ -25,8 +25,12 @@
 #endif
 
 
-/* 返回 target_file 的父目录；根目录下的路径返回 "/"。
- * 调用方负责 free；失败返回 NULL 并保留 errno。 */
+/**
+ * 返回目标文件的父目录；根目录下的路径返回 "/"。
+ *
+ * @param target_file 目标文件路径
+ * @return 调用方负责 free 的父目录路径
+ */
 static char *
 txfu_get_parent_dir (const char *target_file)
 {
@@ -41,11 +45,14 @@ txfu_get_parent_dir (const char *target_file)
 }
 
 
-/* 逐级创建 path 的父目录。
+/**
+ * 逐级创建 path 的父目录。
  * 已存在的目录视为成功，但最终组件必须是目录，否则返回 ENOTDIR。
  * 根目录下的文件不需要创建父目录。
+ *
  * @param path 目标文件路径，可为相对路径
- * @return 成功 true；失败 false 并设置 errno */
+ * @return 父目录已存在或全部创建成功时返回 true；失败返回 false 并设置 errno
+ */
 static bool
 txfu_create_parent_dirs (const char *path)
 {
@@ -77,8 +84,12 @@ txfu_create_parent_dirs (const char *path)
 }
 
 
-/* 刷新目录项，确保 rename/unlink 在崩溃后仍然可见。
- * 目录 fsync 失败不改变已完成的替换，因此不返回错误。 */
+/**
+ * 刷新目录项，尽力使 rename/unlink 的结果持久化。
+ * 目录 fsync 失败不改变已完成的替换，因此不返回错误。
+ *
+ * @param target_file 目标文件路径，用于定位父目录
+ */
 static void
 txfu_sync_parent_dir (const char *target_file)
 {
@@ -99,8 +110,14 @@ txfu_sync_parent_dir (const char *target_file)
 }
 
 
-/* 尽力把 from 的扩展属性复制到 fd；ACL 在 Linux 上以 xattr 形式保存。
- * 复制失败（权限不足、文件系统不支持等）时忽略，不影响更新结果。 */
+/**
+ * 尽力把 from 的扩展属性复制到 fd；ACL 在 Linux 上以 xattr 形式保存。
+ * 复制失败（权限不足、文件系统不支持等）时忽略，不影响更新结果。
+ * macOS 和 BSD 的扩展属性接口不同，此处不复制其 ACL 或扩展属性。
+ *
+ * @param from 已有目标文件路径
+ * @param fd 临时文件的打开描述符
+ */
 static void
 txfu_copy_xattrs (const char *from, int fd)
 {
@@ -136,14 +153,17 @@ txfu_copy_xattrs (const char *from, int fd)
 }
 
 
-/* 在目标文件同目录创建临时文件并写入指定字节。
+/**
+ * 在目标文件同目录创建临时文件并写入指定字节。
  * original 非空时复制其属主、权限与（Linux）扩展属性；否则按 umask 设置权限。
+ *
  * @param target_file 目标文件路径
  * @param original_path 读取扩展属性的源路径，可为 NULL
  * @param bytes 待写入内容
  * @param len 内容长度
  * @param original 源文件状态，可为 NULL
- * @return 临时文件路径（调用方负责 free）；失败返回 NULL 并保留 errno */
+ * @return 临时文件路径（调用方负责 free）；失败返回 NULL 并保留 errno
+ */
 static char *
 txfu_write_temp_file (const char *target_file, const char *original_path,
                              const char *bytes, size_t len, const struct stat *original)
@@ -205,9 +225,15 @@ txfu_write_temp_file (const char *target_file, const char *original_path,
 }
 
 
-/* 解析已有符号链接，替换其目标以保留链接本身；再把新内容与回滚内容
+/**
+ * 解析已有符号链接，替换其目标以保留链接本身；再把新内容与回滚内容
  * 写入同目录临时文件。旧快照已被外部修改时以 EAGAIN 拒绝整批更新。
- * 已有文件记录 (st_dev, st_ino)，供重复检测识别硬链接与其他别名。 */
+ * 已有文件记录 (st_dev, st_ino)，供重复检测识别硬链接与其他别名。
+ *
+ * @param op 待暂存的单文件更新计划
+ * @param stage 已清零的暂存项；无论成功或失败，调用方最后均须调用 txfu_discard
+ * @return 成功返回 true；失败返回 false 并设置 errno
+ */
 static bool
 txfu_stage (const FileUpdate_Plan_t *op, StagedFileUpdate_t *stage)
 {
@@ -283,6 +309,13 @@ done:
 }
 
 
+/**
+ * 提交暂存内容；已有文件使用 rename，新文件使用 link 避免覆盖同名路径。
+ *
+ * @param stage 暂存完成的更新项，成功后清空已消耗的临时路径
+ * @param op 更新计划，existed 决定替换或新建
+ * @return 成功返回 true；失败返回 false 并保留 errno
+ */
 static bool
 txfu_commit (StagedFileUpdate_t *stage, const FileUpdate_Plan_t *op)
 {
@@ -317,6 +350,13 @@ txfu_commit (StagedFileUpdate_t *stage, const FileUpdate_Plan_t *op)
 }
 
 
+/**
+ * 恢复已提交的文件；已有文件换回旧快照，新建文件直接删除。
+ *
+ * @param stage 已提交的暂存项，成功后清空已消耗的回滚备份路径
+ * @param op 原更新计划
+ * @return 成功返回 true；失败返回 false 并保留 errno，保留恢复路径
+ */
 static bool
 txfu_rollback (StagedFileUpdate_t *stage, const FileUpdate_Plan_t *op)
 {
@@ -346,6 +386,11 @@ txfu_recovery_path (const StagedFileUpdate_t *stage)
 }
 
 
+/**
+ * 尝试删除未消耗的临时文件并释放路径；回滚失败的备份按标志保留。
+ *
+ * @param stage 待清理的暂存项，可为部分暂存或全零状态，清理后不再使用
+ */
 static void
 txfu_discard (StagedFileUpdate_t *stage)
 {
@@ -357,9 +402,15 @@ txfu_discard (StagedFileUpdate_t *stage)
 }
 
 
-/* 判断两个暂存项是否指向同一文件。
+/**
+ * 判断两个暂存项是否指向同一文件。
  * 路径相同表示同一条目录项；路径不同但 inode 相同表示硬链接。
- * 硬链接必须分别提交，因此调用方只在冲突检测和同路径合并时使用本函数。 */
+ * 硬链接必须分别提交，因此调用方只在冲突检测和同路径合并时使用本函数。
+ *
+ * @param a 第一个暂存项
+ * @param b 第二个暂存项
+ * @return 相同路径、同一文件的不同硬链接或不同文件
+ */
 static FileUpdateIdentity_t
 txfu_identity (const StagedFileUpdate_t *a, const StagedFileUpdate_t *b)
 {
