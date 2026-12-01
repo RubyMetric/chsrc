@@ -62,7 +62,7 @@ typedef struct StagedFileUpdate_t
   char *target_file;
   char *tmp_file_to_replace_target_later;
   char *target_backup_file;
-  bool  committed;
+  bool  is_committed;
   bool  need_to_keep_backup_file;
   bool  duplicate;
   /* has_id 与平台 id 用于识别硬链接；新建文件没有 id。 */
@@ -208,7 +208,7 @@ chsrc_update_files_transactionally (const FileUpdate_Plan_t *ops, size_t count, 
 #endif
         retcode = txfu_commit (&stages[i], &ops[i]) ? 0 : -1;
       if (0 != retcode) { failed = i; err = errno; ok = false; break; }
-      stages[i].committed = true;
+      stages[i].is_committed = true;
     }
 
   if (!ok)
@@ -216,7 +216,7 @@ chsrc_update_files_transactionally (const FileUpdate_Plan_t *ops, size_t count, 
       for (size_t n = count; n > 0; n--)
         {
           size_t i = n - 1;
-          if (!stages[i].committed) continue;
+          if (!stages[i].is_committed) continue;
           if (!txfu_rollback (&stages[i], &ops[i]))
             {
               rollback_ok = false;
