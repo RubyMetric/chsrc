@@ -10,10 +10,10 @@ wr_winget_prepare ()
   chef_prep_this_dish (wr_winget, gsr);
 
   chef_set_recipe_created_on   (this, "2024-06-07");
-  chef_set_recipe_last_updated (this, "2025-08-17");
+  chef_set_recipe_last_updated (this, "2026-12-02");
 
   chef_set_chefs (this, 1, "@ccmywish");
-  chef_set_sauciers (this, 1, "@Mikachu2333");
+  chef_set_sauciers (this, 2, "@Mikachu2333", "@izitn");
 
   chef_set_scope_cap (this, ProjectScope, ScopeCap_Unable);
   chef_set_scope_cap (this, UserScope,    ScopeCap_Able_And_Implemented);
