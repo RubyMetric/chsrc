@@ -93,7 +93,7 @@ chsrc_register_chefs_and_sauciers ()
   chef_register_contributor ("@JIAFALSEDREAM",  "假发",           "jiafa@hello-happy.world",         NULL);
   chef_register_contributor ("@yayoinoyume",    "YAYOI27",        "yayoi27@yayoi.uk",               NULL);
 
-  chef_register_contributor ("@lilyco-42",     "Haoyu Zhou",     "251102081+lilyco-42@users.noreply.github.com", "lilyco-42");
+  chef_register_contributor ("@lilyco-42",     "Haoyu Zhou",     "1957374829@qq.com",                             "lilyco-42");
   chef_register_contributor ("@YuruiHong",     "Yurui Hong",     "yuruihong02@outlook.com",                       "YuruiHong");
 
   /**

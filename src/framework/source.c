@@ -118,9 +118,9 @@ parse_and_say_curl_result (char *curl_buf)
   if (NULL==curl_buf || '\0'==curl_buf[0])
     {
       char *msg = ENGLISH
-        ? "ERROR curl output is empty (connection failed?). This is a bug under investigation, please report: chsrc issue"
-        : "错误 curl 无输出。这是我们正在排查的 Bug，请报告以便定位: chsrc issue";
-      println (red (msg));
+        ? "curl output is empty. This is a bug under investigation, please report: chsrc issue"
+        : "curl 无输出。这是我们正在排查的 Bug，请报告以便定位: chsrc issue";
+      chsrc_error (msg);
       return -1;
     }
 
@@ -129,11 +129,11 @@ parse_and_say_curl_result (char *curl_buf)
   if (NULL==split)
     {
       /* 输出不含空格，格式异常，软处理；同样请用户报告以便定位正在排查的 Bug */
-      char *msg = ENGLISH ? "ERROR malformed curl output: " : "错误 curl 输出格式异常: ";
+      char *msg = ENGLISH ? "malformed curl output: " : "curl 输出格式异常: ";
       char *report = ENGLISH
         ? " (This is a bug under investigation, please report: chsrc issue)"
         : "（这是我们正在排查的 Bug，请报告以便定位: chsrc issue）";
-      println (red (xy_strcat (3, msg, curl_buf, report)));
+      chsrc_error (xy_strcat (3, msg, curl_buf, report));
       return -1;
     }
 
