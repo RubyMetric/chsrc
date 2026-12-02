@@ -2,7 +2,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  * -------------------------------------------------------------
  * File Name     : helper.c
- * File Authors  : 曾奥然 <ccmywish@qq.com>
+ * File Authors  : @ccmywish
  * Contributors  : Nul None <nul@none.org>
  * Created On    : <2025-07-14>
  * Last Modified : <2025-10-28>
@@ -14,6 +14,8 @@
 bool
 hp_is_url (const char *str)
 {
+  if (!str)
+    return false;
   return (xy_str_start_with (str, "http://") || xy_str_start_with (str, "https://"));
 }
 

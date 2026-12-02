@@ -26,7 +26,7 @@ jobs:
     steps:
 
     - name: 检出代码
-      uses: actions/checkout@v6
+      uses: actions/checkout@v7
 
     - name: 安装 Clang (CLANGARM64)
       uses: msys2/setup-msys2@v2
@@ -47,7 +47,7 @@ jobs:
       run: ls *.exe
 
     - name: 上传至 'pre' release
-      uses: softprops/action-gh-release@v2
+      uses: softprops/action-gh-release@v3
       # if: startsWith(github.ref, 'refs/tags/')
       with:
         tag_name: pre

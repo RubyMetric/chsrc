@@ -34,17 +34,23 @@
 #define Chsrc_Maintain_URL2  "https://gitee.com/RubyMetric/chsrc"
 
 #include "framework/version.h"
-#include "framework/core.c"
-#include "framework/chef.c"
+#include "framework/base.c"
+#include "framework/OS.c"
 #include "framework/dish.c"
+#include "framework/chef.c"
+#include "framework/source.c"
+
+/* 某些特殊 recipe 需要依赖 toml 解析库 */
+#include "mikachu-toml.h"
+
 
 void
 chsrc_register_chefs_and_sauciers ()
 {
   /* 项目创建者 */
-  chef_register_contributor ("@ccmywish",       "曾奥然",         "ccmywish@qq.com",                NULL);
+  chef_register_contributor ("@ccmywish",       "曾奥然",          "ccmywish@qq.com",                NULL);
   // 该注释下一行的用户 ID 为 Gitee ID
-  chef_register_contributor ("@G_I_Y",          "郭恒",           "2085471348@qq.com",              NULL);
+  chef_register_contributor ("@G_I_Y",          "郭恒",            "2085471348@qq.com",              NULL);
 
   /* 项目协作者 */
   chef_register_contributor ("@happy-game",     "Happy Game",     "happygame1024@gmail.com",        NULL);
@@ -54,7 +60,7 @@ chsrc_register_chefs_and_sauciers ()
   chef_register_contributor ("@Aaron-212",      "Aaron Ruan",     "aaron212cn@outlook.com",         NULL);
   chef_register_contributor ("@chenrui333",     "Rui Chen",       "rui@chenrui.dev",                NULL);
   chef_register_contributor ("@livelycode36",   "Shengwei Chen",  "414685209@qq.com",               NULL);
-  chef_register_contributor ("@Gn3po4g",        "Peng Gao",       "gn3po4g@outlook.com",            NULL);
+  chef_register_contributor ("@rocascent",       "Peng Gao",      "gn3po4g@outlook.com",            NULL);
   chef_register_contributor ("@BlockLune",      "BlockLune",      "blocklune@gmail.com",            NULL);
   chef_register_contributor ("@MrWillCom",      "Mr. Will",       "mr.will.com@outlook.com",        NULL);
   chef_register_contributor ("@Jerry-Terrasse", "Terrasse",       "terrasse@qq.com",                NULL);
@@ -66,7 +72,7 @@ chsrc_register_chefs_and_sauciers ()
   chef_register_contributor ("@XUANJI233",      "XUANJI233",      "xuanji233@outlook.com",          NULL);
   chef_register_contributor ("@Yangmoooo",      "Yangmoooo",      "yangmoooo@outlook.com",          NULL);
   chef_register_contributor ("@zouri",          "Zouri",          "guoshuaisun@outlook.com",        NULL);
-  chef_register_contributor ("@ReachForStar",  "徐永祥",          "1926885268@qq.com",              NULL);
+  chef_register_contributor ("@ReachForStar",   "徐永祥",          "1926885268@qq.com",              NULL);
   chef_register_contributor ("@YU-7",           "YU-7",           "2747046473@qq.com",              NULL);
   chef_register_contributor ("@juzeon",         "juzeon",         "skyjuzheng@gmail.com",           NULL);
   chef_register_contributor ("@jialinlvcn",     "Jialin Lyu",     "jialinlvcn@aliyun.com",          NULL);
@@ -82,8 +88,10 @@ chsrc_register_chefs_and_sauciers ()
   chef_register_contributor ("@MingriLingran",  "MingriLingran",  "i@linran.moe",                   NULL);
   chef_register_contributor ("@usernameisnull", "MaBing",         "cumt_ttr@163.com",               NULL);
   chef_register_contributor ("@AnonTokio",      "Anon Tokio",     "anontokio@163.com",              NULL);
-  chef_register_contributor ("@NewbieXvwu",     "Mingzhe Jiang",   "newbiexvwu@gmail.com",          NULL);
+  chef_register_contributor ("@NewbieXvwu",     "Mingzhe Jiang",  "newbiexvwu@gmail.com",           NULL);
   chef_register_contributor ("@daocoder",       "daocoder",       "daocoder@foxmail.com",           NULL);
+  chef_register_contributor ("@JIAFALSEDREAM",  "假发",           "jiafa@hello-happy.world",         NULL);
+  chef_register_contributor ("@yayoinoyume",    "YAYOI27",        "yayoi27@yayoi.uk",               NULL);
 
   /**
    * AI贡献者：
@@ -98,878 +106,7 @@ chsrc_register_chefs_and_sauciers ()
 
 #include "rawstr4c.h"
 
-
-
-void
-cli_print_all_mirror_sites ()
-{
-  {
-  char *msg = ENGLISH ? "To specify a source, use chsrc set " : "指定使用某源，请使用 chsrc set ";
-  println (bdblue(xy_strcat (3, msg, "<dish>", " <code>\n")));
-  }
-
-  {
-  char *msg = ENGLISH ? "Available Mirror Sites: \n" : "可用镜像站: \n";
-  println (bdgreen(msg));
-  }
-
-  {
-  char *msg1 = ENGLISH ? "Mirror abbr" : "镜像站简写";
-  char *msg2 = ENGLISH ? "Mirror URL"  : "镜像站URL";
-  char *msg3 = ENGLISH ? "Mirror Name" : "镜像站";
-  char *format = ENGLISH ? "  %-13s%-28s%-35s%s\n" : "  %-13s%-33s%-42s%s\n";
-  printf (format, "code", msg1, msg2, msg3);
-  println ("---------    --------------    -------------------------------------     ---------------------");
-  }
-
-  for (size_t i=0; i<xy_seq_len(ProgStore.mirror_sites); i++)
-    {
-      MirrorSite_t *mir = xy_seq_at(ProgStore.mirror_sites, i);
-      printf ("  %-13s%-28s%-35s%s\n", mir->code, mir->abbr, mir->site, mir->name);
-    }
-}
-
-
-
-/**
- * @brief 遍历以 / 为分隔符的别名字符串，对每个别名调用回调函数
- *
- * @param  aliases    空格分隔的 alias 字符串
- * @param  callback   对每个 alias 调用的回调函数
- * @param  user_data  传递给回调函数的用户数据
- *
- * @return 如果回调函数返回true则停止遍历并返回true，否则返回false
- */
-bool
-iterate_aliases (const char *aliases, bool (*callback)(const char *alias, void *user_data), void *user_data)
-{
-  char *aliases_copy = xy_strdup (aliases);
-  char *tok_start = aliases_copy;
-  char *cursor;
-  bool result = false;
-
-  while (*tok_start != '\0')
-    {
-      cursor = tok_start;
-      while (*cursor != '/' && *cursor != '\0') cursor++;
-
-      // 结束当前token
-      char space_or_eos = *cursor;
-      *cursor = '\0';
-
-      // 调用回调函数
-      if (callback(tok_start, user_data))
-        {
-          result = true;
-          break;
-        }
-
-      *cursor = space_or_eos;
-      if (space_or_eos == '\0') { break; }
-      tok_start = cursor+1;
-    }
-
-  return result;
-}
-
-
-/**
- * 用于 cli_print_dishes_for_menu() 的回调函数，打印每个别名
- */
-bool
-callback_print_alias (const char *alias, void *DUMMY)
-{
-  printf ("%s  ", alias);
-  return false; // 继续遍历，不停止
-}
-
-void
-cli_print_dishes_for_menu (XySeq_t *menu)
-{
-  for (size_t i=0; i<xy_seq_len(menu); i++)
-    {
-      Dish_t *dish = xy_seq_at (menu, i);
-      // 使用通用的别名遍历函数打印所有别名
-      iterate_aliases (dish->aliases, callback_print_alias, NULL);
-      br(); // 每个 dish 换行
-    }
-  br(); // 最后额外换行
-}
-
-void
-cli_print_supported_dishes ()
-{
-  {
-  char *msg = CHINESE ? "支持对以下菜品换源 (同一行表示这几个菜品兼容)"
-                      : "Support following dishes (same line indicates these dishes are compatible)";
-  say (bdblue(msg)); br();
-  }
-
-  {
-  char *msg = CHINESE ? "编程语言" : "Programming Languages";
-  say (bdgreen(msg));
-  say ("-------------------------");
-  cli_print_dishes_for_menu (ProgStore.pl);
-  }
-
-  {
-  char *msg = CHINESE ? "操作系统" : "Operating Systems";
-  say (bdgreen(msg));
-  say ("-------------------------");
-  cli_print_dishes_for_menu (ProgStore.os);
-  }
-
-  {
-  char *msg = CHINESE ? "软件" : "Softwares";
-  say (bdgreen(msg));
-  say ("-------------------------");
-  cli_print_dishes_for_menu (ProgStore.wr);
-  }
-}
-
-void
-cli_print_menu (char *menu)
-{
-  if (xy_streql (menu, "pl"))
-    {
-      char *msg =
-        CHINESE ? "支持对以下编程语言生态换源 (同一行表示这几个菜品兼容)\n"
-                : "Support following Programming Languages (same line indicates these dishes are compatible)\n";
-      say (bdgreen(msg));
-      cli_print_dishes_for_menu (ProgStore.pl);
-    }
-  else if (xy_streql (menu, "os"))
-    {
-      char *msg =
-        CHINESE ? "支持对以下操作系统换源 (同一行表示这几个菜品兼容)\n"
-                : "Support following Operating Systems (same line indicates these dishes are compatible)\n";
-      say (bdgreen(msg));
-      cli_print_dishes_for_menu (ProgStore.os);
-    }
-  else if (xy_streql (menu, "wr"))
-    {
-      char *msg =
-        CHINESE ? "支持对以下软件换源 (同一行表示这几个菜品兼容)\n"
-                : "Support following Softwares (same line indicates these dishes are compatible)\n";
-      say (bdgreen(msg));
-      cli_print_dishes_for_menu (ProgStore.wr);
-    }
-}
-
-
-
-/**
- * 用于 chsrc list <dish>
- */
-void
-cli_print_dish_available_sources (Source_t sources[], size_t size)
-{
-  for (int i=0; i<size; i++)
-    {
-      Source_t src = sources[i];
-      const MirrorSite_t *mir = src.mirror;
-      if (NULL == src.url)
-        {
-          src.url = "Please help to add the upstream url!";
-        }
-      printf ("%-14s%-18s%-50s ", mir->code, mir->abbr, src.url);
-      say (mir->name);
-    }
-}
-
-
-void
-cli_print_dish_features (Dish_t *dish, const char *input_dish_name)
-{
-  {
-  char *msg = CHINESE ? "\n可用功能:\n" : "\nAvailable Features:\n";
-  say (bdgreen(msg));
-  }
-
-  {
-  char *msg = CHINESE ? " Get: 查看当前源状态 " : " Get: View the current source state ";
-  char *get_msg = xy_strcat (3, msg, "| chsrc get ", input_dish_name);
-  if (dish->getfn != NULL) printf (" %s%s\n", bdgreen(YesMark), purple(get_msg));
-  else printf (" %s%s\n", bdred(NoMark), get_msg);br();
-  }
-
-  {
-  char *msg = CHINESE ? " Reset: 重置回默认源 " : " Reset: Reset to the default source ";
-  char *reset_msg = xy_strcat (3, msg, "| chsrc reset ", input_dish_name);
-  if (dish->resetfn != NULL) printf (" %s%s\n", bdgreen(YesMark), purple(reset_msg));
-  else printf (" %s%s\n", bdred(NoMark), reset_msg);br();
-  }
-
-  {
-  char *msg = CHINESE ? " UserDefine: 用户自定义换源链接 " : " UserDefine: using user-defined source link ";
-  char *user_define_msg = xy_strcat (5, msg, "| chsrc set ", input_dish_name, " https://user-define-url.org/", input_dish_name);
-  if (dish->can_user_define) printf (" %s%s\n", bdgreen(YesMark), purple(user_define_msg));
-  else printf (" %s%s\n", bdred(NoMark), user_define_msg);br();
-  }
-
-  {
-  char *scope_msg = NULL;
-
-  for (int i=0; i<NumberOfScopeType; i++)
-    {
-      ScopeCapability_t cap = dish->scope_caps[i];
-      char *scope_name;
-      if (i == 0)
-        {
-          scope_name = CHINESE ? " 项目级换源" : " project scope";
-          scope_msg = xy_strcat (3, scope_name, " | chsrc set -scope=project ", input_dish_name);
-        }
-      else if (i == 1)
-        {
-          scope_name = CHINESE ? " 用户级换源" : " user scope";
-          scope_msg = xy_strcat (3, scope_name, " | chsrc set -scope=user    ", input_dish_name);
-        }
-      else if (i == 2)
-        {
-          scope_name = CHINESE ? " 系统级换源" : " system scope";
-          scope_msg = xy_strcat (3, scope_name, " | chsrc set -scope=system  ", input_dish_name);
-        }
-      else
-        {
-          xy_unreached();
-        }
-
-      char *msg = NULL;
-      switch (cap)
-        {
-        case ScopeCap_Unknown:
-          msg = xy_strcat (6, " ", bdred(NoMark), scope_msg, " (", "是否支持该作用域尚不了解，欢迎贡献", ")");
-          puts (msg);
-          break;
-        case ScopeCap_Unable:
-          msg = xy_strcat (6, " ", bdred(NoMark), scope_msg, " (", "不支持", ")");
-          puts (msg);
-          break;
-        case ScopeCap_Able_But_Not_Implemented:
-          msg = xy_strcat (6, " ", bdyellow(HalfYesMark), scope_msg, " (", "支持但未实现", ")");
-          puts (msg);
-          break;
-        case ScopeCap_Able_And_Implemented:
-          msg = xy_strcat (3, " ", bdgreen(YesMark),
-            purple (xy_strcat (4, scope_msg, " (", "支持且已实现", ")")));
-          puts (msg);
-          break;
-        default:
-          xy_unreached();
-        }
-    }
-    Scope_t default_scope = dish->default_scope;
-    char *default_scope_name = NULL;
-    switch (default_scope)
-      {
-      case ProjectScope:
-        default_scope_name = CHINESE ? "项目级" : "Project Scope";
-        break;
-      case UserScope:
-        default_scope_name = CHINESE ? "用户级" : "User Scope";
-        break;
-      case SystemScope:
-        default_scope_name = CHINESE ? "系统级" : "System Scope";
-        break;
-      case ImplementationDefinedScope:
-        default_scope_name = CHINESE ? "由实现定义" : "Implementation Defined Scope";
-        break;
-      default:
-        xy_unreached();
-      }
-    char *msg = xy_strcat (2, bdblue (" = "),
-      purple (xy_strcat (5, "默认作用域 | chsrc set -scope=default ", input_dish_name, " (= ", default_scope_name ,")")));
-    puts (msg);
-    br();
-  }
-
-  {
-  char *msg = ENGLISH ? " English: Output in English " : " English: 英文输出 ";
-  char *english_msg = xy_strcat (3, msg, "| chsrc set -en ", input_dish_name);
-  if (dish->can_english) printf (" %s%s\n", bdgreen(YesMark), purple(english_msg));
-  else printf (" %s%s\n", bdred(NoMark), english_msg);br();
-  }
-
-  if (dish->note)
-    {
-      char *msg = ENGLISH ? "NOTE: " : "备注: ";
-      printf ("%s%s\n\n", bdyellow (msg), bdyellow (dish->note));
-    }
-}
-
-
-/**
- * @brief 简略打印维护信息
- *
- * 用于 chsrc get/set/reset <dish>
- */
-void
-cli_print_dish_maintain_info_briefly (Dish_t *dish, const char *input_dish_name)
-{
-  if (dish->last_updated)
-    {
-      char *msg = ENGLISH ? "Recipe Last Updated: " : "食谱更新: ";
-      printf ("%s%s  ", msg, purple(dish->last_updated));
-    }
-
-  char num[32]; sprintf(num, "%d", xy_seq_len(dish->chefs) + xy_seq_len(dish->sauciers));
-  char *msg = ENGLISH ? "Contributors: " : "后厨人数: ";
-  printf ("%s%s  ", msg, purple(num));
-
-  msg = ENGLISH ? xy_strcat (3, "(See chsrc ls ",  input_dish_name, ")")
-                : xy_strcat (3, "(详查 chsrc ls ", input_dish_name, ")");
-  printf ("%s\n", msg);
-}
-
-
-/**
- * @brief 详细打印维护信息
- *
- * 用于 chsrc ls <dish>
- */
-void
-cli_print_dish_maintain_info (Dish_t *dish, const char *input_dish_name)
-{
-  if (dish->created_on)
-    {
-      char *msg = ENGLISH ? "Recipe Created On: " : "食谱创建: ";
-      printf ("%s%s ", bdblue(msg), dish->created_on);
-    }
-
-  if (dish->last_updated)
-    {
-      char *msg = ENGLISH ? "Recipe Last Updated: " : "食谱更新: ";
-      printf ("%s%s\n", bdblue(msg), dish->last_updated);
-    }
-
-  {
-    char *msg = ENGLISH ? "Chefs: " : "主厨: ";
-    if (dish->chefs && xy_seq_len(dish->chefs) > 0)
-      {
-        printf ("%s", bdblue(msg));
-        for (size_t i=0; i<xy_seq_len(dish->chefs); i++)
-          {
-            if (i > 0) printf (", ");
-            Contributor_t *chef = xy_seq_at (dish->chefs, i);
-            printf ("%s <%s>",
-                    chef->name  ? chef->name : "Unknown",
-                    chef->email ? chef->email : "unknown@example.com");
-          }
-        printf ("\n");
-      }
-    else
-      {
-        char *msg1 = CHINESE ? "暂空缺, 欢迎参与贡献" : "Vacant, Welcome to contribute!";
-        printf ("%s%s\n", bdblue(msg), bdgreen(msg1));
-      }
-  }
-
-  {
-    char *msg = ENGLISH ? "Sauciers: " : "调味: ";
-    if (dish->sauciers && xy_seq_len(dish->sauciers) > 0)
-      {
-        printf ("%s", bdblue(msg));
-        for (size_t i=0; i<xy_seq_len(dish->sauciers); i++)
-          {
-            if (i > 0) printf (", ");
-            Contributor_t *saucier = xy_seq_at (dish->sauciers, i);
-            printf ("%s <%s>", saucier->name, saucier->email );
-          }
-        br();
-      }
-    else
-      {
-        char *msg1 = CHINESE ? "暂空缺, 欢迎参与贡献" : "Vacant, Welcome to contribute!";
-        printf ("%s%s\n", bdblue(msg), bdgreen(msg1));
-      }
-  }
-}
-
-
-void
-cli_print_version ()
-{
-  char *version_string = "v" Chsrc_Version " (" Chsrc_Release_Date ")";
-
-  char *str = xy_str_gsub (CHINESE ? RAWSTR_chsrc_for_v_CHINESE : RAWSTR_chsrc_for_v_ENGLISH,
-                           "@ver@", version_string);
-  println (str);
-}
-
-
-void
-cli_print_help ()
-{
-  char *version_string = "v" Chsrc_Version " (" Chsrc_Release_Date ")";
-
-  const char *raw = CHINESE ? RAWSTR_chsrc_USAGE_CHINESE : RAWSTR_chsrc_USAGE_ENGLISH;
-
-  char *str = xy_str_gsub (raw, "@ver@", version_string);
-  println (str);
-}
-
-
-void
-cli_print_issues ()
-{
-  println (RAWSTR_chsrc_for_issue);
-
-  /*
-  if (chsrc_check_program ("gh"))
-    {
-      char *cmd = xy_quiet_cmd ("gh browse --repo RubyMetric/chsrc");
-      system (cmd);
-    }
-  */
-}
-
-
-/**
- * @brief 用于 callback_is_one_of_dish_aliases() 的回调函数，检查别名是否匹配用户输入
- */
-bool
-callback_match_alias (const char *alias, void *user_data)
-{
-  const char *input = (const char *)user_data;
-  return xy_streql_ic (input, alias);
-}
-
-/**
- * @brief 用于 iterate_menu() 的回调函数
- */
-bool
-callback_is_one_of_dish_aliases (void *data, void *input)
-{
-  Dish_t *dish = (Dish_t *) data;
-  if (iterate_aliases (dish->aliases, callback_match_alias, input))
-    {
-      return true;
-    }
-  else
-    return false;
-}
-
-/**
- * 查询用户输入 `input` 是否与该 `menu` 中的某个 dish 匹配
- *
- * @param[in]   menu    menu
- * @param[in]   input  用户输入的菜品名
- * @param[out]  dish   返回匹配到的 Dish_t 指针
- *
- * @return 匹配到则返回true，未匹配到则返回false
- */
-bool
-iterate_menu (XySeq_t *menu, const char *input, Dish_t **dish)
-{
-  Dish_t *d = xy_seq_find (menu, callback_is_one_of_dish_aliases, (void *) input);
-
-  if (d)
-    {
-      *dish = d;
-      return true;
-    }
-  else
-    {
-      *dish = NULL;
-      return false;
-    }
-}
-
-
-void
-callback_perform_all_prepare_for_menu (void *data, void *DUMMY)
-{
-  Dish_t *dish = (Dish_t *) data;
-
-  if (!dish->preparefn)
-    {
-      chef_debug_dish (dish);
-      chsrc_breakdown ("未定义 _prepare() !");
-    }
-
-  dish->preparefn();
-}
-
-/**
- * @brief 用于检查所有 _prepare() 是否能正常工作
- *
- * 为了防止 DEBUG 模式下运行流程和普通模式下运行流程不一样，我们只在 Get, Set, Reset
- * 之后才运行该函数
- */
-void
-chsrc_perform_all_prepare ()
-{
-  chsrc_debug ("prepare", "DEBUG模式下, 额外检查所有 _prepare() 是否能正常工作");
-  xy_seq_each (ProgStore.pl, callback_perform_all_prepare_for_menu, NULL);
-  xy_seq_each (ProgStore.os, callback_perform_all_prepare_for_menu, NULL);
-  xy_seq_each (ProgStore.wr, callback_perform_all_prepare_for_menu, NULL);
-}
-
-
-/**
- * @brief 在必要的时期，最后告诉用户一些信息
- */
-void
-chsrc_op_epilogue ()
-{
-  br();
-  chsrc_note2 (RAWSTR_chsrc_op_epilogue);
-}
-
-
-
-/**
- * 寻找 dish，并填充其 recipe 信息
- *
- * @param  input   用户输入的菜品名
- *
- * @return 找到时返回 dish 指针，否则返回 NULL
- */
-Dish_t *
-find_dish (const char *input)
-{
-  /**
-   * 由于具体需要某一个 dish 时，才会表达贡献者信息，所以像
-   *
-   *   $ chsrc -v
-   *   $ chsrc issue
-   *
-   * 等命令不需要 dish 时，就不需要注册贡献者信息，加快执行速度
-   */
-  chsrc_register_chefs_and_sauciers ();
-
-  Dish_t *dish = NULL;
-
-           bool matched = iterate_menu (ProgStore.pl, input, &dish);
-  if (!matched) matched = iterate_menu (ProgStore.os, input, &dish);
-  if (!matched) matched = iterate_menu (ProgStore.wr, input, &dish);
-
-  if (matched)
-    {
-      /* 按需加载 recipe 信息: 填充好该 recipe 所有信息，其他 recipe 信息不填充 */
-      dish->preparefn();
-      return dish;
-    }
-  else
-    {
-      return NULL;
-    }
-}
-
-typedef enum {
-  TargetCmd_Get_Source = 1,
-  TargetCmd_Set_Source,
-  TargetCmd_Reset_Source,
-  TargetCmd_Measure_Source,
-  TargetCmd_List_Info
-} TargetCmd;
-
-
-/**
- * 由 chefs_handle_user_command() 拆分而来
- */
-void
-chefs_handle_List_Info (Dish_t *dish, const char *input, char *option)
-{
-  /* group dish 仅展示维护信息 */
-  if (dish_has_sub_dishes(dish))
-    {
-      int sub_count = xy_seq_len (dish->sub_dishes);
-
-      char *zh_msg = xy_strcat (3,
-        bdyellow(xy_strcat (4, input, " 由以下", xy_int2str(sub_count), "个子菜品组成，可使用 chsrc ls <")),
-        bdpurple("sub-dish"),
-        bdyellow("> 分别查看\n"));
-
-      char *en_msg = xy_strcat (3,
-        bdyellow(xy_strcat (4, input, " consists of the following ", xy_int2str(sub_count), " sub dishes, you can use `chsrc ls <")),
-        bdpurple("sub-dish"),
-        bdyellow("> to view each\n"));
-
-      chsrc_log (CHINESE ? zh_msg : en_msg);
-
-      for (size_t i=0; i<sub_count; i++)
-        {
-          Dish_t *sub_dish = xy_seq_at (dish->sub_dishes, i);
-          sub_dish->preparefn();
-          println (bdpurple (sub_dish->aliases));
-          /* 嵌套的 group dish 的处理 */
-          if (dish_has_sub_dishes(sub_dish))
-            {
-              chefs_handle_List_Info (sub_dish, dish_get_first_alias(sub_dish), option);
-            }
-          else
-            {
-              cli_print_dish_maintain_info (sub_dish, input);
-              br();
-            }
-        }
-      return;
-    }
-
-  {
-  char *msg = ENGLISH ? "To specify a source, use chsrc set " : "指定使用某源，请使用 chsrc set ";
-  say (bdblue(xy_strcat (3, msg, input, " <code>\n")));
-  }
-
-  {
-  char *msg = ENGLISH ? "Available Sources: \n" : "可用源: \n";
-  say (bdgreen(msg));
-  }
-
-  {
-  char *msg1 = ENGLISH ? "Mirror abbr" : "镜像站简写";
-  char *msg2 = ENGLISH ? "Source URL"  : "换源链接";
-  char *msg3 = ENGLISH ? "Mirror Name" : "镜像站";
-  char *format = ENGLISH ? "  %-13s%-33s%-38s%s\n" : "  %-13s%-36s%-46s%s\n";
-  printf (format, "code", msg1, msg2, msg3);
-  say    ("---------    --------------    -----------------------------------------------    ---------------------");
-  }
-
-  cli_print_dish_available_sources (dish->sources, dish->sources_n);
-  cli_print_dish_features (dish, input);
-
-  {
-  char *msg = ENGLISH ? "Maintainer Information:\n" : "维护信息:\n";
-  say (bdgreen(msg));
-  cli_print_dish_maintain_info (dish, input);
-  }
-}
-
-
-/**
- * 由 chefs_handle_user_command() 拆分而来
- */
-void
-chefs_handle_Measure_Source (Dish_t *dish, const char *input, char *option)
-{
-  /* group dish 不测速，让用户自己分别测速 */
-  if (dish_has_sub_dishes(dish))
-    {
-      int sub_count = xy_seq_len (dish->sub_dishes);
-
-      char *zh_msg = xy_strcat (3,
-        bdyellow(xy_strcat (4, input, " 由以下", xy_int2str(sub_count), "个子菜品组成，可使用 chsrc measure <")),
-        bdpurple("sub-dish"),
-        bdyellow("> 分别测速"));
-
-      char *en_msg = xy_strcat (3,
-        bdyellow(xy_strcat (4, input, " consists of the following ", xy_int2str(sub_count), " sub dishes, you can use `chsrc measure <")),
-        bdpurple("sub-dish"),
-        bdyellow("> to measure each"));
-
-      chsrc_log (CHINESE ? zh_msg : en_msg);
-
-      for (size_t i=0; i<sub_count; i++)
-        {
-          Dish_t *sub_dish = xy_seq_at (dish->sub_dishes, i);
-          sub_dish->preparefn();
-          println (bdpurple (sub_dish->aliases));
-        }
-    }
-  else
-    {
-      auto_select_mirror (dish->sources, dish->sources_n, input);
-      return;
-    }
-}
-
-
-/**
- * 由 chefs_handle_user_command() 拆分而来
- */
-void
-chefs_handle_Get_Source (Dish_t *dish, const char *input, char *option)
-{
-  if (dish_has_sub_dishes(dish))
-    {
-      for (size_t i=0; i<xy_seq_len(dish->sub_dishes); i++)
-        {
-          Dish_t *sub_dish = xy_seq_at (dish->sub_dishes, i);
-          sub_dish->preparefn();
-          println (bdpurple(sub_dish->aliases));
-          chsrc_set_dish_group_mode();
-          chefs_handle_Get_Source (sub_dish, dish_get_first_alias(sub_dish), option);
-          br();
-        }
-      return;
-    }
-
-  if (dish->getfn)
-    {
-      dish->getfn("");
-    }
-  else
-    {
-      chsrc_error (xy_strcat (3, "暂未对 ", input, " 实现 get 功能，邀您帮助: chsrc issue"));
-    }
-}
-
-
-/**
- * 由 chefs_handle_user_command() 拆分而来
- */
-void
-chefs_handle_Set_Source (Dish_t *dish, const char *input, char *option)
-{
-  if (dish_has_sub_dishes(dish))
-    {
-      for (size_t i=0; i<xy_seq_len(dish->sub_dishes); i++)
-        {
-          Dish_t *sub_dish = xy_seq_at (dish->sub_dishes, i);
-          sub_dish->preparefn();
-          println (bdpurple(sub_dish->aliases));
-          chefs_handle_Set_Source (sub_dish, dish_get_first_alias(sub_dish), option);
-          br();
-        }
-      return;
-    }
-
-  if (dish->setfn)
-    {
-      /**
-       * Hook时机: 开始运行前可以在这里进行一些拦截操作，当前仅有的拦截为:
-       *
-       *    1. 检查用户要求设置的作用域，是否真的可以执行
-       *
-       * 而检查用户自己提供换源URL 与 dish->can_user_define 的冲突，则是
-       * 在 `chsrc_yield_source()` 里完成的
-       */
-      if (dish_has_sub_dishes(dish))
-        {
-          /* group dish 不要检查，留给后续 sub dishes 检查 */
-          xy_noop();
-        }
-      else
-        {
-          chsrc_check_scope_capability (dish);
-        }
-
-      dish->setfn(option);
-    }
-  else
-    {
-      chsrc_error (xy_strcat (3, "暂未对 ", input, " 实现 set 功能，邀您帮助: chsrc issue"));
-    }
-}
-
-
-/**
- * 由 chefs_handle_user_command() 拆分而来
- */
-void
-chefs_handle_Reset_Source (Dish_t *dish, const char *input, char *option)
-{
-  if (dish_has_sub_dishes(dish))
-    {
-      for (size_t i=0; i<xy_seq_len(dish->sub_dishes); i++)
-        {
-          Dish_t *sub_dish = xy_seq_at (dish->sub_dishes, i);
-          sub_dish->preparefn();
-          println (bdpurple(sub_dish->aliases));
-          chefs_handle_Reset_Source (sub_dish, dish_get_first_alias(sub_dish), option);
-          br();
-        }
-      return;
-    }
-
-  if (dish->resetfn)
-    {
-      dish->resetfn(option);
-    }
-  else
-    {
-      chsrc_error (xy_strcat (3, "暂未对 ", input, " 实现 reset 功能，邀您帮助: chsrc issue"));
-    }
-}
-
-
-/**
- * 某一个 dish 的 chefs 们 开始处理用户的某个请求
- *
- * @param  code    对 dish 要执行的操作
- * @param  input   用户输入的原菜品字符串(为了在提示中还原用户的输入)
- * @param  option  额外的选项，可为NULL
- */
-void
-chefs_handle_user_command (Dish_t *dish, TargetCmd code, const char *input, char *option)
-{
-  if (TargetCmd_Get_Source==code || TargetCmd_Set_Source==code || TargetCmd_Reset_Source==code)
-    {
-      if (dish_has_sub_dishes(dish))
-        {
-          int sub_count = xy_seq_len(dish->sub_dishes);
-          char *zh_msg = bdyellow(xy_strcat (4, input, " 由", xy_int2str(sub_count), "个子菜品组成: "));
-          char *en_msg = bdyellow(xy_strcat (4, input, " consists of ", xy_int2str(sub_count), " sub dishes\n"));
-
-          for (size_t i=0; i<sub_count; i++)
-            {
-              Dish_t *sub_dish = xy_seq_at (dish->sub_dishes, i);
-              zh_msg = xy_strcat (3, zh_msg, bdpurple(dish_get_first_alias(sub_dish)),
-                (i < sub_count-1) ? ", " : "");
-            }
-
-          chsrc_log (CHINESE ? zh_msg : en_msg);
-          br();
-        }
-    }
-
-  if (TargetCmd_Set_Source==code)
-    {
-      chefs_handle_Set_Source (dish, input, option);
-    }
-  else if (TargetCmd_Reset_Source==code)
-    {
-      chefs_handle_Reset_Source (dish, input, option);
-    }
-  else if (TargetCmd_Get_Source==code)
-    {
-      chefs_handle_Get_Source (dish, input, option);
-    }
-  else if (TargetCmd_List_Info==code)
-    {
-      chefs_handle_List_Info (dish, input, option);
-    }
-  else if (TargetCmd_Measure_Source==code)
-    {
-      chefs_handle_Measure_Source (dish, input, option);
-    }
-
-  /* 核心命令 get, set, reset 完成后需要简短显示维护信息 */
-  if (TargetCmd_Get_Source==code || TargetCmd_Set_Source==code || TargetCmd_Reset_Source==code)
-    {
-      if (dish_has_sub_dishes(dish))
-        {
-          for (size_t i=0; i<xy_seq_len(dish->sub_dishes); i++)
-            {
-              Dish_t *sub_dish = xy_seq_at (dish->sub_dishes, i);
-              /* 递归显示 sub dishes 信息 */
-              sub_dish->preparefn();
-              cli_print_dish_maintain_info_briefly (sub_dish, sub_dish->aliases);
-              // chefs_handle_user_command (sub_dish, code, input, option);
-            }
-        }
-      else
-        {
-          cli_print_dish_maintain_info_briefly (dish, input);
-        }
-    }
-
-  if (TargetCmd_Set_Source==code || TargetCmd_Measure_Source==code)
-    {
-      // 2025-09-19: 已告知该消息给用户一个多月，我们不再告知
-      // chsrc_op_epilogue ();
-    }
-
-#ifdef XY_DEBUG
-  chef_debug_dish (dish);
-  chsrc_perform_all_prepare ();
-#endif
-
-  return;
-}
-
-
+#include "framework/waiter.c"
 
 int
 main (int argc, char const *argv[])
@@ -1190,7 +327,7 @@ main (int argc, char const *argv[])
             }
           else
             {
-              chefs_handle_user_command (the_found_dish, TargetCmd_List_Info, dish_name, NULL);
+              waiter_handle_user_command (the_found_dish, TargetCmd_List_Info, dish_name, NULL);
             }
         }
       return Exit_OK;
@@ -1224,7 +361,7 @@ main (int argc, char const *argv[])
         }
       else
         {
-          chefs_handle_user_command (the_found_dish, TargetCmd_Measure_Source, dish_name, NULL);
+          waiter_handle_user_command (the_found_dish, TargetCmd_Measure_Source, dish_name, NULL);
         }
       return Exit_OK;
     }
@@ -1249,7 +386,7 @@ main (int argc, char const *argv[])
         }
       else
         {
-          chefs_handle_user_command (the_found_dish, TargetCmd_Get_Source, dish_name, NULL);
+          waiter_handle_user_command (the_found_dish, TargetCmd_Get_Source, dish_name, NULL);
         }
       return Exit_OK;
     }
@@ -1280,7 +417,7 @@ main (int argc, char const *argv[])
         }
       else
         {
-          chefs_handle_user_command (the_found_dish, TargetCmd_Set_Source, dish_name, mirrorCode_or_url);
+          waiter_handle_user_command (the_found_dish, TargetCmd_Set_Source, dish_name, mirrorCode_or_url);
         }
       return Exit_OK;
     }
@@ -1307,7 +444,7 @@ main (int argc, char const *argv[])
         }
       else
         {
-          chefs_handle_user_command (the_found_dish, TargetCmd_Reset_Source, dish_name, NULL);
+          waiter_handle_user_command (the_found_dish, TargetCmd_Reset_Source, dish_name, NULL);
         }
       return Exit_OK;
     }

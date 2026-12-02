@@ -5,12 +5,58 @@
  * File Authors  : @ccmywish
  * Contributors  : @BingChunMoLi
  * Created On    : <2025-08-09>
- * Last Modified : <2026-08-14>
+ * Last Modified : <2026-09-01>
  *
  * 本文件的函数能够帮助 chefs 为一个 dish 定义 recipe
  * ------------------------------------------------------------*/
 
-#pragma once
+#define def_dish(t, aliases) void t##_getsrc(char *option);void t##_setsrc(char *option);void t##_resetsrc(char *option); Dish_t t##_dish={aliases};
+
+/* combo dish 不需要实现任何操作(除了preparefn)即可使用 */
+#define def_combo_dish(t, aliases) Dish_t t##_dish={aliases};
+
+/* 仅内部使用的 dish，只用来存储源信息，请参考 pl_nodejs_binary 以及 pl_pypi */
+#define def_sources_only_dish(t, name) Dish_t t##_dish={"__internal__sources_only_dish__" name "__"}
+
+
+
+#define chef_allow_gsr(t) this->getfn = t##_getsrc; this->setfn = t##_setsrc; this->resetfn = t##_resetsrc;
+#define chef_allow_s(t)   this->getfn = NULL;       this->setfn = t##_setsrc; this->resetfn = NULL;
+#define chef_allow_sr(t)  this->getfn = NULL;       this->setfn = t##_setsrc; this->resetfn = t##_resetsrc;
+#define chef_allow_gs(t)  this->getfn = t##_getsrc; this->setfn = t##_setsrc; this->resetfn = NULL;
+#define chef_allow_NOOP(t)
+#define chef_prep_this_dish(t,op) Dish_t *this = &t##_dish; this->prepared = true; chef_allow_##op(t);
+
+/* 简化 sources only dish 的编写 */
+#define chef_prep_this_sources_only_dish(t) Dish_t *this = &t##_dish; this->prepared = true; chef_allow_NOOP(t);
+
+#define chef_prep_this_combo_dish(t) Dish_t *this = &t##_dish; this->prepared = true; chef_allow_NOOP(t);
+
+/* 内部 sources only dish 的 preparefn 未通过 menu.c 的 add() 注册, 手动挂载 */
+#define chef_set_preparefn_for_sources_only_dish(t) t##_dish.preparefn = t##_prepare;
+
+
+#define chef_use_this(t) Dish_t *this = &t##_dish;
+#define chsrc_use_this_source(t) Dish_t *this = &t##_dish; Source_t source = chsrc_yield_source_and_confirm (this, option);
+
+/**
+ * 用于定义换源列表
+ *
+ *   def_sources_begin()
+ *   {&UpstreamProvider, "换源URL", "精准测速链接"},
+ *   {&某镜像站1,        "换源URL", "精准测速链接"},
+ *   {&某镜像站2,        "换源URL",  NULL },  // 若精准测速链接为空，则为模糊测速，默认使用该镜像站的整体测速链接
+ *   def_sources_end()
+ *
+ *   出于代码美观考虑，上述第三列可以写 FeedByPrepare，然后下面使用文档 ./doc/11-如何设置换源链接与测速链接.md 中的函数来填充
+ */
+#define def_sources_begin()  Source_t sources[] = {
+#define def_sources_end()    }; \
+  this->sources_n = xy_c_array_len(sources); \
+  char *_sources_storage = xy_malloc0 (sizeof(sources)); \
+  memcpy (_sources_storage, sources, sizeof(sources)); \
+  this->sources = (Source_t *)_sources_storage;
+
 
 void
 chef_debug_dish (Dish_t *dish)
@@ -24,19 +70,25 @@ chef_debug_dish (Dish_t *dish)
 
   say ("DEBUG Dish Information:");
   printf ("  Aliases: %s\n", dish->aliases);
-
-  printf ("  Get Function: %p\n", dish->getfn);
-  printf ("  Set Function: %p\n", dish->setfn);
-  printf ("  Reset Function: %p\n", dish->resetfn);
   printf ("  Prepare Function: %p\n", dish->preparefn);
+  printf ("  Prepared?: %d\n", dish->prepared);
 
-  printf ("  Inited?: %d\n", dish->inited);
+  if (dish_has_sub_dishes(dish))
+    {
+      printf ("  Sub Dishes Count: %d\n", xy_seq_len(dish->sub_dishes));
+    }
+  else
+    {
+      printf ("  Get Function: %p\n", dish->getfn);
+      printf ("  Set Function: %p\n", dish->setfn);
+      printf ("  Reset Function: %p\n", dish->resetfn);
 
-  printf ("  Sources: %p\n", dish->sources);
-  printf ("  Sources Count: %d\n", dish->sources_n);
+      printf ("  Sources: %p\n", dish->sources);
+      printf ("  Sources Count: %d\n", dish->sources_n);
 
-  printf ("  Chefs Count: %d\n", xy_seq_len(dish->chefs));
-  printf ("  Sauciers Count: %d\n", xy_seq_len(dish->sauciers));
+      printf ("  Chefs Count: %d\n", xy_seq_len(dish->chefs));
+      printf ("  Sauciers Count: %d\n", xy_seq_len(dish->sauciers));
+    }
 #endif
 }
 
@@ -96,7 +148,7 @@ chef_set_provider_smURL (SourceProvider_t *provider, char *url)
 {
   provider->psmi.skip = NotSkip;
   provider->psmi.url = xy_strdup (url);
-  chsrc_debug ("m", xy_strcat (4, "recipe 重新为 ", provider->code, "(镜像站信息本身) 设置测速链接: ", url));
+  chsrc_debug ("chef", xy_strcat (4, "recipe 重新为 ", provider->code, "(镜像站信息本身) 设置测速链接: ", url));
 }
 
 
@@ -109,7 +161,7 @@ void
 chef_set_provider_sm_accuracy (SourceProvider_t *provider, bool accuracy)
 {
   provider->psmi.accurate = accuracy;
-  chsrc_debug ("m", xy_strcat (4, "recipe 重新为 ", provider->code, "(镜像站信息本身) 设置测速精度: ", accuracy ? "精准" : "粗略"));
+  chsrc_debug ("chef", xy_strcat (4, "recipe 重新为 ", provider->code, "(镜像站信息本身) 设置测速精度: ", accuracy ? "精准" : "粗略"));
 }
 
 
@@ -245,13 +297,10 @@ chef_set_rest_smURL_with_postfix (Dish_t *dish, char *postfix)
 }
 
 
-/**
- * @note 用于: 组中的 sub dish 在 standalone 模式时正确填充源信息
- */
 void
 chef_use_other_dish_sources (Dish_t *this, Dish_t *other)
 {
-  if (!other->inited)
+  if (!other->prepared)
     {
       if (other->preparefn)
         other->preparefn();
@@ -262,6 +311,7 @@ chef_use_other_dish_sources (Dish_t *this, Dish_t *other)
         }
     }
 
+  this->sources_dish = other;
   this->sources = other->sources;
   this->sources_n = other->sources_n;
 }
@@ -370,7 +420,7 @@ chef_allow_user_define (Dish_t *dish)
   xy_cant_be_null (dish);
 
   dish->can_user_define = true;
-  dish->can_user_define_explain = NULL;
+  dish->user_define_cap_explain = NULL;
 }
 
 void
@@ -380,9 +430,7 @@ chef_deny_user_define (Dish_t *dish)
 
   dish->can_user_define = false;
 
-  char *reason = CHINESE ? "URL将会根据内部实现重写，因此不能自定义"
-                         : "The URL will be rewritten based on internal implementation, so it cannot be customized";
-  dish->can_user_define_explain = reason;
+  dish->user_define_cap_explain = NULL;
 }
 
 
@@ -481,7 +529,7 @@ chef_set_sub_dishes (Dish_t *dish, uint32_t count, ...)
 
   if (count < 1)
     {
-      chsrc_breakdown ("combo dish 必须至少有一个 sub dish");
+      chsrc_breakdown ("套餐必须至少有一个子菜品");
     }
 
   va_list args;
@@ -527,4 +575,14 @@ void
 chef_set_user_agent (char *user_agent)
 {
   ProgStatus.user_agent = user_agent;
+}
+
+
+void
+chef_all_sub_dishes_use_same_source_from (Dish_t *combo_dish, Dish_t *sources_dish)
+{
+  xy_cant_be_null (combo_dish);
+
+  combo_dish->all_sub_dishes_use_same_source = true;
+  combo_dish->sources_dish = sources_dish;
 }
