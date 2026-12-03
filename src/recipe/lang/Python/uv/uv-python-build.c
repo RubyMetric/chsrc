@@ -126,7 +126,7 @@ pl_uv_python_build_setsrc (char *option)
   char *updated = pl_uv_toml_replace_key_value (content, "python-install-mirror", source.url, parent_table);
 
   chsrc_backup (uv_config);
-  chsrc_overwrite_file (updated, uv_config);
+  if (!chsrc_overwrite_file (updated, uv_config)) exit (Exit_UserCause);
 
   chsrc_determine_chgtype (ChgType_Auto);
   chsrc_conclude (&source);

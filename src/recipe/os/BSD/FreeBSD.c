@@ -48,7 +48,7 @@ os_freebsd_setsrc (char *option)
   chsrc_use_this_source (os_freebsd);
 
   chsrc_log2 ("1. 添加 freebsd-pkg 源 (二进制安装包)");
-  chsrc_ensure_dir ("/usr/local/etc/pkg/repos");
+  if (!chsrc_ensure_dir ("/usr/local/etc/pkg/repos")) exit (Exit_UserCause);
 
   char *conf = xy_strcat (3, "/usr/local/etc/pkg/repos/", source.mirror->code, ".conf");
 
@@ -59,7 +59,7 @@ os_freebsd_setsrc (char *option)
                       "FreeBSD: { enabled: no }"
                     );
 
-  chsrc_overwrite_file (pkg_content, conf);
+  if (!chsrc_overwrite_file (pkg_content, conf)) exit (Exit_UserCause);
   chsrc_note2 (
     xy_strcat (3, "若要使用季度分支，请在", conf ,"中将latest改为quarterly"));
 
@@ -100,7 +100,7 @@ os_freebsd_setsrc (char *option)
   chsrc_backup ("/etc/make.conf");
 
   char *ports = xy_strcat (3, "MASTER_SITE_OVERRIDE?=http://", source.url, "/freebsd-ports/distfiles/${DIST_SUBDIR}/\n");
-  chsrc_append_to_file (ports, "/etc/make.conf");
+  if (!chsrc_append_to_file (ports, "/etc/make.conf")) exit (Exit_UserCause);
 
 
   /* 不再换 portsnap */

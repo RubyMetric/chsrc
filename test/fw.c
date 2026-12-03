@@ -4,7 +4,7 @@
  * File Authors  : @ccmywish
  * Contributors  : @Mikachu2333
  * Created On    : <2024-12-14>
- * Last Modified : <2026-10-28>
+ * Last Modified : <2026-12-03>
  *
  * 该文件最好启用 DEBUG mode 编译
  * ------------------------------------------------------------*/
@@ -27,15 +27,76 @@ test_file_io (void)
 #endif
   char *path = xy_path_join (dir, "nested/config");
   ProgMode.DryRunMode = true;
-  chsrc_ensure_dir (dir);
-  assert (chsrc_try_overwrite_file ("dry", path));
+  assert (chsrc_ensure_dir (dir));
+  assert (chsrc_overwrite_file ("dry", path));
+  assert (chsrc_append_to_file ("dry", path));
+  assert (chsrc_prepend_to_file ("dry", path));
   ProgMode.DryRunMode = false;
   assert (!xy_path_exist (dir));
-  assert (chsrc_try_overwrite_file ("text", path));
+  assert (chsrc_overwrite_file ("text", path));
   assert_str (xy_file_read (path), "text");
+
+  /* Dry Run 对已有文件同样不能产生写入。 */
+  ProgMode.DryRunMode = true;
+  assert (chsrc_overwrite_file ("dry", path));
+  assert (chsrc_append_to_file ("dry", path));
+  assert (chsrc_prepend_to_file ("dry", path));
+  ProgMode.DryRunMode = false;
+  assert_str (xy_file_read (path), "text");
+
+  assert (chsrc_ensure_dir (dir));
+  assert (!chsrc_ensure_dir (path));
   char *blocked = xy_path_join (path, "child");
-  assert (!chsrc_try_overwrite_file ("new", blocked));
+  assert (!chsrc_ensure_dir (blocked));
+  assert (!chsrc_overwrite_file ("new", blocked));
+  assert (!chsrc_append_to_file ("new", blocked));
+  assert (!chsrc_prepend_to_file ("new", blocked));
+  assert (!xy_path_exist (blocked));
   assert_str (xy_file_read (path), "text");
+
+  /* 父目录有效，但不能把目录当成文件打开。 */
+  assert (!chsrc_overwrite_file ("new", dir));
+  assert (!chsrc_append_to_file ("new", dir));
+  assert (!chsrc_prepend_to_file ("new", dir));
+  assert (xy_dir_exist (dir));
+
+  assert (chsrc_append_to_file ("", path));
+  assert (chsrc_prepend_to_file ("", path));
+  assert_str (xy_file_read (path), "text");
+  assert (chsrc_append_to_file (" suffix", path));
+  assert (chsrc_prepend_to_file ("prefix ", path));
+  assert_str (xy_file_read (path), "prefix text suffix");
+  assert (chsrc_overwrite_file ("", path));
+  assert_str (xy_file_read (path), "");
+
+  /* append 和 prepend 也应能创建缺失的父目录与文件。 */
+  char *append_path = xy_path_join (dir, "append/config");
+  assert (chsrc_append_to_file ("", append_path));
+  assert (xy_file_exist (append_path));
+  assert_str (xy_file_read (append_path), "");
+  char *prepend_path = xy_path_join (dir, "prepend/config");
+  assert (chsrc_prepend_to_file ("first", prepend_path));
+  assert_str (xy_file_read (prepend_path), "first");
+
+#ifndef XY_Build_On_Windows
+  /* /dev/full 是设备，不能使用只接受普通文件的 xy_file_exist()。 */
+  if (xy_path_exist ("/dev/full"))
+    {
+      assert (!chsrc_overwrite_file ("buffered output", "/dev/full"));
+      assert (!chsrc_append_to_file ("buffered output", "/dev/full"));
+      assert (!chsrc_prepend_to_file ("buffered output", "/dev/full"));
+
+      char large_output[BUFSIZ * 2 + 1];
+      memset (large_output, 'x', sizeof (large_output) - 1);
+      large_output[sizeof (large_output) - 1] = '\0';
+      assert (!chsrc_overwrite_file (large_output, "/dev/full"));
+      assert (!chsrc_append_to_file (large_output, "/dev/full"));
+      assert (!chsrc_prepend_to_file (large_output, "/dev/full"));
+    }
+#endif
+
+  free (prepend_path);
+  free (append_path);
   free (blocked);
   free (path);
   free (dir);
@@ -79,7 +140,7 @@ main (int argc, char const *argv[])
   assert (chsrc_check_program_quietly_when_exist ("curl"));
   chsrc_ensure_program ("curl");
 
-  chsrc_ensure_dir ("test");
+  assert (chsrc_ensure_dir ("test"));
 
   char *tmpfile_content = "Line2\n\nLine3\n";
   char *tmpfile_name = "test";
@@ -97,16 +158,16 @@ main (int argc, char const *argv[])
   assert (chsrc_check_file (tmpfile_bk));
   remove (tmpfile_bk);
 
-  chsrc_append_to_file ("Line4\n", tmpfile);
+  assert (chsrc_append_to_file ("Line4\n", tmpfile));
   assert_str (xy_file_read (tmpfile), "Line2\n\nLine3\nLine4\n");
 
-  chsrc_prepend_to_file ("Line1 \n", tmpfile);
+  assert (chsrc_prepend_to_file ("Line1 \n", tmpfile));
   assert_str (xy_file_read (tmpfile), "Line1 \nLine2\n\nLine3\nLine4\n");
 
-  chsrc_overwrite_file ("Line999 \nLine998\nLine997\n", tmpfile);
+  assert (chsrc_overwrite_file ("Line999 \nLine998\nLine997\n", tmpfile));
   assert_str (xy_file_read (tmpfile), "Line999 \nLine998\nLine997\n");
 
-  chsrc_overwrite_file ("", tmpfile);
+  assert (chsrc_overwrite_file ("", tmpfile));
   assert_str (xy_file_read (tmpfile), "");
 
   chsrc_log (xy_2strcat ("CPU arch = ", chsrc_get_cpuarch ()));
@@ -130,11 +191,6 @@ main (int argc, char const *argv[])
       chsrc_run_as_sh_file ("echo Hello from sh file");
       chsrc_run_as_bash_file ("echo Hello from Bash file");
     }
-
-#ifndef XY_Build_On_Windows
-  if (xy_file_exist ("/dev/full"))
-    assert (!chsrc_try_overwrite_file ("buffered output", "/dev/full"));
-#endif
 
   chsrc_run ("echo " Chsrc_Version " test pass!", RunOpt_Dont_Notify_On_Success);
   return 0;

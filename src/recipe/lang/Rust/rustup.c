@@ -82,14 +82,14 @@ pl_rust_rustup_setsrc (char *option)
   if (xy_file_exist (bashrc))
     {
       chsrc_backup (bashrc);
-      chsrc_append_to_file (w, bashrc);
+      if (!chsrc_append_to_file (w, bashrc)) exit (Exit_UserCause);
     }
 
   char *zshrc = xy_zshrc;
   if (xy_file_exist (zshrc))
     {
       chsrc_backup (zshrc);
-      chsrc_append_to_file (w, zshrc);
+      if (!chsrc_append_to_file (w, zshrc)) exit (Exit_UserCause);
     }
 
   char *fishrc = xy_fishrc;
@@ -101,7 +101,7 @@ pl_rust_rustup_setsrc (char *option)
       char *w = xy_2strcat (w1, w2);
 
       chsrc_backup (fishrc);
-      chsrc_append_to_file (w, fishrc);
+      if (!chsrc_append_to_file (w, fishrc)) exit (Exit_UserCause);
     }
 #endif
 

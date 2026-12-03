@@ -67,7 +67,7 @@ pl_uv_find_uv_config (bool mkdir)
           free (appdata);
           if (mkdir)
             {
-              chsrc_ensure_dir (config_dir);
+              if (!chsrc_ensure_dir (config_dir)) exit (Exit_UserCause);
             }
           char *result = xy_path_join (config_dir, PL_uv_ConfigFile);
           return result;
@@ -79,7 +79,7 @@ pl_uv_find_uv_config (bool mkdir)
           char *config_dir = xy_path_join (config_path, "uv");
           if (mkdir)
             {
-              chsrc_ensure_dir (config_dir);
+              if (!chsrc_ensure_dir (config_dir)) exit (Exit_UserCause);
             }
           char *result = xy_path_join (config_dir, PL_uv_ConfigFile);
           return result;
