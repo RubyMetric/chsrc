@@ -53,10 +53,12 @@ pl_nvm_setsrc (char *option)
   char *zshrc  = xy_zshrc;
   char *bashrc = xy_bashrc;
 
-  chsrc_append_to_file (w, bashrc);
+  if (!chsrc_append_to_file (w, bashrc)) exit (Exit_UserCause);
 
   if (xy_file_exist (zshrc))
-    chsrc_append_to_file (w, zshrc);
+    {
+      if (!chsrc_append_to_file (w, zshrc)) exit (Exit_UserCause);
+    }
 
   chsrc_determine_chgtype (ChgType_Auto);
   chsrc_conclude (&source);

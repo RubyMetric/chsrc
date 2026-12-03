@@ -58,7 +58,7 @@ os_openbsd_setsrc (char *option)
   chsrc_use_this_source (os_openbsd);
 
   chsrc_backup ("/etc/installurl");
-  chsrc_overwrite_file (source.url, "/etc/installurl");
+  if (!chsrc_overwrite_file (source.url, "/etc/installurl")) exit (Exit_UserCause);
 
   chsrc_conclude (&source);
 }

@@ -137,7 +137,7 @@ pl_write_rust_config (const char *path, const char *url)
   xy_file_remove (path);
   char *content = RAWSTR_pl_rust_cargo_config;
   content = xy_str_gsub (content, "@url@", url);
-  chsrc_overwrite_file (content, path);
+  if (!chsrc_overwrite_file (content, path)) exit (Exit_UserCause);
 }
 
 /**
@@ -191,7 +191,7 @@ pl_rust_cargo_setsrc (char *option)
       mirror_url = xy_str_delete_suffix (mirror_url, "\"");
 
       char *final_content = xy_str_gsub (raw_content, mirror_url, xy_2strcat ("sparse+", source.url));
-      chsrc_overwrite_file (final_content, cargo_config_file);
+      if (!chsrc_overwrite_file (final_content, cargo_config_file)) exit (Exit_UserCause);
       goto finish;
     }
 

@@ -78,7 +78,7 @@ pl_r_setsrc (char *option)
 
   char *config = xy.on_windows ? PL_R_Config_Windows : PL_R_Config_POSIX;
 
-  chsrc_append_to_file (w, config);
+  if (!chsrc_append_to_file (w, config)) exit (Exit_UserCause);
 
   chsrc_conclude (&source);
 }
