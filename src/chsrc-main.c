@@ -85,13 +85,14 @@ chsrc_register_chefs_and_sauciers ()
   // 该注释下一行的用户 ID 为 Gitee ID
   chef_register_contributor ("@hezonglun",      "HeZongLun",      "hezonglun123456@outlook.com",    NULL);
   chef_register_contributor ("@Young-Lord",     "LY",             "ly-niko@qq.com",                 NULL);
-  chef_register_contributor ("@MingriLingran",  "MingriLingran",  "i@linran.moe",                   NULL);
+  chef_register_contributor ("@LinRanAstra",    "LinRanAstra",    "i@linran.moe",                   NULL);
   chef_register_contributor ("@usernameisnull", "MaBing",         "cumt_ttr@163.com",               NULL);
   chef_register_contributor ("@AnonTokio",      "Anon Tokio",     "anontokio@163.com",              NULL);
   chef_register_contributor ("@NewbieXvwu",     "Mingzhe Jiang",  "newbiexvwu@gmail.com",           NULL);
   chef_register_contributor ("@daocoder",       "daocoder",       "daocoder@foxmail.com",           NULL);
   chef_register_contributor ("@JIAFALSEDREAM",  "假发",           "jiafa@hello-happy.world",         NULL);
   chef_register_contributor ("@yayoinoyume",    "YAYOI27",        "yayoi27@yayoi.uk",               NULL);
+  chef_register_contributor ("@izitn",          "izitn",          "izitn@hotmail.com",                     NULL);
 
   chef_register_contributor ("@lilyco-42",     "Haoyu Zhou",     "1957374829@qq.com",                             "lilyco-42");
   chef_register_contributor ("@YuruiHong",     "Yurui Hong",     "yuruihong02@outlook.com",                       "YuruiHong");
@@ -184,19 +185,19 @@ main (int argc, char const *argv[])
                 {
                   scope = argv[i] + 7;
                 }
-              if (xy_streql_ic (scope, "project"))
+              if (xy_streql_ci (scope, "project"))
                 {
                   ProgMode.Scope = ProjectScope;
                 }
-              else if (xy_streql_ic (scope, "user"))
+              else if (xy_streql_ci (scope, "user"))
                 {
                   ProgMode.Scope = UserScope;
                 }
-              else if (xy_streql_ic (scope, "system"))
+              else if (xy_streql_ci (scope, "system"))
                 {
                   ProgMode.Scope = SystemScope;
                 }
-              else if (xy_streql_ic (scope, "default"))
+              else if (xy_streql_ci (scope, "default"))
                 {
                   ProgMode.Scope = ImplementationDefinedScope;
                 }
@@ -295,37 +296,37 @@ main (int argc, char const *argv[])
       else
         {
           dish_name = argv[cli_arg_Dish_pos];
-          if (   xy_streql (dish_name, "mirrors")
-              || xy_streql (dish_name, "mirror"))
+          if (   xy_streql_ci (dish_name, "mirrors")
+              || xy_streql_ci (dish_name, "mirror"))
             {
               cli_print_all_mirror_sites ();
               return Exit_OK;
             }
 
-          else if (   xy_streql (dish_name, "dishes")
-                   || xy_streql (dish_name, "dish")
-                   || xy_streql (dish_name, "dishs")) /* 防止有人错误拼写 */
+          else if (   xy_streql_ci (dish_name, "dishes")
+                   || xy_streql_ci (dish_name, "dish")
+                   || xy_streql_ci (dish_name, "dishs")) /* 防止有人错误拼写 */
             {
               cli_print_supported_dishes ();
               return Exit_OK;
             }
 
-          else if (xy_streql (dish_name, "os"))
+          else if (xy_streql_ci (dish_name, "os"))
             {
               cli_print_menu ("os");
               return Exit_OK;
             }
 
-          else if (   xy_streql (dish_name, "lang")
-                   || xy_streql (dish_name, "pl")
-                   || xy_streql (dish_name, "language"))
+          else if (   xy_streql_ci (dish_name, "lang")
+                   || xy_streql_ci (dish_name, "pl")
+                   || xy_streql_ci (dish_name, "language"))
             {
               cli_print_menu ("pl");
               return Exit_OK;
             }
 
-          else if (   xy_streql (dish_name, "ware")
-                   || xy_streql (dish_name, "software"))
+          else if (   xy_streql_ci (dish_name, "ware")
+                   || xy_streql_ci (dish_name, "software"))
             {
               cli_print_menu ("wr");
               return Exit_OK;
