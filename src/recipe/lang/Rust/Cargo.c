@@ -10,10 +10,10 @@ pl_rust_cargo_prepare (void)
   chef_prep_this_dish (pl_rust_cargo, gsr);
 
   chef_set_recipe_created_on   (this, "2023-08-30");
-  chef_set_recipe_last_updated (this, "2026-09-06");
+  chef_set_recipe_last_updated (this, "2026-12-03");
 
   chef_set_chefs (this, 2, "@Mikachu2333", "@ccmywish");
-  chef_set_sauciers (this, 2, "@happy-game", "@AnonTokio");
+  chef_set_sauciers (this, 3, "@happy-game", "@AnonTokio", "@Yangmoooo");
 
   chef_set_scope_cap (this, ProjectScope, ScopeCap_Able_But_Not_Implemented);
   chef_set_scope_cap (this, UserScope,    ScopeCap_Able_And_Implemented);
@@ -45,7 +45,7 @@ pl_rust_cargo_prepare (void)
   {&Sjtug_Zhiyuan, "https://mirrors.sjtug.sjtu.edu.cn/crates.io-index/",   "https://mirror.sjtu.edu.cn/crates.io/crates/windows/windows-0.58.0.crate"},
   {&Tuna,          "https://mirrors.tuna.tsinghua.edu.cn/crates.io-index/", NULL},
   {&Bfsu,          "https://mirrors.bfsu.edu.cn/crates.io-index/",          NULL},
-  {&Ustc,          "https://mirrors.ustc.edu.cn/crates.io-index/",         "https://crates-io.proxy.ustclug.org/" url_postfix},
+  {&Ustc,          "https://mirrors.ustc.edu.cn/crates.io-index/",         "https://mirrors.ustc.edu.cn/crates.io/" url_postfix},
 
   /* 注释原因: (2025-06-17) 镜像同步失败，多数包都不可用 */
   // {&Hust,       "https://mirrors.hust.edu.cn/crates.io-index/", FeedByPrepare},
