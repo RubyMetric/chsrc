@@ -36,7 +36,7 @@ pl_uv_user_config_path (void)
  * @the-return-is-NULLable
  */
 char *
-pl_uv_find_uv_config (bool mkdir)
+pl_uv_find_uv_config (void)
 {
   if (chsrc_in_project_scope_mode())
     {
@@ -65,11 +65,8 @@ pl_uv_find_uv_config (bool mkdir)
 
           char *config_dir = xy_path_join (appdata, "uv");
           free (appdata);
-          if (mkdir)
-            {
-              if (!chsrc_ensure_dir (config_dir)) exit (Exit_UserCause);
-            }
           char *result = xy_path_join (config_dir, PL_uv_ConfigFile);
+          free (config_dir);
           return result;
         }
       else
@@ -77,11 +74,8 @@ pl_uv_find_uv_config (bool mkdir)
           // config path on Linux or macOS
           const char *config_path = pl_uv_user_config_path ();
           char *config_dir = xy_path_join (config_path, "uv");
-          if (mkdir)
-            {
-              if (!chsrc_ensure_dir (config_dir)) exit (Exit_UserCause);
-            }
           char *result = xy_path_join (config_dir, PL_uv_ConfigFile);
+          free (config_dir);
           return result;
         }
     }

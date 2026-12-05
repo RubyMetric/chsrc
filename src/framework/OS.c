@@ -1005,13 +1005,14 @@ chsrc_ensure_dir (const char *dir)
       norm_dir = xy_strdup ("/");
     }
 
-  if (xy_dir_exist (norm_dir))
+  enum _XyStat type = xy_stat (norm_dir, NULL);
+  if (_XY_Path_Dir == type)
     {
       free (norm_dir);
       return true;
     }
   bool ok = false;
-  if (!xy_path_exist (norm_dir))
+  if (_XY_Path_Missing == type)
     {
       char *parent = xy_parent_dir (norm_dir);
       ok = !xy_streql (parent, norm_dir) && chsrc_ensure_dir (parent);
@@ -1030,7 +1031,7 @@ chsrc_ensure_dir (const char *dir)
       ok = 0 == mkdir (norm_dir, 0777) || (EEXIST == errno && xy_dir_exist (norm_dir));
 #endif
     }
-  else
+  else if (_XY_Path_Error != type)
     {
       errno = ENOTDIR;
     }
@@ -1077,14 +1078,14 @@ chsrc_ensure_dir (const char *dir)
  * @return 成功或 Dry Run 时返回 true，失败时报告错误并返回 false，由调用方决定是否退出
  */
 static bool
-chsrc_append_to_file (const char *str, const char *filename)
+chsrc_write_file (const char *str, const char *filename, bool append)
 {
   xy_cant_be_null (str);
   xy_cant_be_null (filename);
 
   if (in_dry_run_mode())
     {
-      goto log_anyway;
+      return true;
     }
 
   char *file = xy_normalize_path (filename);
@@ -1092,7 +1093,7 @@ chsrc_append_to_file (const char *str, const char *filename)
   bool ok = false;
   if (!chsrc_ensure_dir (dir)) goto cleanup;
 
-  FILE *f = xy_fopen (file, "a");
+  FILE *f = xy_fopen (file, append ? "a" : "w");
   if (NULL==f)
     {
       char *msg = ENGLISH ? xy_2strcat ("Unable to open file to write: ", file)
@@ -1130,12 +1131,7 @@ chsrc_append_to_file (const char *str, const char *filename)
 cleanup:
   free (dir);
   free (file);
-  if (!ok) return false;
-
-log_anyway:
-  /* 输出recipe指定的文件名 */
-  log_for_file_write (filename, false);
-  return true;
+  return ok;
 
   /*
   char *cmd = NULL;
@@ -1149,6 +1145,17 @@ log_anyway:
     }
   chsrc_run_a_service (cmd);
   */
+}
+
+/**
+ * @return 成功或 Dry Run 时返回 true，失败时报告错误并返回 false，由调用方决定是否退出
+ */
+static bool
+chsrc_append_to_file (const char *str, const char *filename)
+{
+  if (!chsrc_write_file (str, filename, true)) return false;
+  log_for_file_write (filename, false);
+  return true;
 }
 
 /**
@@ -1167,55 +1174,30 @@ chsrc_prepend_to_file (const char *str, const char *filename)
     }
 
   char *file = xy_normalize_path (filename);
-  char *dir  = xy_parent_dir (file);
   char *file_content = NULL;
   char *content = NULL;
   bool ok = false;
-  if (!chsrc_ensure_dir (dir)) goto cleanup;
+  enum XyStatError error;
+  if (xy_stat_is_file (file, &error))
+    file_content = xy_file_read_checked (file);
+  else if (XY_Stat_Not_Found == error)
+    file_content = xy_strdup ("");
 
-  file_content = xy_file_read (file);
-  content      = xy_2strcat (str, file_content);
-
-  FILE *f = xy_fopen (file, "w");
-
-  if (NULL==f)
+  if (!file_content)
     {
-      char *msg = ENGLISH ? xy_2strcat ("Unable to open file to write: ", file)
-                          : xy_2strcat ("无法打开文件以写入: ", file);
+      char *msg = ENGLISH ? xy_2strcat ("Unable to read file: ", file)
+                          : xy_2strcat ("无法读取文件: ", file);
       chsrc_error2 (msg);
       free (msg);
       goto cleanup;
     }
 
-  size_t len = strlen (content);
-  if (len > 0)
-    {
-      size_t ret = fwrite (content, 1, len, f);
-      if (ret != len)
-        {
-          fclose (f);
-          char *msg = ENGLISH ? xy_2strcat ("Write failed to ", file)
-                              : xy_2strcat ("写入文件失败: ", file);
-          chsrc_error2 (msg);
-          free (msg);
-          goto cleanup;
-        }
-    }
-
-  if (0 != fclose (f))
-    {
-      char *msg = ENGLISH ? xy_2strcat ("Unable to flush file: ", file)
-                          : xy_2strcat ("文件刷盘失败: ", file);
-      chsrc_error2 (msg);
-      free (msg);
-      goto cleanup;
-    }
-  ok = true;
+  content = xy_2strcat (str, file_content);
+  ok = chsrc_write_file (content, filename, false);
 
 cleanup:
   free (content);
   free (file_content);
-  free (dir);
   free (file);
   if (!ok) return false;
 
@@ -1231,60 +1213,7 @@ log_anyway:
 static bool
 chsrc_overwrite_file (const char *str, const char *filename)
 {
-  xy_cant_be_null (str);
-  xy_cant_be_null (filename);
-
-  if (in_dry_run_mode())
-    {
-      goto log_anyway;
-    }
-
-  char *file = xy_normalize_path (filename);
-  char *dir  = xy_parent_dir (file);
-  bool ok = false;
-  if (!chsrc_ensure_dir (dir)) goto cleanup;
-
-  FILE *f = xy_fopen (file, "w");
-  if (NULL==f)
-    {
-      char *msg = ENGLISH ? xy_2strcat ("Unable to open file to overwrite: ", file)
-                          : xy_2strcat ("无法打开文件以覆盖: ", file);
-      chsrc_error2 (msg);
-      free (msg);
-      goto cleanup;
-    }
-
-  size_t len = strlen (str);
-  if (len > 0)
-    {
-      size_t ret = fwrite (str, 1, len, f);
-      if (ret != len)
-        {
-          fclose (f);
-          char *msg = ENGLISH ? xy_2strcat ("Write failed to ", file)
-                              : xy_2strcat ("写入文件失败: ", file);
-          chsrc_error2 (msg);
-          free (msg);
-          goto cleanup;
-        }
-    }
-
-  if (0 != fclose (f))
-    {
-      char *msg = ENGLISH ? xy_2strcat ("Unable to flush file: ", file)
-                          : xy_2strcat ("文件刷盘失败: ", file);
-      chsrc_error2 (msg);
-      free (msg);
-      goto cleanup;
-    }
-  ok = true;
-
-cleanup:
-  free (dir);
-  free (file);
-  if (!ok) return false;
-
-log_anyway:
+  if (!chsrc_write_file (str, filename, false)) return false;
   /* 输出recipe指定的文件名 */
   log_for_file_write (filename, true);
   return true;
