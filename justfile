@@ -8,7 +8,7 @@
 #               | @NewbieXvwu
 #               |
 # Created On    : <2025-06-18>
-# Last Modified : <2026-11-10>
+# Last Modified : <2026-12-05>
 #
 # 该文件主要用于在原生Windows上执行项目的基本任务，而不借助于
 # GNU make 以及相应的 MSYS2、Cygwin 环境
@@ -64,7 +64,7 @@ WARN := '-Wall -Wextra -Wno-unused-variable -Wno-unused-function -Wno-missing-br
 CFLAGS_warn := WARN
 
 
-CFLAGS_debug := '-g -DXY_DEBUG'
+CFLAGS_debug := '-Og -g3 -DXY_DEBUG'
 
 DevMode-Target-Name     := 'chsrc'
 DebugMode-Target-Name   := 'chsrc-debug'

@@ -11,7 +11,7 @@
 #               | @Mikachu2333
 #               |
 # Created On    : <2023-08-28>
-# Last Modified : <2026-11-10>
+# Last Modified : <2026-12-05>
 #
 # 请阅读 ./doc/01-开发与构建.md 来使用
 # --------------------------------------------------------------
@@ -90,7 +90,8 @@ DebugMode-Target-Name = chsrc-debug
 ReleaseMode-Target-Name = chsrc-release
 CIReleaseMode-Target-Name = chsrc-ci-release
 
-CFLAGS_debug  = -g -DXY_DEBUG
+# -g 为 -g2 级别
+CFLAGS_debug  = -Og -g3 -DXY_DEBUG
 CFLAGS_static = -static
 CFLAGS_optimization = -O2
 
