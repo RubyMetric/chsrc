@@ -10,7 +10,7 @@
  *               | @NewbieXvwu
  *               |
  * Created On    : <2023-08-29>
- * Last Modified : <2026-12-03>
+ * Last Modified : <2026-12-05>
  *
  * chsrc OS operations
  * ------------------------------------------------------------*/
@@ -25,12 +25,27 @@
 #include <io.h>
 #endif
 
+/**
+ * @brief 在操作前记录目标；Dry Run 使用与 recipe 一致的“将… / Will …”提示语
+ */
+static void
+log_for_os_operation (const char *operation, const char *planned_operation, const char *target)
+{
+  char *msg = in_dry_run_mode ()
+    ? xy_2strcat (planned_operation, target)
+    : xy_strdup (target);
+  xy_log_brkt (blue (App_Name), bdblue (operation), blue (msg));
+  free (msg);
+  fflush (stdout);
+}
+
 static void
 log_for_file_write (const char *filename, bool is_overwrite)
 {
   char *msg = is_overwrite ? (ENGLISH ? "OVERWRITE" : "覆写") : (ENGLISH ? "WRITE" : "写入");
-
-  xy_log_brkt (blue(App_Name), bdblue(msg), blue(filename));
+  char *planned = is_overwrite ? (ENGLISH ? "Will overwrite: " : "将覆写: ")
+                               : (ENGLISH ? "Will write to: " : "将写入: ");
+  log_for_os_operation (msg, planned, filename);
 }
 
 static void
@@ -39,7 +54,10 @@ log_for_file_backup_op (const char *filename)
   char *msg = ENGLISH ? "BACKUP" : "备份";
 
   char *bak = xy_2strcat (filename, ".bak");
-  xy_log_brkt (blue(App_Name), bdblue(msg), xy_strcat (3, bdyellow(filename), " -> ", bdgreen(bak)));
+  char *target = xy_strcat (3, filename, " -> ", bak);
+  log_for_os_operation (msg, ENGLISH ? "Will back up: " : "将备份: ", target);
+  free (target);
+  free (bak);
 }
 
 static void
@@ -342,13 +360,7 @@ chsrc_run (const char *cmd, int run_option)
     {
       run_option |= RunOpt_Dont_Notify_On_Success|RunOpt_No_Last_New_Line;
     }
-  else
-    {
-      if (ENGLISH)
-        xy_log_brkt (blue (App_Name), bdblue ("RUN"), blue (cmd));
-      else
-        xy_log_brkt (blue (App_Name), bdblue ("运行"), blue (cmd));
-    }
+  log_for_os_operation (ENGLISH ? "RUN" : "运行", ENGLISH ? "Will run: " : "将运行: ", cmd);
 
   if (in_dry_run_mode())
     {
@@ -403,10 +415,7 @@ chsrc_run_as_a_service (const char *cmd)
 int
 chsrc_run_directly (const char *cmd)
 {
-  if (ENGLISH)
-    xy_log_brkt (blue (App_Name), bdblue ("RUN"), blue (cmd));
-  else
-    xy_log_brkt (blue (App_Name), bdblue ("运行"), blue (cmd));
+  log_for_os_operation (ENGLISH ? "RUN" : "运行", ENGLISH ? "Will run: " : "将运行: ", cmd);
 
   if (in_dry_run_mode())
     {
@@ -463,7 +472,7 @@ _chsrc_random_hex_string (size_t nbytes)
  *
  * @param[in]  filename    文件名，不包含后缀名
  * @param[in]  postfix     后缀名，需要自己加 '.'
- * @param[in]  loud        创建成功时是否提示用户
+ * @param[in]  loud        是否突出显示创建成功的日志
  * @param[out] tmpfilepath 生成的临时文件名，非 Windows 可以为 NULL
  *
  * @return 返回一个 FILE*，调用者需要关闭该文件
@@ -556,6 +565,7 @@ chsrc_make_tmpfile (const char *filename, const char *postfix, bool loud, char *
       if (-1 == fd)
         {
           CloseHandle (h);
+          log_for_os_operation (ENGLISH ? "REMOVE" : "删除", ENGLISH ? "Will remove: " : "将删除: ", path);
           DeleteFileW (wpath);
           free (wpath);
           free (path);
@@ -574,6 +584,7 @@ chsrc_make_tmpfile (const char *filename, const char *postfix, bool loud, char *
            * 因此这里只需关闭 fd，不能再次 CloseHandle(h)。
            */
           _close (fd);
+          log_for_os_operation (ENGLISH ? "REMOVE" : "删除", ENGLISH ? "Will remove: " : "将删除: ", path);
           DeleteFileW (wpath);
           free (wpath);
           free (path);
@@ -636,14 +647,12 @@ chsrc_make_tmpfile (const char *filename, const char *postfix, bool loud, char *
     }
 #endif
 
-  if (loud)
-    {
-      char *msg = CHINESE
-        ? xy_2strcat ("已创建临时文件: ", tmpfile)
-        : xy_2strcat ("Temporary file created: ", tmpfile);
-
-      chsrc_succ2 (msg);
-    }
+  char *msg = CHINESE
+    ? xy_2strcat ("已创建临时文件: ", tmpfile)
+    : xy_2strcat ("Temporary file created: ", tmpfile);
+  if (loud) chsrc_succ2 (msg);
+  else chsrc_log2 (msg);
+  free (msg);
 
   /**
    * 允许生成文件后不了解其文件名，调用者只了解 FILE*
@@ -653,6 +662,7 @@ chsrc_make_tmpfile (const char *filename, const char *postfix, bool loud, char *
   if (xy.on_windows && !tmpfilepath)
     {
       fclose (f);
+      log_for_os_operation (ENGLISH ? "REMOVE" : "删除", ENGLISH ? "Will remove: " : "将删除: ", tmpfile);
       xy_file_remove (tmpfile);
       free (tmpfile);
 
@@ -745,6 +755,9 @@ chsrc_make_tmpdir (const char *prefix, char **out_err)
           free (wpath);
           free (name);
           free (temp_path);
+          char *msg = xy_2strcat (ENGLISH ? "Temporary directory created: " : "已创建临时目录: ", path);
+          chsrc_log2 (msg);
+          free (msg);
           return path;
         }
 
@@ -795,6 +808,9 @@ chsrc_make_tmpdir (const char *prefix, char **out_err)
       free (tmpl);
       return NULL;
     }
+  char *msg = xy_2strcat (ENGLISH ? "Temporary directory created: " : "已创建临时目录: ", tmpl);
+  chsrc_log2 (msg);
+  free (msg);
   return tmpl;
 #endif
 }
@@ -804,16 +820,32 @@ static void
 chsrc_run_as_script_file (const char *script_content, const char *filename, const char *postfix,
                           const char *cmd_prefix, const char *msg)
 {
+  chsrc_note2 (msg);
+  println (faint(script_content));
+  if (in_dry_run_mode ())
+    {
+      char *script = xy_2strcat (filename, postfix);
+      log_for_os_operation (ENGLISH ? "CREATE TEMP FILE" : "创建临时文件",
+                            ENGLISH ? "Will create temporary file: " : "将创建临时文件: ", script);
+      log_for_file_write (script, true);
+      char *cmd = xy_strcat (3, cmd_prefix, script, "\"");
+      chsrc_run (cmd, RunOpt_Dont_Abort_On_Failure);
+      log_for_os_operation (ENGLISH ? "REMOVE" : "删除", ENGLISH ? "Will remove: " : "将删除: ", script);
+      free (cmd);
+      free (script);
+      return;
+    }
+
   char *tmpfile = NULL;
   FILE *f = chsrc_make_tmpfile (filename, postfix, false, &tmpfile);
+  log_for_file_write (tmpfile, true);
   fwrite (script_content, strlen (script_content), 1, f);
   fclose (f);
 
-  chsrc_note2 (msg);
-  println (faint(script_content));
   char *cmd = xy_strcat (3, cmd_prefix, tmpfile, "\"");
   chsrc_run (cmd, RunOpt_Dont_Abort_On_Failure);
   free (cmd);
+  log_for_os_operation (ENGLISH ? "REMOVE" : "删除", ENGLISH ? "Will remove: " : "将删除: ", tmpfile);
   xy_file_remove (tmpfile);
   free (tmpfile);
 }
@@ -959,7 +991,7 @@ chsrc_view_env (const char *var1, ...)
        * 这个错误过于醒目。我们应该像在 sh 一样，默默地没有输出即可，而不是报错
        */
       // chsrc_run (cmd, RunOpt_Dont_Notify_On_Success|RunOpt_No_Last_New_Line|RunOpt_Dont_Abort_On_Failure);
-      int status = xy_system (cmd);
+      int status = chsrc_run_directly (cmd);
       if (status!=0) { xy_noop(); }
     }
   else
@@ -995,7 +1027,6 @@ static bool
 chsrc_ensure_dir (const char *dir)
 {
   xy_cant_be_null (dir);
-  if (in_dry_run_mode ()) return true;
 
   char *norm_dir = xy_normalize_path (dir);
   /* xy_parent_dir 对根目录下文件返回空串。 */
@@ -1021,6 +1052,14 @@ chsrc_ensure_dir (const char *dir)
         {
           free (norm_dir);
           return false;
+        }
+
+      log_for_os_operation (ENGLISH ? "MKDIR" : "创建目录",
+                            ENGLISH ? "Will create directory: " : "将创建目录: ", norm_dir);
+      if (in_dry_run_mode ())
+        {
+          free (norm_dir);
+          return true;
         }
 
 #ifdef XY_Build_On_Windows
@@ -1083,15 +1122,17 @@ chsrc_write_file (const char *str, const char *filename, bool append)
   xy_cant_be_null (str);
   xy_cant_be_null (filename);
 
-  if (in_dry_run_mode())
-    {
-      return true;
-    }
-
   char *file = xy_normalize_path (filename);
   char *dir  = xy_parent_dir (file);
   bool ok = false;
   if (!chsrc_ensure_dir (dir)) goto cleanup;
+
+  log_for_file_write (file, !append);
+  if (in_dry_run_mode ())
+    {
+      ok = true;
+      goto cleanup;
+    }
 
   FILE *f = xy_fopen (file, append ? "a" : "w");
   if (NULL==f)
@@ -1153,9 +1194,7 @@ cleanup:
 static bool
 chsrc_append_to_file (const char *str, const char *filename)
 {
-  if (!chsrc_write_file (str, filename, true)) return false;
-  log_for_file_write (filename, false);
-  return true;
+  return chsrc_write_file (str, filename, true);
 }
 
 /**
@@ -1170,7 +1209,7 @@ chsrc_prepend_to_file (const char *str, const char *filename)
 
   if (in_dry_run_mode())
     {
-      goto log_anyway;
+      return chsrc_write_file (str, filename, false);
     }
 
   char *file = xy_normalize_path (filename);
@@ -1179,7 +1218,10 @@ chsrc_prepend_to_file (const char *str, const char *filename)
   bool ok = false;
   enum XyStatError error;
   if (xy_stat_is_file (file, &error))
-    file_content = xy_file_read_checked (file);
+    {
+      log_for_os_operation (ENGLISH ? "READ" : "读取", ENGLISH ? "Will read: " : "将读取: ", file);
+      file_content = xy_file_read_checked (file);
+    }
   else if (XY_Stat_Not_Found == error)
     file_content = xy_strdup ("");
 
@@ -1199,12 +1241,7 @@ cleanup:
   free (content);
   free (file_content);
   free (file);
-  if (!ok) return false;
-
-log_anyway:
-  /* 输出recipe指定的文件名 */
-  log_for_file_write (filename, false);
-  return true;
+  return ok;
 }
 
 /**
@@ -1213,20 +1250,12 @@ log_anyway:
 static bool
 chsrc_overwrite_file (const char *str, const char *filename)
 {
-  if (!chsrc_write_file (str, filename, false)) return false;
-  /* 输出recipe指定的文件名 */
-  log_for_file_write (filename, true);
-  return true;
+  return chsrc_write_file (str, filename, false);
 }
 
 static void
 chsrc_backup (const char *path)
 {
-  if (in_dry_run_mode())
-    {
-      goto log_anyway;
-    }
-
   char *cmd = NULL;
   bool exist = xy_file_exist (path);
 
@@ -1247,11 +1276,19 @@ chsrc_backup (const char *path)
       for (size_t i=0; i < xy_seq_len(backed_up_paths); i++)
         {
           if (xy_streql (xy_seq_at (backed_up_paths, i), path))
-            goto log_anyway;
+            {
+              char *msg = ENGLISH ? "Original backup already preserved, skip backup: " : "已保留原始备份，跳过备份: ";
+              chsrc_alert2 (xy_2strcat (msg, path));
+              return;
+            }
         }
 
-      xy_seq_push (backed_up_paths, xy_strdup (path));
+      if (!in_dry_run_mode ())
+        xy_seq_push (backed_up_paths, xy_strdup (path));
     }
+
+  log_for_file_backup_op (path);
+  if (in_dry_run_mode ()) return;
 
   if (xy.on_bsd || xy.on_macos)
     {
@@ -1289,9 +1326,6 @@ chsrc_backup (const char *path)
     }
 
   chsrc_run_as_a_service (cmd);
-
-log_anyway:
-  log_for_file_backup_op (path);
 }
 
 
