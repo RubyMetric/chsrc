@@ -4,7 +4,7 @@
  * File Authors  : @ccmywish
  * Contributors  : @Mikachu2333
  * Created On    : <2024-12-14>
- * Last Modified : <2026-12-03>
+ * Last Modified : <2026-12-05>
  *
  * 该文件最好启用 DEBUG mode 编译
  * ------------------------------------------------------------*/
@@ -13,6 +13,127 @@
 
 #include "../src/framework/base.c"
 #include "../src/framework/OS.c"
+
+static FILE *
+capture_file_logs (int *saved_stdout)
+{
+  FILE *capture = tmpfile ();
+  assert (capture);
+  assert (0 == fflush (stdout));
+#ifdef XY_Build_On_Windows
+  *saved_stdout = _dup (_fileno (stdout));
+  assert (*saved_stdout >= 0);
+  assert (0 == _dup2 (_fileno (capture), _fileno (stdout)));
+#else
+  *saved_stdout = dup (fileno (stdout));
+  assert (*saved_stdout >= 0);
+  assert (0 <= dup2 (fileno (capture), fileno (stdout)));
+#endif
+  return capture;
+}
+
+static char *
+finish_file_logs (FILE *capture, int saved_stdout)
+{
+  assert (0 == fflush (stdout));
+#ifdef XY_Build_On_Windows
+  assert (0 == _dup2 (saved_stdout, _fileno (stdout)));
+  assert (0 == _close (saved_stdout));
+#else
+  assert (0 <= dup2 (saved_stdout, fileno (stdout)));
+  assert (0 == close (saved_stdout));
+#endif
+  assert (0 == fseek (capture, 0, SEEK_END));
+  long size = ftell (capture);
+  assert (size >= 0);
+  rewind (capture);
+  char *logs = xy_malloc0 (size + 1);
+  assert ((size_t) size == fread (logs, 1, size, capture));
+  assert (0 == fclose (capture));
+  return logs;
+}
+
+static void
+test_file_operation_logs (void)
+{
+  bool saved_english = ProgMode.EnglishMode;
+  bool saved_color = xy.enable_color;
+  xy.enable_color = false;
+  for (int english = 0; english <= 1; english++)
+    {
+      ProgMode.EnglishMode = english;
+      char *root = chsrc_make_tmpdir ("file-logs", NULL);
+      assert (root);
+      char *dir = xy_path_join (root, "parent/nested");
+      char *path = xy_path_join (dir, "config");
+      char *backup = xy_2strcat (path, ".bak");
+      int saved_stdout;
+      FILE *capture = capture_file_logs (&saved_stdout);
+
+      ProgMode.DryRunMode = true;
+      assert (chsrc_ensure_dir (root));
+      assert (0 == fflush (stdout));
+      assert (0 == ftell (capture)); /* 已存在的目录没有创建日志。 */
+      assert (chsrc_overwrite_file ("dry", path));
+      assert (chsrc_append_to_file ("dry", path));
+      assert (chsrc_prepend_to_file ("dry", path));
+      chsrc_run_as_a_service ("exit 99");
+      assert (0 == chsrc_run_directly ("exit 98"));
+      chsrc_run_as_script_file ("exit 97", "audit-script", ".txt", "unused-shell \"", "script preview");
+      ProgMode.DryRunMode = false;
+      assert (!xy_path_exist (dir));
+      char *logs = finish_file_logs (capture, saved_stdout);
+      char *mkdir_log = strstr (logs, english ? "[chsrc MKDIR] Will create directory: " : "[chsrc 创建目录] 将创建目录: ");
+      char *write_log = strstr (logs, english ? "[chsrc OVERWRITE] Will overwrite: " : "[chsrc 覆写] 将覆写: ");
+      assert (mkdir_log && write_log && mkdir_log < write_log);
+      assert (strstr (logs, dir) && strstr (logs, path));
+      assert (strstr (logs, english ? "[chsrc WRITE] Will write to: " : "[chsrc 写入] 将写入: "));
+      assert (strstr (logs, english ? "[chsrc RUN] Will run: exit 99" : "[chsrc 运行] 将运行: exit 99"));
+      assert (strstr (logs, english ? "[chsrc RUN] Will run: exit 98" : "[chsrc 运行] 将运行: exit 98"));
+      assert (strstr (logs, english ? "[chsrc CREATE TEMP FILE] Will create temporary file: " : "[chsrc 创建临时文件] 将创建临时文件: "));
+      assert (strstr (logs, english ? "[chsrc REMOVE] Will remove: " : "[chsrc 删除] 将删除: "));
+      assert (!strstr (logs, "Temporary file created:") && !strstr (logs, "已创建临时文件:"));
+      free (logs);
+
+      capture = capture_file_logs (&saved_stdout);
+      assert (chsrc_overwrite_file ("original", path));
+      assert (chsrc_append_to_file (" suffix", path));
+      assert (chsrc_prepend_to_file ("prefix ", path));
+      logs = finish_file_logs (capture, saved_stdout);
+      mkdir_log = strstr (logs, english ? "[chsrc MKDIR]" : "[chsrc 创建目录]");
+      write_log = strstr (logs, english ? "[chsrc OVERWRITE]" : "[chsrc 覆写]");
+      assert (mkdir_log && write_log && mkdir_log < write_log);
+      assert (strstr (logs, dir) && strstr (logs, path));
+      assert (strstr (logs, english ? "[chsrc WRITE]" : "[chsrc 写入]"));
+      assert (strstr (logs, english ? "[chsrc READ]" : "[chsrc 读取]"));
+      assert (!strstr (logs, "Will ") && !strstr (logs, "将"));
+      assert_str (xy_file_read (path), "prefix original suffix");
+      free (logs);
+
+      capture = capture_file_logs (&saved_stdout);
+      ProgMode.DryRunMode = true;
+      chsrc_backup (path);
+      ProgMode.DryRunMode = false;
+      logs = finish_file_logs (capture, saved_stdout);
+      assert (strstr (logs, english ? "[chsrc BACKUP] Will back up: " : "[chsrc 备份] 将备份: "));
+      assert (strstr (logs, path) && strstr (logs, backup));
+      assert (!xy_path_exist (backup));
+      assert_str (xy_file_read (path), "prefix original suffix");
+      free (logs);
+
+      capture = capture_file_logs (&saved_stdout);
+      assert (chsrc_ensure_dir (dir));
+      logs = finish_file_logs (capture, saved_stdout);
+      assert_str (logs, "");
+      free (logs);
+      free (backup);
+      free (path);
+      free (dir);
+      free (root);
+    }
+  xy.enable_color = saved_color;
+  ProgMode.EnglishMode = saved_english;
+}
 
 static void
 test_file_io (void)
@@ -133,6 +254,7 @@ main (int argc, char const *argv[])
     }
 
   xy_init ();
+  test_file_operation_logs ();
   test_file_io ();
   if (argc == 2 && xy_streql (argv[1], "--test-file-io")) return 0;
 
