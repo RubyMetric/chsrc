@@ -7,7 +7,7 @@
  *                |
  * Created On     : <2024-06-14>
  * Major Revision :      4
- * Last Modified  : <2026-10-23>
+ * Last Modified  : <2026-12-05>
  * ------------------------------------------------------------*/
 
 #include "rawstr4c.h"
@@ -24,6 +24,7 @@
  */
 #define OS_Debian_SourceList_DEB822 "/etc/apt/sources.list.d/debian.sources"
 #define OS_Ubuntu_SourceList_DEB822 "/etc/apt/sources.list.d/ubuntu.sources"
+#define OS_Kali_SourceList_DEB822   "/etc/apt/sources.list.d/kali.sources"
 
 #define OS_Debian_old_SourceList OS_Apt_SourceList
 #define OS_Ubuntu_old_SourceList OS_Apt_SourceList

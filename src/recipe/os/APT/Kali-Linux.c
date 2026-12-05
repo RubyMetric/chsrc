@@ -10,7 +10,7 @@ os_kali_prepare ()
   chef_prep_this_dish (os_kali, gsr);
 
   chef_set_recipe_created_on   (this, "2023-09-29");
-  chef_set_recipe_last_updated (this, "2026-05-22");
+  chef_set_recipe_last_updated (this, "2026-12-05");
 
   chef_set_chefs (this, 1, "@G_I_Y");
   chef_set_sauciers (this, 3, "@Yangmoooo", "@happy-game", "@ccmywish");
@@ -57,11 +57,14 @@ os_kali_setsrc (char *option)
 
   chsrc_use_this_source (os_kali);
 
-  chsrc_backup (OS_Apt_SourceList);
+  char *config_file = xy_file_exist (OS_Kali_SourceList_DEB822) ?
+                        OS_Kali_SourceList_DEB822 : OS_Apt_SourceList;
+
+  chsrc_backup (config_file);
 
   char *cmd = xy_strcat (3, "sed -E -i \'s@https?://.*/kali/?@",
                               source.url,
-                             "@g\' " OS_Apt_SourceList);
+                             "@g\' ", config_file);
 
   chsrc_run (cmd, RunOpt_Default);
   chsrc_run ("apt-get update", RunOpt_No_Last_New_Line);
