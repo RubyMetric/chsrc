@@ -48,8 +48,6 @@ os_freebsd_setsrc (char *option)
   chsrc_use_this_source (os_freebsd);
 
   chsrc_log2 ("1. 添加 freebsd-pkg 源 (二进制安装包)");
-  if (!chsrc_ensure_dir ("/usr/local/etc/pkg/repos")) exit (Exit_UserCause);
-
   char *conf = xy_strcat (3, "/usr/local/etc/pkg/repos/", source.mirror->code, ".conf");
 
   char *pkg_content = xy_strcat (4,

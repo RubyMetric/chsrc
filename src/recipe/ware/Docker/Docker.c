@@ -129,9 +129,6 @@ wr_docker_setsrc (char *option)
         {
           /* 不存在 /etc/docker/daemon.json 时可以直接写入文件 */
           chsrc_alert2 ("未找到Docker配置文件, 将自动创建");
-          if (!chsrc_ensure_dir ("/etc/docker")) exit (Exit_UserCause);
-          chsrc_run ( xy_2strcat ("touch ", WR_Docker_ConfigFile), RunOpt_Default);
-
           if (!chsrc_append_to_file (to_add, WR_Docker_ConfigFile)) exit (Exit_UserCause);
         }
 

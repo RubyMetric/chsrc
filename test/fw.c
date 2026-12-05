@@ -59,6 +59,7 @@ test_file_io (void)
   assert (!chsrc_append_to_file ("new", dir));
   assert (!chsrc_prepend_to_file ("new", dir));
   assert (xy_dir_exist (dir));
+  assert_str (xy_file_read (dir), "");
 
   assert (chsrc_append_to_file ("", path));
   assert (chsrc_prepend_to_file ("", path));
@@ -66,6 +67,14 @@ test_file_io (void)
   assert (chsrc_append_to_file (" suffix", path));
   assert (chsrc_prepend_to_file ("prefix ", path));
   assert_str (xy_file_read (path), "prefix text suffix");
+  /* 用二进制写入准备混合换行，避免 Windows 文本模式再次转换 CRLF。 */
+  const char *mixed_lines = "line1\r\nline2\rline3\n";
+  FILE *mixed_file = xy_fopen (path, "wb");
+  assert (mixed_file);
+  assert (strlen (mixed_lines) == fwrite (mixed_lines, 1, strlen (mixed_lines), mixed_file));
+  assert (0 == fclose (mixed_file));
+  assert (chsrc_prepend_to_file ("prefix\n", path));
+  assert_str (xy_file_read (path), "prefix\nline1\nline2\nline3\n");
   assert (chsrc_overwrite_file ("", path));
   assert_str (xy_file_read (path), "");
 
@@ -79,9 +88,20 @@ test_file_io (void)
   assert_str (xy_file_read (prepend_path), "first");
 
 #ifndef XY_Build_On_Windows
+  /* 只写文件不能被 prepend 当成空文件覆盖。 */
+  char *write_only = xy_path_join (dir, "write-only");
+  assert (chsrc_overwrite_file ("original", write_only));
+  assert (0 == chmod (write_only, 0200));
+  if (0 != geteuid ())
+    assert (!chsrc_prepend_to_file ("prefix", write_only));
+  assert (0 == chmod (write_only, 0600));
+  assert_str (xy_file_read (write_only), "original");
+  free (write_only);
+
   /* /dev/full 是设备，不能使用只接受普通文件的 xy_file_exist()。 */
   if (xy_path_exist ("/dev/full"))
     {
+      assert_str (xy_file_read ("/dev/full"), "");
       assert (!chsrc_overwrite_file ("buffered output", "/dev/full"));
       assert (!chsrc_append_to_file ("buffered output", "/dev/full"));
       assert (!chsrc_prepend_to_file ("buffered output", "/dev/full"));

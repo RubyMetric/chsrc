@@ -1089,8 +1089,12 @@ xy_env_get (const char *name)
 }
 
 
+static bool
+xy_file_exist (const char *path);
+
+
 /**
- * @brief 读取文件内容并返回字符串，失败时返回空字符串
+ * @brief 读取普通文件内容并返回字符串，失败时返回 NULL
  *
  * @note 已处理 `\r\n` 和 `\r`，返回的字符串均为 `\n` 换行
  *
@@ -1100,34 +1104,47 @@ xy_env_get (const char *name)
  *   return caller-free
  */
 static char *
-xy_file_read (const char *path)
+xy_file_read_checked (const char *path)
 {
+  /* 目录的 SEEK_END 可能返回极大偏移，不能将其当成文件大小。 */
+  if (!xy_file_exist (path))
+    return NULL;
+
   FILE *fp = xy_fopen (path, "rb");
   if (!fp)
-    return xy_strdup ("");
+    return NULL;
 
   if (fseek (fp, 0, SEEK_END) != 0)
     {
       fclose (fp);
-      return xy_strdup ("");
+      return NULL;
     }
 
   long size = ftell (fp);
-  if (size < 0)
+  if (size < 0 || (uintmax_t) size >= SIZE_MAX)
     {
       fclose (fp);
-      return xy_strdup ("");
+      return NULL;
     }
-  rewind (fp);
+  if (fseek (fp, 0, SEEK_SET) != 0)
+    {
+      fclose (fp);
+      return NULL;
+    }
 
-  char *buf = xy_malloc0 ((size_t) size + 1);
+  char *buf = malloc ((size_t) size + 1);
+  if (!buf)
+    {
+      fclose (fp);
+      return NULL;
+    }
 
   size_t read_bytes = fread (buf, 1, (size_t) size, fp);
   if (read_bytes < (size_t) size && ferror (fp))
     {
       fclose (fp);
       free (buf);
-      return xy_strdup ("");
+      return NULL;
     }
 
   fclose (fp);
@@ -1139,6 +1156,20 @@ xy_file_read (const char *path)
   free (buf);
 
   return formatted_str;
+}
+
+
+/**
+ * @brief 读取普通文件并统一换行；保留失败时返回空字符串的约定
+ * @note 需要区分空文件与读取失败时，使用 xy_file_read_checked()
+ * @memory SAFE
+ *   return caller-free
+ */
+static char *
+xy_file_read (const char *path)
+{
+  char *content = xy_file_read_checked (path);
+  return content ? content : xy_strdup ("");
 }
 
 

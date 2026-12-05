@@ -31,7 +31,7 @@ pl_uv_pypi_index_prepare (void)
 void
 pl_uv_pypi_index_getsrc (char *option)
 {
-  char *uv_config = pl_uv_find_uv_config (false);
+  char *uv_config = pl_uv_find_uv_config ();
 
   if (!uv_config || !chsrc_check_file (uv_config))
     {
@@ -77,7 +77,7 @@ pl_uv_pypi_index_getsrc (char *option)
 void
 pl_uv_pypi_index_setsrc (char *option)
 {
-  char *uv_config = pl_uv_find_uv_config (true);
+  char *uv_config = pl_uv_find_uv_config ();
   if (!uv_config)
     {
       chsrc_error2 ("无法获取 uv 配置文件路径");
