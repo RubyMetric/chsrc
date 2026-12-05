@@ -31,7 +31,7 @@ pl_uv_pypi_index_prepare (void)
 void
 pl_uv_pypi_index_getsrc (char *option)
 {
-  char *uv_config = pl_uv_find_uv_config (false);
+  char *uv_config = pl_uv_find_uv_config ();
 
   if (!uv_config || !chsrc_check_file (uv_config))
     {
@@ -77,7 +77,7 @@ pl_uv_pypi_index_getsrc (char *option)
 void
 pl_uv_pypi_index_setsrc (char *option)
 {
-  char *uv_config = pl_uv_find_uv_config (true);
+  char *uv_config = pl_uv_find_uv_config ();
   if (!uv_config)
     {
       chsrc_error2 ("无法获取 uv 配置文件路径");
@@ -100,7 +100,7 @@ pl_uv_pypi_index_setsrc (char *option)
   char *updated = pl_uv_toml_replace_index_url (content, source.url, index_header, parent_table);
 
   chsrc_backup (uv_config);
-  chsrc_overwrite_file (updated, uv_config);
+  if (!chsrc_overwrite_file (updated, uv_config)) exit (Exit_UserCause);
 
   chsrc_determine_chgtype (ChgType_Auto);
   chsrc_conclude (&source);

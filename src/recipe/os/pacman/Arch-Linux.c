@@ -91,7 +91,7 @@ os_arch_setsrc (char *option)
     }
 
   /* 配置文件中，越前面的优先级越高 */
-  chsrc_prepend_to_file (to_write, OS_Pacman_MirrorList);
+  if (!chsrc_prepend_to_file (to_write, OS_Pacman_MirrorList)) exit (Exit_UserCause);
 
   if (is_x86)
     {
@@ -191,7 +191,7 @@ os_archlinuxcn_setsrc (char *option)
   else
     {
       char *archlinuxcn_config = xy_strcat (3, "\n[archlinuxcn]\nServer = ", source.url, "$arch\n");
-      chsrc_append_to_file (archlinuxcn_config, OS_Pacman_ArchLinuxCN_MirrorList);
+      if (!chsrc_append_to_file (archlinuxcn_config, OS_Pacman_ArchLinuxCN_MirrorList)) exit (Exit_UserCause);
     }
 
   chsrc_run ("pacman-key --lsign-key \"farseerfc@archlinux.org\"", RunOpt_Dont_Abort_On_Failure); // 此命令可能会失败, 但对换源没有影响

@@ -52,7 +52,7 @@ os_gentoo_setsrc (char *option)
 
   char *w = xy_strcat (3, "GENTOO_MIRRORS=\"https://", source.url, "gentoo\"\n");
 
-  chsrc_append_to_file (w, "/etc/portage/make.conf");
+  if (!chsrc_append_to_file (w, "/etc/portage/make.conf")) exit (Exit_UserCause);
 
   chsrc_determine_chgtype (ChgType_Untested);
   chsrc_conclude (&source);

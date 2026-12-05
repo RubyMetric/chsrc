@@ -4,7 +4,7 @@
  * File Authors  : @ccmywish
  * Contributors  : @Mikachu2333
  * Created On    : <2024-12-14>
- * Last Modified : <2026-08-20>
+ * Last Modified : <2026-12-05>
  *
  * 该文件最好启用 DEBUG mode 编译
  * ------------------------------------------------------------*/
@@ -13,6 +13,8 @@
 
 #include "../src/framework/base.c"
 #include "../src/framework/OS.c"
+
+#include "framework/file.c"
 
 int
 main (int argc, char const *argv[])
@@ -24,6 +26,8 @@ main (int argc, char const *argv[])
     }
 
   xy_init ();
+  test_file ();
+  if (argc == 2 && xy_streql (argv[1], "--test-file-io")) return 0;
 
   br();
   chsrc_log  ("chsrc_log");
@@ -49,38 +53,9 @@ main (int argc, char const *argv[])
   assert (chsrc_check_program_quietly_when_exist ("curl"));
   chsrc_ensure_program ("curl");
 
-  chsrc_ensure_dir ("test");
-
-  char *tmpfile_content = "Line2\n\nLine3\n";
-  char *tmpfile_name = "test";
-  char *tmpfile_ext = ".txt";
-  char *tmpfile = "";
-
-  FILE *tmp = chsrc_make_tmpfile (tmpfile_name, tmpfile_ext, true, &tmpfile);
-  fwrite (tmpfile_content, sizeof (char), strlen (tmpfile_content), tmp);
-  fclose (tmp);
-
-  char *tmpfile_bk = xy_2strcat (tmpfile, ".bak");
-
-  assert (xy_file_exist (tmpfile));
-  chsrc_backup (tmpfile);\
-  assert (chsrc_check_file (tmpfile_bk));
-  remove (tmpfile_bk);
-
-  chsrc_append_to_file ("Line4\n", tmpfile);
-  assert_str (xy_file_read (tmpfile), "Line2\n\nLine3\nLine4\n");
-
-  chsrc_prepend_to_file ("Line1 \n", tmpfile);
-  assert_str (xy_file_read (tmpfile), "Line1 \nLine2\n\nLine3\nLine4\n");
-
-  chsrc_overwrite_file ("Line999 \nLine998\nLine997\n", tmpfile);
-  assert_str (xy_file_read (tmpfile), "Line999 \nLine998\nLine997\n");
-
   chsrc_log (xy_2strcat ("CPU arch = ", chsrc_get_cpuarch ()));
   print ("chsrc: CPU cores = ");
   println (chsrc_get_cpucore ());
-
-  remove (tmpfile);
 
   // chsrc_run_in_inline_pwsh_shell ("Write-Host \"Hello from inline PowerShell\"");
 

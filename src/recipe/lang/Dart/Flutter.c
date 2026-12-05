@@ -69,12 +69,12 @@ pl_dart_flutter_setsrc (char *option)
 
       chsrc_backup (zshrc);
       w = xy_strcat (3, "export FLUTTER_STORAGE_BASE_URL=\"", source.url, "\"\n");
-      chsrc_append_to_file (w, zshrc);
+      if (!chsrc_append_to_file (w, zshrc)) exit (Exit_UserCause);
 
       if (xy_file_exist (bashrc))
         {
           chsrc_backup (bashrc);
-          chsrc_append_to_file (w, bashrc);
+          if (!chsrc_append_to_file (w, bashrc)) exit (Exit_UserCause);
         }
     }
 
