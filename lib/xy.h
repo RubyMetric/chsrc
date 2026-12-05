@@ -1142,6 +1142,64 @@ xy_file_read (const char *path)
 }
 
 
+/**
+ * @brief 以二进制读取整个文件，并在末尾补一个 NUL
+ *
+ * @note 不做换行转换，按原始字节返回，适合配置文件的比较与回写
+ *
+ * @param[out] out_buf 文件内容；成功时由调用方释放，失败时置为 NULL
+ * @param[out] out_len 文件字节数，不含末尾补充的 NUL
+ *
+ * @return 是否读取成功；失败时保留 errno
+ *
+ * @memory SAFE
+ *   param[out] `out_buf` caller-free
+ */
+static bool
+xy_file_read_bytes (const char *path, char **out_buf, size_t *out_len)
+{
+  *out_buf = NULL;
+  *out_len = 0;
+  FILE *fp = xy_fopen (path, "rb");
+  if (!fp)
+    return false;
+
+  size_t cap = 4096;
+  size_t len = 0;
+  char *buf = xy_malloc0 (cap);
+  bool ok = true;
+  int err = 0;
+  for (;;)
+    {
+      if (len == cap - 1)
+        {
+          if (cap > SIZE_MAX / 2) { ok = false; err = EOVERFLOW; break; }
+          size_t next_cap = cap * 2;
+          char *grown = realloc (buf, next_cap);
+          if (!grown) { ok = false; err = ENOMEM; break; }
+          buf = grown;
+          cap = next_cap;
+        }
+      size_t n = fread (buf + len, 1, cap - len - 1, fp);
+      len += n;
+      /* 读失败时 errno 可能未被设置，补一个兜底以免上层报告 "Success"。 */
+      if (ferror (fp)) { ok = false; err = errno; if (0 == err) err = EIO; break; }
+      if (feof (fp)) break;
+    }
+  if (0 != fclose (fp)) { ok = false; err = errno; if (0 == err) err = EIO; }
+  if (!ok)
+    {
+      free (buf);
+      errno = err;
+      return false;
+    }
+  buf[len] = '\0';
+  *out_buf = buf;
+  *out_len = len;
+  return true;
+}
+
+
 
 /******************************************************
  *                      Logging
@@ -1236,6 +1294,7 @@ static void
 xy_log_brkt_to (const char *prompt, const char *content, FILE *stream)
 {
   char *str = xy_strcat (4, "[", prompt, "] ", content);
+
   fprintf (stream, "%s\n", str);
   free (str);
 }
@@ -1829,6 +1888,41 @@ xy_dir_exist (const char *path)
   return xy_stat_is_dir (path, NULL);
 }
 
+#ifdef XY_Build_On_Windows
+/**
+ * @brief 将宽字符路径展开为绝对路径，并消除其中的 . 与 ..
+ *
+ * @param path 待展开的宽字符路径
+ * @return 调用方负责 free 的绝对路径；失败返回 NULL
+ *
+ * @note 失败时返回 NULL，同时保留 GetLastError() 供调用方映射为 errno
+ *
+ * @memory SAFE
+ *   return caller-free
+ */
+static wchar_t *
+xy_win_to_full_path (const wchar_t *path)
+{
+  DWORD need = GetFullPathNameW (path, 0, NULL, NULL);
+  if (0 == need)
+    return NULL;
+
+  wchar_t *buf = xy_malloc0 ((size_t) need * sizeof (wchar_t));
+  DWORD len = GetFullPathNameW (path, need, buf, NULL);
+  if (0 == len || len >= need)
+    {
+      DWORD error = GetLastError ();
+      free (buf);
+      SetLastError (error);
+      return NULL;
+    }
+  return buf;
+}
+
+
+#endif
+
+
 /**
  * @brief 规范化路径
  *
@@ -1836,9 +1930,8 @@ xy_dir_exist (const char *path)
  *   1. 删除路径左右两边多出来的空白符
  *      - 防止通过间接方式得到的路径包含了空白字符 (如 grep 出来的结果)
  *      - 防止维护者多写了空白字符
- *   2. 将开头的 ~ 转换为当前用户的 HOME/USERPROFILE
- *   3. Windows 上展开 %NAME% 环境变量
- *   4. 在Windows上，使用标准的 \ 作为路径分隔符
+ *   2. 将 ~ 转换为绝对路径
+ *   3. 在Windows上，使用标准的 \ 作为路径分隔符
  *
  * @memory SAFE
  *   return caller-free
@@ -1882,10 +1975,7 @@ xy_normalize_path (const char *path)
 
   if (xy.on_windows)
     {
-      /* 分隔符替换不改变长度，直接复用规范化过程分配的缓冲区。 */
-      for (char *p = new; *p; p++)
-        if ('/' == *p)
-          *p = '\\';
+      xy_ptr_replace (&new, xy_str_gsub (new, "/", "\\"));
     }
   return new;
 }
