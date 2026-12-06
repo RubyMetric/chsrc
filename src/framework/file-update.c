@@ -109,6 +109,21 @@ typedef struct StagedFileUpdate_t
 StagedFileUpdate_t;
 
 /**
+ * 按长度和字节比较两段缓冲区，支持内嵌 NUL 的二进制内容。
+ *
+ * @param a     第一段缓冲区；a_len 为零时可为 NULL
+ * @param a_len 第一段长度
+ * @param b     第二段缓冲区；b_len 为零时可为 NULL
+ * @param b_len 第二段长度
+ * @return 内容完全一致返回 true；否则返回 false
+ */
+static bool
+txfu_bytes_equal (const char *a, size_t a_len, const char *b, size_t b_len)
+{
+  return a_len == b_len && (0 == a_len || 0 == memcmp (a, b, a_len));
+}
+
+/**
  * 按长度和字节比较新旧内容，支持内嵌 NUL 的二进制文件。
  *
  * @param op 已通过参数校验的更新计划
@@ -117,8 +132,32 @@ StagedFileUpdate_t;
 static bool
 txfu_is_content_changed (const FileUpdate_Plan_t *op)
 {
-  return op->old_len != op->new_len
-    || (op->old_len > 0 && 0 != memcmp (op->old_content, op->new_content, op->old_len));
+  return !txfu_bytes_equal (op->old_content, op->old_len, op->new_content, op->new_len);
+}
+
+/**
+ * 复核磁盘当前字节与更新计划中的旧快照是否一致。
+ * 读取失败时保留 errno；内容已被外部修改时设置 errno = EAGAIN。
+ *
+ * @param target_path 已解析链接的目标路径（UTF-8）
+ * @param op          已有目标的更新计划
+ * @return 与旧快照一致返回 true；否则返回 false 并设置 errno
+ */
+static bool
+txfu_verify_snapshot (const char *target_path, const FileUpdate_Plan_t *op)
+{
+  char *current = NULL;
+  size_t len = 0;
+  if (!xy_file_read_bytes (target_path, &current, &len))
+    return false;
+  bool same = txfu_bytes_equal (current, len, op->old_content, op->old_len);
+  free (current);
+  if (!same)
+    {
+      errno = EAGAIN;
+      return false;
+    }
+  return true;
 }
 
 #ifdef XY_Build_On_Windows
@@ -232,8 +271,7 @@ chsrc_update_files_transactionally (const FileUpdate_Plan_t *ops, size_t count, 
           FileUpdateIdentity_t identity = txfu_identity (&stages[j], &stages[i]);
           if (FileUpdate_Different == identity) continue;
 
-          if (ops[j].new_len != ops[i].new_len
-              || (ops[i].new_len > 0 && 0 != memcmp (ops[j].new_content, ops[i].new_content, ops[i].new_len)))
+          if (!txfu_bytes_equal (ops[j].new_content, ops[j].new_len, ops[i].new_content, ops[i].new_len))
             {
               failed = i;
               err = EINVAL;

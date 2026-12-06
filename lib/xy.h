@@ -1094,72 +1094,6 @@ xy_file_exist (const char *path);
 
 
 /**
- * @brief 读取普通文件内容并返回字符串，失败时返回 NULL
- *
- * @note 已处理 `\r\n` 和 `\r`，返回的字符串均为 `\n` 换行
- *
- * @flavor Ruby: IO::read
- *
- * @memory SAFE
- *   return caller-free
- */
-static char *
-xy_file_read (const char *path)
-{
-  /* 目录的 SEEK_END 可能返回极大偏移，不能将其当成文件大小。 */
-  if (!xy_file_exist (path))
-    return NULL;
-
-  FILE *fp = xy_fopen (path, "rb");
-  if (!fp)
-    return NULL;
-
-  if (fseek (fp, 0, SEEK_END) != 0)
-    {
-      fclose (fp);
-      return NULL;
-    }
-
-  long size = ftell (fp);
-  if (size < 0 || (uintmax_t) size >= SIZE_MAX)
-    {
-      fclose (fp);
-      return NULL;
-    }
-  if (fseek (fp, 0, SEEK_SET) != 0)
-    {
-      fclose (fp);
-      return NULL;
-    }
-
-  char *buf = malloc ((size_t) size + 1);
-  if (!buf)
-    {
-      fclose (fp);
-      return NULL;
-    }
-
-  size_t read_bytes = fread (buf, 1, (size_t) size, fp);
-  if (read_bytes < (size_t) size && ferror (fp))
-    {
-      fclose (fp);
-      free (buf);
-      return NULL;
-    }
-
-  fclose (fp);
-  buf[read_bytes] = '\0';
-
-  char *formatted_str = xy_str_gsub (buf, "\r\n", "\n");
-  xy_ptr_replace (&formatted_str, xy_str_gsub (formatted_str, "\r", "\n"));
-
-  free (buf);
-
-  return formatted_str;
-}
-
-
-/**
  * @brief 以二进制读取整个文件，并在末尾补一个 NUL
  *
  * @note 不做换行转换，按原始字节返回，适合配置文件的比较与回写
@@ -1215,6 +1149,39 @@ xy_file_read_bytes (const char *path, char **out_buf, size_t *out_len)
   *out_len = len;
   return true;
 }
+
+
+/**
+ * @brief 读取普通文件内容并返回字符串，失败时返回 NULL
+ *
+ * @note 已处理 `\r\n` 和 `\r`，返回的字符串均为 `\n` 换行
+ *
+ * @flavor Ruby: IO::read
+ *
+ * @memory SAFE
+ *   return caller-free
+ */
+static char *
+xy_file_read (const char *path)
+{
+  /* 拒绝目录与特殊设备，仅读取普通文件。 */
+  if (!xy_file_exist (path))
+    return NULL;
+
+  char *buf = NULL;
+  size_t len = 0;
+  if (!xy_file_read_bytes (path, &buf, &len))
+    return NULL;
+
+  char *formatted_str = xy_str_gsub (buf, "\r\n", "\n");
+  xy_ptr_replace (&formatted_str, xy_str_gsub (formatted_str, "\r", "\n"));
+
+  free (buf);
+
+  return formatted_str;
+}
+
+
 /******************************************************
  *                      Logging
  ******************************************************/
@@ -1308,7 +1275,6 @@ static void
 xy_log_brkt_to (const char *prompt, const char *content, FILE *stream)
 {
   char *str = xy_strcat (4, "[", prompt, "] ", content);
-
   fprintf (stream, "%s\n", str);
   free (str);
 }
@@ -1944,8 +1910,9 @@ xy_win_to_full_path (const wchar_t *path)
  *   1. 删除路径左右两边多出来的空白符
  *      - 防止通过间接方式得到的路径包含了空白字符 (如 grep 出来的结果)
  *      - 防止维护者多写了空白字符
- *   2. 将 ~ 转换为绝对路径
- *   3. 在Windows上，使用标准的 \ 作为路径分隔符
+ *   2. 将开头的 ~ 转换为当前用户的 HOME/USERPROFILE
+ *   3. Windows 上展开 %NAME% 环境变量
+ *   4. 在Windows上，使用标准的 \ 作为路径分隔符
  *
  * @memory SAFE
  *   return caller-free
@@ -1989,7 +1956,10 @@ xy_normalize_path (const char *path)
 
   if (xy.on_windows)
     {
-      xy_ptr_replace (&new, xy_str_gsub (new, "/", "\\"));
+      /* 分隔符替换不改变长度，直接复用规范化过程分配的缓冲区。 */
+      for (char *p = new; *p; p++)
+        if ('/' == *p)
+          *p = '\\';
     }
   return new;
 }
@@ -2023,7 +1993,7 @@ xy_path_join (const char *path1, const char *path2)
  * @brief 返回一个路径的父目录名
  *
  * @note
- *   - 返回的是真正的 "目录名" (就像文件名一样)，而不是 "路径"，所以一定是不含末尾斜杠的
+ *   - 除根目录 (`/` 或 Windows `X:\`) 外，返回结果不含末尾斜杠
  *   - 在Windows上，使用标准的 \ 作为路径分隔符
  *
  * @memory SAFE
@@ -2037,19 +2007,38 @@ xy_parent_dir (const char *path)
   /* 不管是否为Windows，全部统一使用 / 作为路径分隔符，方便后续处理 */
   xy_ptr_replace (&dir, xy_str_gsub (dir, "\\", "/"));
 
-  if (xy_str_end_with (dir, "/"))
+  if (xy_str_end_with (dir, "/") && !xy_streql (dir, "/")
+      && !(xy.on_windows && 3 == strlen (dir) && ':' == dir[1]))
     xy_ptr_replace (&dir, xy_str_delete_suffix (dir, "/"));
 
-  char *last = NULL;
+  if (xy_streql (dir, "/") || (xy.on_windows && 3 == strlen (dir) && ':' == dir[1]))
+    {
+      if (xy.on_windows)
+        xy_ptr_replace (&dir, xy_str_gsub (dir, "/", "\\"));
+      return dir;
+    }
 
-  last = strrchr (dir, '/');
+  char *last = strrchr (dir, '/');
   if (!last)
     {
       /* 路径中没有一个 / 是很奇怪的，我们直接返回 . 作为当前目录 */
       free (dir);
       return xy_strdup (".");
     }
-  *last = '\0';
+  if (last == dir)
+    {
+      /* POSIX 根目录 /foo 的父目录为 / */
+      last[1] = '\0';
+    }
+  else if (xy.on_windows && last == dir + 2 && ':' == dir[1])
+    {
+      /* Windows 盘符根目录 C:\foo 的父目录为 C:\，不能截断成 C: */
+      last[1] = '\0';
+    }
+  else
+    {
+      *last = '\0';
+    }
 
   /* Windows上重新使用 \ 作为路径分隔符 */
   if (xy.on_windows)

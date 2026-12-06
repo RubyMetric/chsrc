@@ -18,11 +18,7 @@
 #include "../src/framework/OS.c"
 #include "../src/framework/file-update.c"
 
-#ifdef XY_Build_On_Windows
-static char Test_Root[32768];
-#else
-static char Test_Root[] = "/tmp/chsrc_file_update_XXXXXX";
-#endif
+static char *Test_Root = NULL;
 
 static char *
 new_path (const char *name)
@@ -110,26 +106,6 @@ remove_tree_w (const wchar_t *dir)
       FindClose (find);
     }
   RemoveDirectoryW (dir);
-}
-
-static void
-init_test_root (void)
-{
-  wchar_t temp[MAX_PATH];
-  DWORD len = GetTempPathW (MAX_PATH, temp);
-  assert (len > 0 && len < MAX_PATH);
-
-  wchar_t tmpl[MAX_PATH];
-  assert (len + 25 < MAX_PATH);
-  wcscpy (tmpl, temp);
-  wcscat (tmpl, L"chsrc_file_update_XXXXXX");
-  assert (0 == _wmktemp_s (tmpl, MAX_PATH));
-  assert (CreateDirectoryW (tmpl, NULL));
-
-  char *utf8 = xy_wstr_to_utf8 (tmpl);
-  assert (NULL != utf8 && strlen (utf8) < sizeof (Test_Root));
-  strcpy (Test_Root, utf8);
-  free (utf8);
 }
 
 static size_t
@@ -550,8 +526,6 @@ test_long_basename_target (void)
 
 #endif
 
-#ifdef XY_Build_On_Windows
-
 /**
  * 创建父目录成功或目录已存在时返回 true；同名普通文件必须报错并保持内容。
  */
@@ -560,27 +534,31 @@ test_create_parent_dirs_result (void)
 {
   char *dir = new_path ("created-parent");
   char *path = xy_path_join (dir, "config");
-  wchar_t *wpath = xy_utf8_to_wstr (path);
-  assert (txfu_create_parent_dirs (wpath));
+  assert (_chsrc_ensure_dir (dir, false));
   assert (xy_dir_exist (dir));
-  assert (txfu_create_parent_dirs (wpath));
+  assert (_chsrc_ensure_dir (dir, false));
   assert (!xy_path_exist (path));
-  free (wpath);
   free (path);
   free (dir);
 
   char *file = new_path ("occupied-parent");
   overwrite_file_with_bytes (file, "keep", 4);
-  path = xy_path_join (file, "config");
-  wpath = xy_utf8_to_wstr (path);
   errno = 0;
-  assert (!txfu_create_parent_dirs (wpath));
+  assert (!_chsrc_ensure_dir (file, false));
   assert (ENOTDIR == errno);
+
+  path = xy_path_join (file, "config");
+  FileUpdate_Plan_t op = plan_file_update (path, "new", 3);
+  char *err = NULL;
+  assert (TxFilesUpdate_Failed == chsrc_update_files_transactionally (&op, 1, &err));
+  assert (NULL != err);
+  free (err);
   assert_file_with_bytes (file, "keep", 4);
-  free (wpath);
   free (path);
   free (file);
 }
+
+#ifdef XY_Build_On_Windows
 
 /* Windows 只读属性必须让写入在暂存阶段失败，不能先备份再破坏目标。 */
 static void
@@ -684,10 +662,10 @@ test_invalid_update_plans (void)
 int
 main (void)
 {
-#ifdef XY_Build_On_Windows
-  init_test_root ();
-#else
-  assert (NULL != mkdtemp (Test_Root));
+  char *tmp_err = NULL;
+  Test_Root = chsrc_make_tmpdir ("chsrc_file_update", &tmp_err);
+  assert (NULL != Test_Root && NULL == tmp_err);
+#ifndef XY_Build_On_Windows
   assert (0 == setenv ("HOME", Test_Root, 1));
 #endif
   xy_init ();
@@ -703,13 +681,13 @@ main (void)
 #endif
   test_duplicate_new_paths ();
   test_empty_content ();
+  test_create_parent_dirs_result ();
 #ifndef XY_Build_On_Windows
   test_dangling_symlink_target ();
   test_hardlink_targets ();
   test_long_basename_target ();
 #endif
 #ifdef XY_Build_On_Windows
-  test_create_parent_dirs_result ();
   test_path_limit_error ();
   test_drive_root_resolution ();
   test_readonly_target_rejected ();
@@ -717,6 +695,7 @@ main (void)
   test_invalid_update_plans ();
   get_TestRootDir_entries_count ();
   cleanup_test_root ();
+  free (Test_Root);
   puts ("file-update: all test groups passed");
   return 0;
 }

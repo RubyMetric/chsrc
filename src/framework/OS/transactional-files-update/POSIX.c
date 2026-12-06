@@ -27,67 +27,6 @@
 
 
 /**
- * 返回目标文件的父目录；根目录下的路径返回 "/"。
- *
- * @param target_file 目标文件路径
- * @return 调用方负责 free 的父目录路径
- */
-static char *
-txfu_get_parent_dir (const char *target_file)
-{
-  char *dir = xy_parent_dir (target_file);
-
-  if ('\0' == *dir)
-    {
-      free (dir);
-      dir = xy_strdup ("/");
-    }
-  return dir;
-}
-
-
-/**
- * 逐级创建 path 的父目录。
- * 已存在的目录视为成功，但最终组件必须是目录，否则返回 ENOTDIR。
- * 根目录下的文件不需要创建父目录。
- *
- * @param path 目标文件路径，可为相对路径
- * @return 父目录已存在或全部创建成功时返回 true；失败返回 false 并设置 errno
- */
-static bool
-txfu_create_parent_dirs (const char *path)
-{
-  char *dir = txfu_get_parent_dir (path);
-
-  for (char *p = dir + 1; *p; p++)
-    {
-      if ('/' != *p) continue;
-      *p = '\0';
-      int retcode = mkdir (dir, 0777);
-      *p = '/';
-      if (0 != retcode && EEXIST != errno) { free (dir); return false; }
-    }
-
-  bool ok = 0 == mkdir (dir, 0777) || EEXIST == errno;
-  if (ok)
-    {
-      struct stat st;
-      /**
-       * 同名路径可能是普通文件，mkdir 的 EEXIST 不能直接当作成功。
-       */
-      if (0 != stat (dir, &st) || !S_ISDIR (st.st_mode))
-        {
-          ok = false;
-          errno = ENOTDIR;
-        }
-    }
-
-  free (dir);
-  return ok;
-}
-
-
-/**
  * 刷新目录项，尽力使 rename/unlink 的结果持久化。
  * 目录 fsync 失败不改变已完成的替换，因此不返回错误。
  *
@@ -96,7 +35,7 @@ txfu_create_parent_dirs (const char *path)
 static void
 txfu_sync_parent_dir (const char *target_file)
 {
-  char *dir = txfu_get_parent_dir (target_file);
+  char *dir = xy_parent_dir (target_file);
 
   int flags = O_RDONLY;
 #ifdef O_DIRECTORY
@@ -173,7 +112,7 @@ static char *
 txfu_write_temp_file (const char *target_file, const char *original_path,
                              const char *bytes, size_t len, const struct stat *original)
 {
-  char *dir = txfu_get_parent_dir (target_file);
+  char *dir = xy_parent_dir (target_file);
 
   /**
    * 临时文件名只取固定短名，避免受目标 basename 的 NAME_MAX 限制。
@@ -267,13 +206,7 @@ txfu_stage (const FileUpdate_Plan_t *op, StagedFileUpdate_t *stage)
        */
       if (0 != access (stage->target_file, W_OK)) goto done;
 
-      char *current = NULL;
-      size_t len = 0;
-      if (!xy_file_read_bytes (stage->target_file, &current, &len)) goto done;
-      bool same = len == op->old_len
-               && (0 == len || 0 == memcmp (current, op->old_content, len));
-      free (current);
-      if (!same) { errno = EAGAIN; goto done; }
+      if (!txfu_verify_snapshot (stage->target_file, op)) goto done;
 
       original = &st;
       stage->has_id = true;
@@ -287,9 +220,16 @@ txfu_stage (const FileUpdate_Plan_t *op, StagedFileUpdate_t *stage)
        */
       if (0 == lstat (norm, &st)) { errno = EEXIST; goto done; }
       if (ENOENT != errno) goto done;
-      if (!txfu_create_parent_dirs (norm)) goto done;
 
-      char *dir = txfu_get_parent_dir (norm);
+      char *dir = xy_parent_dir (norm);
+      if (!_chsrc_ensure_dir (dir, false))
+        {
+          int err = errno;
+          free (dir);
+          errno = err;
+          goto done;
+        }
+
       char *resolved = realpath (dir, NULL);
       free (dir);
       if (!resolved) goto done;
