@@ -817,8 +817,7 @@ chsrc_delete_file (const char *path)
   bool ok = (0 == xy_file_remove (file));
   if (!ok)
     {
-      char *msg = ENGLISH ? xy_2strcat ("Unable to delete file: ", file)
-                          : xy_2strcat ("无法删除文件: ", file);
+      char *msg = xy_2strcat (ENGLISH ? "Unable to delete file: " : "无法删除文件: ", file);
       chsrc_error2 (msg);
       free (msg);
     }

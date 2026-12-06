@@ -123,7 +123,8 @@ wr_docker_setsrc (char *option)
               char *cmd = xy_str_gsub (RAWSTR_wr_docker_sed_command, "@1@", source.url);
                     cmd = xy_str_gsub (cmd, "@2@", WR_Docker_ConfigFile);
               chsrc_run (cmd, RunOpt_Default);
-              chsrc_succ2 ("源已替换");
+              if (!chsrc_in_dry_run_mode())
+                chsrc_succ2 ("源已替换");
             }
         }
       else
