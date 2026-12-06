@@ -61,13 +61,13 @@ wr_homebrew_setsrc (char *option)
 
   char *zshrc = xy_zshrc;
   chsrc_backup (zshrc);
-  if (!chsrc_append_to_file (w, zshrc)) exit (Exit_UserCause);
+  chsrc_MUST_append_to_file (w, zshrc);
 
   char *bashrc = xy_bashrc;
   if (xy_file_exist (bashrc))
     {
       chsrc_backup (bashrc);
-      if (!chsrc_append_to_file (w, bashrc)) exit (Exit_UserCause);
+      chsrc_MUST_append_to_file (w, bashrc);
     }
 
   char *fishrc = xy_fishrc;
@@ -75,7 +75,7 @@ wr_homebrew_setsrc (char *option)
     {
       char *w = xy_str_gsub (RAWSTR_wr_homebrew_config_in_fish, "@1@", source.url);
       chsrc_backup (fishrc);
-      if (!chsrc_append_to_file (w, fishrc)) exit (Exit_UserCause);
+      chsrc_MUST_append_to_file (w, fishrc);
     }
 
   chsrc_determine_chgtype (ChgType_Auto);

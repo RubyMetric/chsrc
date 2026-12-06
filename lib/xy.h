@@ -1104,7 +1104,7 @@ xy_file_exist (const char *path);
  *   return caller-free
  */
 static char *
-xy_file_read_checked (const char *path)
+xy_file_read (const char *path)
 {
   /* 目录的 SEEK_END 可能返回极大偏移，不能将其当成文件大小。 */
   if (!xy_file_exist (path))
@@ -1157,21 +1157,6 @@ xy_file_read_checked (const char *path)
 
   return formatted_str;
 }
-
-
-/**
- * @brief 读取普通文件并统一换行；保留失败时返回空字符串的约定
- * @note 需要区分空文件与读取失败时，使用 xy_file_read_checked()
- * @memory SAFE
- *   return caller-free
- */
-static char *
-xy_file_read (const char *path)
-{
-  char *content = xy_file_read_checked (path);
-  return content ? content : xy_strdup ("");
-}
-
 
 
 /******************************************************

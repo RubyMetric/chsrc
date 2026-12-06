@@ -10,7 +10,7 @@
  *               | @NewbieXvwu
  *               |
  * Created On    : <2026-12-05>
- * Last Modified : <2026-12-05>
+ * Last Modified : <2026-12-06>
  *
  * chsrc file and directory operations
  * ------------------------------------------------------------*/
@@ -496,6 +496,29 @@ chsrc_run_as_script_file (const char *script_content, const char *filename, cons
 }
 
 
+/**
+ * @brief 读取文件并统一换行，失败时报告错误并以 Exit_UserCause 退出
+ * @return 文件内容，调用者需要 free；空文件返回空字符串
+ */
+static char *
+chsrc_MUST_read_file (const char *filename)
+{
+  xy_cant_be_null (filename);
+  char *file = xy_normalize_path (filename);
+  char *content = xy_file_read (file);
+  if (!content)
+    {
+      char *msg = xy_2strcat (ENGLISH ? "Unable to read file: " : "无法读取文件: ", file);
+      chsrc_error2 (msg);
+      free (msg);
+      free (file);
+      exit (Exit_UserCause);
+    }
+  free (file);
+  return content;
+}
+
+
 static void
 chsrc_view_file (const char *path)
 {
@@ -714,7 +737,7 @@ chsrc_prepend_to_file (const char *str, const char *filename)
   if (xy_stat_is_file (file, &error))
     {
       log_for_os_operation (ENGLISH ? "READ" : "读取", ENGLISH ? "Will read: " : "将读取: ", file);
-      file_content = xy_file_read_checked (file);
+      file_content = xy_file_read (file);
     }
   else if (XY_Stat_Not_Found == error)
     file_content = xy_strdup ("");
@@ -746,6 +769,35 @@ chsrc_overwrite_file (const char *str, const char *filename)
 {
   return chsrc_write_file (str, filename, false);
 }
+
+/**
+ * @brief 以下 MUST 接口在失败时以 Exit_UserCause 退出，成功或 Dry Run 时正常返回
+ * @note 具体错误由对应的基础接口报告
+ */
+static void
+chsrc_MUST_ensure_dir (const char *dir)
+{
+  if (!chsrc_ensure_dir (dir)) exit (Exit_UserCause);
+}
+
+static void
+chsrc_MUST_append_to_file (const char *str, const char *filename)
+{
+  if (!chsrc_append_to_file (str, filename)) exit (Exit_UserCause);
+}
+
+static void
+chsrc_MUST_prepend_to_file (const char *str, const char *filename)
+{
+  if (!chsrc_prepend_to_file (str, filename)) exit (Exit_UserCause);
+}
+
+static void
+chsrc_MUST_overwrite_file (const char *str, const char *filename)
+{
+  if (!chsrc_overwrite_file (str, filename)) exit (Exit_UserCause);
+}
+
 
 static void
 chsrc_backup (const char *path)

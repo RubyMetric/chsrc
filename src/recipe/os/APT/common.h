@@ -125,9 +125,9 @@ ensure_debian_or_ubuntu_old_sourcelist (int debian_type)
    *   fclose (f);
    *
    * 这段代码在 Dry Run 模式下，依然会写进内容，这是不合适的，
-   * 因此，我们改用 chsrc_overwrite_file()，它会正确对待 Dry Run 模式
+   * 因此，我们改用 chsrc_MUST_overwrite_file()，它会正确对待 Dry Run 模式
    */
-  if (!chsrc_overwrite_file (makeup, OS_Apt_SourceList)) exit (Exit_UserCause);
+  chsrc_MUST_overwrite_file (makeup, OS_Apt_SourceList);
 
   return false;
 }

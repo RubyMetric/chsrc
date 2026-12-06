@@ -110,7 +110,7 @@ wr_docker_setsrc (char *option)
               /* sed 匹配的是字面量 "registry-mirrors":，如果配置文件中没有该键
                  (也就没有该字面量), sed 一行也不会匹配到, 却仍以退出码 0 结束,
                  从而错误地报告换源成功, 因此必须先确认该键存在 */
-              char *config = xy_file_read (WR_Docker_ConfigFile);
+              char *config = chsrc_MUST_read_file (WR_Docker_ConfigFile);
               if (!strstr (config, "\"registry-mirrors\":"))
                 {
                   chsrc_error2 ("配置文件中未找到 \"registry-mirrors\": 键, 无法使用 sed 换源");
@@ -129,7 +129,7 @@ wr_docker_setsrc (char *option)
         {
           /* 不存在 /etc/docker/daemon.json 时可以直接写入文件 */
           chsrc_alert2 ("未找到Docker配置文件, 将自动创建");
-          if (!chsrc_append_to_file (to_add, WR_Docker_ConfigFile)) exit (Exit_UserCause);
+          chsrc_MUST_append_to_file (to_add, WR_Docker_ConfigFile);
         }
 
       if (xy.on_linux)

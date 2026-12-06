@@ -65,7 +65,7 @@ os_netbsd_setsrc (char *option)
   char *version = xy_run (vercmd, 0);
 
   char *url = xy_strcat (5, hp_ensure_trailing_slash (source.url), arch, "/", version, "/All");
-  if (!chsrc_overwrite_file (url, "/usr/pkg/etc/pkgin/repositories.conf")) exit (Exit_UserCause);
+  chsrc_MUST_overwrite_file (url, "/usr/pkg/etc/pkgin/repositories.conf");
 
   chsrc_conclude (&source);
 }

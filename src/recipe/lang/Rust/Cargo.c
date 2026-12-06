@@ -98,7 +98,16 @@ pl_rust_cargo_getsrc (char *option)
 {
   char *cargo_config_file = pl_rust_cargo_config_file ();
 
-  char *raw_content = xy_file_read (cargo_config_file);
+  enum XyStatError error;
+  xy_stat_is_file (cargo_config_file, &error);
+  if (XY_Stat_Not_Found == error)
+    {
+      pl_rust_cargo_note_get_src_default ();
+      free (cargo_config_file);
+      return;
+    }
+
+  char *raw_content = chsrc_MUST_read_file (cargo_config_file);
 
   char *formatted_content = xy_str_gsub (raw_content, " ", "");
   formatted_content = xy_str_gsub (formatted_content, "'", "\"");
@@ -136,7 +145,7 @@ pl_write_rust_config (const char *path, const char *url)
 {
   char *content = RAWSTR_pl_rust_cargo_config;
   content = xy_str_gsub (content, "@url@", url);
-  if (!chsrc_overwrite_file (content, path)) exit (Exit_UserCause);
+  chsrc_MUST_overwrite_file (content, path);
 }
 
 /**
@@ -153,11 +162,13 @@ pl_rust_cargo_setsrc (char *option)
   char *default_content = RAWSTR_pl_rust_cargo_config;
   char *cargo_config_file = pl_rust_cargo_config_file ();
 
-  if (xy_file_exist (cargo_config_file))
+  enum XyStatError error;
+  xy_stat_is_file (cargo_config_file, &error);
+  if (XY_Stat_Not_Found != error)
     {
       chsrc_backup (cargo_config_file);
 
-      char *raw_content = xy_file_read (cargo_config_file);
+      char *raw_content = chsrc_MUST_read_file (cargo_config_file);
 
       XyStrFindResult_t result_has_mirror = xy_str_find (raw_content, "replace-with");
       if (!result_has_mirror.found)
@@ -190,7 +201,7 @@ pl_rust_cargo_setsrc (char *option)
       mirror_url = xy_str_delete_suffix (mirror_url, "\"");
 
       char *final_content = xy_str_gsub (raw_content, mirror_url, xy_2strcat ("sparse+", source.url));
-      if (!chsrc_overwrite_file (final_content, cargo_config_file)) exit (Exit_UserCause);
+      chsrc_MUST_overwrite_file (final_content, cargo_config_file);
       goto finish;
     }
 

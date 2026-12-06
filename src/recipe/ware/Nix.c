@@ -101,7 +101,7 @@ wr_nix_setsrc (char *option)
   chsrc_run (cmd, RunOpt_Default);
 
   char *w = xy_strcat (3, "substituters = ", source.url, "store https://cache.nixos.org/");
-  if (!chsrc_append_to_file (w, config_file)) exit (Exit_UserCause);
+  chsrc_MUST_append_to_file (w, config_file);
 
   chsrc_run ("nix-channel --update", RunOpt_Default);
 

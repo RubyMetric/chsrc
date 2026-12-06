@@ -57,7 +57,7 @@ os_freebsd_setsrc (char *option)
                       "FreeBSD: { enabled: no }"
                     );
 
-  if (!chsrc_overwrite_file (pkg_content, conf)) exit (Exit_UserCause);
+  chsrc_MUST_overwrite_file (pkg_content, conf);
   chsrc_note2 (
     xy_strcat (3, "若要使用季度分支，请在", conf ,"中将latest改为quarterly"));
 
@@ -98,7 +98,7 @@ os_freebsd_setsrc (char *option)
   chsrc_backup ("/etc/make.conf");
 
   char *ports = xy_strcat (3, "MASTER_SITE_OVERRIDE?=http://", source.url, "/freebsd-ports/distfiles/${DIST_SUBDIR}/\n");
-  if (!chsrc_append_to_file (ports, "/etc/make.conf")) exit (Exit_UserCause);
+  chsrc_MUST_append_to_file (ports, "/etc/make.conf");
 
 
   /* 不再换 portsnap */
@@ -108,7 +108,7 @@ os_freebsd_setsrc (char *option)
     char *portsnap =xy_strcat(3,"s@(.*)SERVERNAME=[\\.|a-z|A-Z]*@\\1SERVERNAME=", source.url,
                                 "@g < /etc/portsnap.conf.bak");
 
-    chsrc_overwrite_file (portsnap, "/etc/portsnap.conf");
+    chsrc_MUST_overwrite_file (portsnap, "/etc/portsnap.conf");
 
     chsrc_log2 ("portsnap sources changed");
     chsrc_log2 ("获取portsnap更新使用此命令: 'portsnap fetch extract'");
@@ -127,7 +127,7 @@ os_freebsd_setsrc (char *option)
                                  source.url,
                                 "@g < /etc/freebsd-update.conf.bak");
 
-    chsrc_overwrite_file (update, "/etc/freebsd-update.conf");
+    chsrc_MUST_overwrite_file (update, "/etc/freebsd-update.conf");
   */
 
   chsrc_conclude (&source);

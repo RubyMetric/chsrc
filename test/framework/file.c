@@ -5,10 +5,72 @@
  * File Authors  : @Mikachu2333
  * Contributors  : @ccmywish
  * Created On    : <2026-12-05>
- * Last Modified : <2026-12-05>
+ * Last Modified : <2026-12-06>
  *
  * File operation tests, included by ../fw.c
  * ------------------------------------------------------------*/
+
+#ifdef XY_Build_On_Windows
+#include <process.h>
+#else
+#include <sys/wait.h>
+#endif
+
+/* 在子进程内触发失败，父进程检查退出码，确认 MUST 调用不会继续执行。 */
+static void
+test_must_file_failure (const char *operation)
+{
+  char *root = chsrc_make_tmpdir ("must-file", NULL);
+  assert (root);
+  char *path = xy_path_join (root, "config");
+  assert (chsrc_overwrite_file ("original", path));
+  char *blocked = xy_path_join (path, "child");
+
+  if (xy_streql (operation, "append"))
+    chsrc_MUST_append_to_file ("new", blocked);
+  else if (xy_streql (operation, "prepend"))
+    chsrc_MUST_prepend_to_file ("new", blocked);
+  else if (xy_streql (operation, "overwrite"))
+    chsrc_MUST_overwrite_file ("new", blocked);
+  else if (xy_streql (operation, "mkdir"))
+    chsrc_MUST_ensure_dir (blocked);
+  else if (xy_streql (operation, "read"))
+    free (chsrc_MUST_read_file (blocked));
+  else
+    assert (false);
+}
+
+static void
+test_must_file_exit (void)
+{
+  const char *operations[] = {"append", "prepend", "overwrite", "mkdir", "read"};
+  for (size_t i = 0; i < sizeof (operations) / sizeof (*operations); i++)
+    {
+      assert (0 == fflush (NULL));
+#ifdef XY_Build_On_Windows
+      wchar_t program[32768];
+      DWORD len = GetModuleFileNameW (NULL, program, 32768);
+      assert (len > 0 && len < 32768);
+      wchar_t *operation = xy_utf8_to_wstr (operations[i]);
+      assert (operation);
+      intptr_t status = _wspawnl (_P_WAIT, program, L"fw", L"--test-must-file-failure",
+                                  operation, (wchar_t *) NULL);
+      free (operation);
+      assert (Exit_UserCause == status);
+#else
+      pid_t child = fork ();
+      assert (child >= 0);
+      if (0 == child)
+        {
+          test_must_file_failure (operations[i]);
+          _exit (Exit_OK);
+        }
+      int status;
+      assert (child == waitpid (child, &status, 0));
+      assert (WIFEXITED (status) && Exit_UserCause == WEXITSTATUS (status));
+#endif
+    }
+}
 
 static FILE *
 capture_file_logs (int *saved_stdout)
@@ -67,12 +129,12 @@ test_file_operation_logs (void)
       FILE *capture = capture_file_logs (&saved_stdout);
 
       ProgMode.DryRunMode = true;
-      assert (chsrc_ensure_dir (root));
+      chsrc_MUST_ensure_dir (root);
       assert (0 == fflush (stdout));
       assert (0 == ftell (capture)); /* 已存在的目录没有创建日志。 */
-      assert (chsrc_overwrite_file ("dry", path));
-      assert (chsrc_append_to_file ("dry", path));
-      assert (chsrc_prepend_to_file ("dry", path));
+      chsrc_MUST_overwrite_file ("dry", path);
+      chsrc_MUST_append_to_file ("dry", path);
+      chsrc_MUST_prepend_to_file ("dry", path);
       chsrc_run_as_a_service ("exit 99");
       assert (0 == chsrc_run_directly ("exit 98"));
       chsrc_run_as_script_file ("exit 97", "audit-script", ".txt", "unused-shell \"", "script preview");
@@ -92,9 +154,9 @@ test_file_operation_logs (void)
       free (logs);
 
       capture = capture_file_logs (&saved_stdout);
-      assert (chsrc_overwrite_file ("original", path));
-      assert (chsrc_append_to_file (" suffix", path));
-      assert (chsrc_prepend_to_file ("prefix ", path));
+      chsrc_MUST_overwrite_file ("original", path);
+      chsrc_MUST_append_to_file (" suffix", path);
+      chsrc_MUST_prepend_to_file ("prefix ", path);
       logs = finish_file_logs (capture, saved_stdout);
       mkdir_log = strstr (logs, english ? "[chsrc MKDIR]" : "[chsrc 创建目录]");
       write_log = strstr (logs, english ? "[chsrc OVERWRITE]" : "[chsrc 覆写]");
@@ -103,7 +165,9 @@ test_file_operation_logs (void)
       assert (strstr (logs, english ? "[chsrc WRITE]" : "[chsrc 写入]"));
       assert (strstr (logs, english ? "[chsrc READ]" : "[chsrc 读取]"));
       assert (!strstr (logs, "Will ") && !strstr (logs, "将"));
-      assert_str (xy_file_read (path), "prefix original suffix");
+      char *content = chsrc_MUST_read_file (path);
+      assert_str (content, "prefix original suffix");
+      free (content);
       free (logs);
 
       capture = capture_file_logs (&saved_stdout);
@@ -143,6 +207,7 @@ test_file_io (void)
   char *dir = xy_path_join (root, "quoted ' \" $HOME `printf wrong` $(printf wrong)");
 #endif
   char *path = xy_path_join (dir, "nested/config");
+  assert (NULL == xy_file_read (path));
   ProgMode.DryRunMode = true;
   assert (chsrc_ensure_dir (dir));
   assert (chsrc_overwrite_file ("dry", path));
@@ -155,9 +220,9 @@ test_file_io (void)
 
   /* Dry Run 对已有文件同样不能产生写入。 */
   ProgMode.DryRunMode = true;
-  assert (chsrc_overwrite_file ("dry", path));
-  assert (chsrc_append_to_file ("dry", path));
-  assert (chsrc_prepend_to_file ("dry", path));
+  chsrc_MUST_overwrite_file ("dry", path);
+  chsrc_MUST_append_to_file ("dry", path);
+  chsrc_MUST_prepend_to_file ("dry", path);
   ProgMode.DryRunMode = false;
   assert_str (xy_file_read (path), "text");
 
@@ -176,7 +241,7 @@ test_file_io (void)
   assert (!chsrc_append_to_file ("new", dir));
   assert (!chsrc_prepend_to_file ("new", dir));
   assert (xy_dir_exist (dir));
-  assert_str (xy_file_read (dir), "");
+  assert (NULL == xy_file_read (dir));
 
   assert (chsrc_append_to_file ("", path));
   assert (chsrc_prepend_to_file ("", path));
@@ -218,7 +283,7 @@ test_file_io (void)
   /* /dev/full 是设备，不能使用只接受普通文件的 xy_file_exist()。 */
   if (xy_path_exist ("/dev/full"))
     {
-      assert_str (xy_file_read ("/dev/full"), "");
+      assert (NULL == xy_file_read ("/dev/full"));
       assert (!chsrc_overwrite_file ("buffered output", "/dev/full"));
       assert (!chsrc_append_to_file ("buffered output", "/dev/full"));
       assert (!chsrc_prepend_to_file ("buffered output", "/dev/full"));
@@ -279,6 +344,7 @@ test_file_helpers (void)
 static void
 test_file (void)
 {
+  test_must_file_exit ();
   test_file_operation_logs ();
   test_file_io ();
   test_file_helpers ();
