@@ -259,6 +259,8 @@ main (int argc, char const *argv[])
       assert_str (xy_normalize_path ("a/b c/d/"), "a\\b c\\d\\");
       assert_str (xy_parent_dir ("a/b c/d"), "a\\b c");
       assert_str (xy_parent_dir ("a/b c\\d/"), "a\\b c");
+      assert_str (xy_parent_dir ("C:\\foo"), "C:\\");
+      assert_str (xy_parent_dir ("C:\\"), "C:\\");
     }
   else
     {
@@ -271,6 +273,8 @@ main (int argc, char const *argv[])
           assert (xy_file_exist (xy_bashrc));
         }
       assert (xy_dir_exist ("/etc"));
+      assert_str (xy_parent_dir ("/etc"), "/");
+      assert_str (xy_parent_dir ("/"), "/");
     }
 
   println (xy_normalize_path (" \n ~/haha/test/123 \n\r "));

@@ -23,32 +23,7 @@
 static void
 txfu_seterrno (DWORD error)
 {
-  switch (error)
-    {
-    case ERROR_FILE_NOT_FOUND:
-    case ERROR_PATH_NOT_FOUND:
-    case ERROR_INVALID_DRIVE:        errno = ENOENT; break;
-    case ERROR_ACCESS_DENIED:
-    case ERROR_PRIVILEGE_NOT_HELD:
-    case ERROR_CANT_ACCESS_FILE:     errno = EACCES; break;
-    case ERROR_ALREADY_EXISTS:
-    case ERROR_FILE_EXISTS:          errno = EEXIST; break;
-    case ERROR_SHARING_VIOLATION:
-    case ERROR_LOCK_VIOLATION:       errno = EBUSY;  break;
-    case ERROR_DISK_FULL:
-    case ERROR_HANDLE_DISK_FULL:     errno = ENOSPC; break;
-    case ERROR_WRITE_PROTECT:        errno = EROFS;  break;
-    case ERROR_NOT_SAME_DEVICE:      errno = EXDEV;  break;
-    case ERROR_INVALID_NAME:
-    case ERROR_INVALID_PARAMETER:    errno = EINVAL; break;
-    case ERROR_DIRECTORY:            errno = ENOTDIR; break;
-    case ERROR_OUTOFMEMORY:
-    case ERROR_NOT_ENOUGH_MEMORY:    errno = ENOMEM; break;
-    case ERROR_TOO_MANY_OPEN_FILES:  errno = EMFILE; break;
-    case ERROR_FILENAME_EXCED_RANGE:
-    case ERROR_BUFFER_OVERFLOW:      errno = ENAMETOOLONG; break;
-    default:                         errno = EIO;    break;
-    }
+  errno = _chsrc_win_err_to_errno (error);
 }
 
 
@@ -126,79 +101,6 @@ txfu_full_path (const wchar_t *path)
   if (!ret)
     txfu_seterrno (GetLastError ());
   return ret;
-}
-
-
-/**
- * 逐级创建目标文件的父目录；已存在的目录视为成功。
- * 路径组件被普通文件占用时返回 false，并将 errno 设为 ENOTDIR。
- *
- * @param path 目标文件的绝对路径
- * @return 父目录已存在或全部创建成功时返回 true；失败返回 false 并设置 errno
- */
-static bool
-txfu_create_parent_dirs (const wchar_t *path)
-{
-  wchar_t *dir = _wcsdup (path);
-
-  wchar_t *slash = wcsrchr (dir, L'\\');
-  if (!slash) { free (dir); return true; }
-  *slash = L'\0';
-
-  size_t len = wcslen (dir);
-  if (0 == len) { free (dir); return true; }
-  if (2 == len && L':' == dir[1]) { free (dir); return true; }
-
-  size_t start = 0;
-  if (len >= 2 && L':' == dir[1])
-    {
-      start = (len >= 3) ? 3 : len;
-    }
-  else if (len >= 2 && L'\\' == dir[0] && L'\\' == dir[1])
-    {
-      /**
-       * UNC 路径从共享根目录之后开始创建子目录。
-       */
-      wchar_t *share = wcschr (dir + 2, L'\\');
-      if (share)
-        {
-          wchar_t *next = wcschr (share + 1, L'\\');
-          start = next ? (size_t) (next - dir + 1) : len;
-        }
-      else
-        {
-          start = len;
-        }
-    }
-
-  for (wchar_t *p = dir + start; ; p++)
-    {
-      if (L'\\' != *p && L'\0' != *p) continue;
-      wchar_t saved = *p;
-      *p = L'\0';
-      if (0 == CreateDirectoryW (dir, NULL))
-        {
-          DWORD error = GetLastError ();
-          if (ERROR_ALREADY_EXISTS == error)
-            {
-              DWORD attrs = GetFileAttributesW (dir);
-              if (INVALID_FILE_ATTRIBUTES == attrs) error = GetLastError ();
-              else if (!(attrs & FILE_ATTRIBUTE_DIRECTORY)) error = ERROR_DIRECTORY;
-              else error = ERROR_SUCCESS;
-            }
-          if (ERROR_SUCCESS != error)
-            {
-              *p = saved;
-              free (dir);
-              txfu_seterrno (error);
-              return false;
-            }
-        }
-      *p = saved;
-      if (L'\0' == saved) break;
-    }
-  free (dir);
-  return true;
 }
 
 
@@ -409,16 +311,11 @@ txfu_stage (const FileUpdate_Plan_t *op, StagedFileUpdate_t *stage)
       stage->id.index_high = info.nFileIndexHigh;
       stage->id.index_low = info.nFileIndexLow;
 
-      char *current = NULL;
-      size_t current_len = 0;
       char *target_utf8 = xy_wstr_to_utf8 (target_file);
-      bool read_ok = xy_file_read_bytes (target_utf8, &current, &current_len);
+      bool snap_ok = target_utf8 && txfu_verify_snapshot (target_utf8, op);
+      int snap_err = target_utf8 ? errno : EINVAL;
       free (target_utf8);
-      if (!read_ok) goto done;
-      bool same = current_len == op->old_len
-               && (0 == current_len || 0 == memcmp (current, op->old_content, current_len));
-      free (current);
-      if (!same) { errno = EAGAIN; goto done; }
+      if (!snap_ok) { errno = snap_err; goto done; }
 
       if (!txfu_write_temp_file (target_file, op->new_content, op->new_len,
                                               true, info.dwFileAttributes,
@@ -484,10 +381,15 @@ txfu_stage (const FileUpdate_Plan_t *op, StagedFileUpdate_t *stage)
       /**
        * 先校验最终组件，再创建父目录，避免非法计划留下空目录。
        */
-      if (!txfu_create_parent_dirs (full))
+      char *parent_utf8 = xy_wstr_to_utf8 (parent);
+      bool dir_ok = parent_utf8 && _chsrc_ensure_dir (parent_utf8, false);
+      int dir_err = parent_utf8 ? errno : EINVAL;
+      free (parent_utf8);
+      if (!dir_ok)
         {
           free (parent);
           free (full);
+          errno = dir_err;
           goto done;
         }
 
