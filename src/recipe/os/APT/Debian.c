@@ -137,8 +137,7 @@ os_debian_setsrc (char *option)
       if (use_cdrom)
         {
           chsrc_backup (OS_Debian_old_SourceList);
-          if (!chsrc_delete_file (OS_Debian_old_SourceList))
-            exit (Exit_UserCause);
+          chsrc_MUST_delete_file (OS_Debian_old_SourceList);
 
           if (chsrc_in_dry_run_mode())
             chsrc_warn2 ("Dry Run: 旧版源配置文件中使用了 CDROM 源，实际运行时将备份并删除该配置文件，重新配置");
