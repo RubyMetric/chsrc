@@ -19,17 +19,20 @@
 #define NoMark "x"
 #define HalfYesMark "⍻"
 
-/**
- * @brief 在操作前记录目标；Dry Run 使用与 recipe 一致的“将… / Will …”提示语
- */
 static void
-log_for_os_operation (const char *operation, const char *planned_operation, const char *target)
+log_for_os_operation (const char *op, const char *details)
 {
-  char *msg = in_dry_run_mode ()
-    ? xy_2strcat (planned_operation, target)
-    : xy_strdup (target);
-  xy_log_brkt (blue (App_Name), bdblue (operation), blue (msg));
-  free (msg);
+  char *planned_op = CHINESE ?
+    xy_2strcat ("计划", op) : xy_2strcat ("Planned ", op);
+
+  char *prompt2 = in_dry_run_mode ()
+    ? xy_strdup (planned_op)
+    : xy_strdup (op);
+
+  xy_log_brkt (blue (App_Name), bdblue (prompt2), blue (details));
+
+  free (planned_op);
+  free (prompt2);
   fflush (stdout);
 }
 
@@ -315,7 +318,8 @@ chsrc_run (const char *cmd, int run_option)
     {
       run_option |= RunOpt_Dont_Notify_On_Success|RunOpt_No_Last_New_Line;
     }
-  log_for_os_operation (ENGLISH ? "RUN" : "运行", ENGLISH ? "Will run: " : "将运行: ", cmd);
+
+  log_for_os_operation (CHINESE ? "运行" : "RUN", cmd);
 
   if (in_dry_run_mode())
     {
@@ -359,7 +363,7 @@ chsrc_run (const char *cmd, int run_option)
 int
 chsrc_run_directly (const char *cmd)
 {
-  log_for_os_operation (ENGLISH ? "RUN" : "运行", ENGLISH ? "Will run: " : "将运行: ", cmd);
+  log_for_os_operation (CHINESE ? "运行" : "RUN", cmd);
 
   if (in_dry_run_mode())
     {

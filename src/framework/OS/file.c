@@ -21,23 +21,49 @@
 #include <io.h>
 #endif
 
-static void
-log_for_file_write (const char *filename, bool is_overwrite)
+typedef enum
 {
-  char *msg = is_overwrite ? (ENGLISH ? "OVERWRITE" : "覆写") : (ENGLISH ? "WRITE" : "写入");
-  char *planned = is_overwrite ? (ENGLISH ? "Will overwrite: " : "将覆写: ")
-                               : (ENGLISH ? "Will write to: " : "将写入: ");
-  log_for_os_operation (msg, planned, filename);
+  FileWriteOp_Append,
+  FileWriteOp_Prepend,
+  FileWriteOp_Overwrite,
+  FileWriteOp_Createwrite,
+}
+FileWriteOp;
+
+static void
+log_for_file_write (const char *filename, FileWriteOp op)
+{
+  char *op_str = NULL;
+
+  switch (op)
+    {
+      case FileWriteOp_Append:
+        op_str = CHINESE ? "追加文件内容" : "APPEND";
+        break;
+      case FileWriteOp_Prepend:
+        op_str = CHINESE ? "文件开头插入" : "PREPEND";
+        break;
+      case FileWriteOp_Overwrite:
+        op_str = CHINESE ? "覆写文件" : "OVERWRITE";
+        break;
+      case FileWriteOp_Createwrite:
+        op_str = CHINESE ? "写入文件" : "WRITE";
+        break;
+      default:
+        chsrc_breakdown ("错误的写入操作。这是谁写的代码？");
+    }
+
+  log_for_os_operation (op_str, filename);
 }
 
 static void
 log_for_file_backup_op (const char *filename)
 {
-  char *msg = ENGLISH ? "BACKUP" : "备份";
-
+  char *op = CHINESE ? "备份" : "BACKUP";
   char *bak = xy_2strcat (filename, ".bak");
   char *target = xy_strcat (3, filename, " -> ", bak);
-  log_for_os_operation (msg, ENGLISH ? "Will back up: " : "将备份: ", target);
+  log_for_os_operation (op, target);
+
   free (target);
   free (bak);
 }
@@ -210,7 +236,7 @@ chsrc_make_tmpfile (const char *filename, const char *postfix, bool loud, char *
       if (-1 == fd)
         {
           CloseHandle (h);
-          log_for_os_operation (ENGLISH ? "REMOVE" : "删除", ENGLISH ? "Will remove: " : "将删除: ", path);
+          log_for_os_operation (CHINESE ? "删除" : "DELETE", path);
           DeleteFileW (wpath);
           free (wpath);
           free (path);
@@ -229,7 +255,7 @@ chsrc_make_tmpfile (const char *filename, const char *postfix, bool loud, char *
            * 因此这里只需关闭 fd，不能再次 CloseHandle(h)。
            */
           _close (fd);
-          log_for_os_operation (ENGLISH ? "REMOVE" : "删除", ENGLISH ? "Will remove: " : "将删除: ", path);
+          log_for_os_operation (CHINESE ? "删除" : "DELETE", path);
           DeleteFileW (wpath);
           free (wpath);
           free (path);
@@ -307,7 +333,7 @@ chsrc_make_tmpfile (const char *filename, const char *postfix, bool loud, char *
   if (xy.on_windows && !tmpfilepath)
     {
       fclose (f);
-      log_for_os_operation (ENGLISH ? "REMOVE" : "删除", ENGLISH ? "Will remove: " : "将删除: ", tmpfile);
+      log_for_os_operation (CHINESE ? "删除" : "DELETE", tmpfile);
       xy_file_remove (tmpfile);
       free (tmpfile);
 
@@ -470,12 +496,11 @@ chsrc_run_as_script_file (const char *script_content, const char *filename, cons
   if (in_dry_run_mode ())
     {
       char *script = xy_2strcat (filename, postfix);
-      log_for_os_operation (ENGLISH ? "CREATE TEMP FILE" : "创建临时文件",
-                            ENGLISH ? "Will create temporary file: " : "将创建临时文件: ", script);
-      log_for_file_write (script, true);
+      log_for_os_operation (CHINESE ? "创建临时脚本" : "CREATE TEMP SCRIPT", script);
+      log_for_file_write (script, FileWriteOp_Createwrite);
       char *cmd = xy_strcat (3, cmd_prefix, script, "\"");
       chsrc_run (cmd, RunOpt_Dont_Abort_On_Failure);
-      log_for_os_operation (ENGLISH ? "REMOVE" : "删除", ENGLISH ? "Will remove: " : "将删除: ", script);
+      log_for_os_operation (CHINESE ? "删除临时脚本" : "DELETE TEMP SCRIPT", script);
       free (cmd);
       free (script);
       return;
@@ -483,14 +508,14 @@ chsrc_run_as_script_file (const char *script_content, const char *filename, cons
 
   char *tmpfile = NULL;
   FILE *f = chsrc_make_tmpfile (filename, postfix, false, &tmpfile);
-  log_for_file_write (tmpfile, true);
+  log_for_file_write (tmpfile, FileWriteOp_Createwrite);
   fwrite (script_content, strlen (script_content), 1, f);
   fclose (f);
 
   char *cmd = xy_strcat (3, cmd_prefix, tmpfile, "\"");
   chsrc_run (cmd, RunOpt_Dont_Abort_On_Failure);
   free (cmd);
-  log_for_os_operation (ENGLISH ? "REMOVE" : "删除", ENGLISH ? "Will remove: " : "将删除: ", tmpfile);
+  log_for_os_operation (CHINESE ? "删除临时脚本" : "DELETE TEMP SCRIPT", tmpfile);
   xy_file_remove (tmpfile);
   free (tmpfile);
 }
@@ -571,8 +596,7 @@ chsrc_ensure_dir (const char *dir)
           return false;
         }
 
-      log_for_os_operation (ENGLISH ? "MKDIR" : "创建目录",
-                            ENGLISH ? "Will create directory: " : "将创建目录: ", norm_dir);
+      log_for_os_operation (CHINESE ? "创建目录" : "MKDIR", norm_dir);
       if (in_dry_run_mode ())
         {
           free (norm_dir);
@@ -634,7 +658,7 @@ chsrc_ensure_dir (const char *dir)
  * @return 成功或 Dry Run 时返回 true，失败时报告错误并返回 false，由调用方决定是否退出
  */
 static bool
-chsrc_write_file (const char *str, const char *filename, bool append)
+chsrc_write_file (const char *str, const char *filename, FileWriteOp op)
 {
   xy_cant_be_null (str);
   xy_cant_be_null (filename);
@@ -644,13 +668,14 @@ chsrc_write_file (const char *str, const char *filename, bool append)
   bool ok = false;
   if (!chsrc_ensure_dir (dir)) goto cleanup;
 
-  log_for_file_write (file, !append);
+  log_for_file_write (file, op);
   if (in_dry_run_mode ())
     {
       ok = true;
       goto cleanup;
     }
 
+  bool append = (op == FileWriteOp_Append);
   FILE *f = xy_fopen (file, append ? "a" : "w");
   if (NULL==f)
     {
@@ -711,7 +736,7 @@ cleanup:
 static bool
 chsrc_append_to_file (const char *str, const char *filename)
 {
-  return chsrc_write_file (str, filename, true);
+  return chsrc_write_file (str, filename, FileWriteOp_Append);
 }
 
 /**
@@ -726,7 +751,7 @@ chsrc_prepend_to_file (const char *str, const char *filename)
 
   if (in_dry_run_mode())
     {
-      return chsrc_write_file (str, filename, false);
+      return chsrc_write_file (str, filename, FileWriteOp_Prepend);
     }
 
   char *file = xy_normalize_path (filename);
@@ -736,7 +761,6 @@ chsrc_prepend_to_file (const char *str, const char *filename)
   enum XyStatError error;
   if (xy_stat_is_file (file, &error))
     {
-      log_for_os_operation (ENGLISH ? "READ" : "读取", ENGLISH ? "Will read: " : "将读取: ", file);
       file_content = xy_file_read (file);
     }
   else if (XY_Stat_Not_Found == error)
@@ -752,7 +776,7 @@ chsrc_prepend_to_file (const char *str, const char *filename)
     }
 
   content = xy_2strcat (str, file_content);
-  ok = chsrc_write_file (content, filename, false);
+  ok = chsrc_write_file (content, filename, FileWriteOp_Prepend);
 
 cleanup:
   free (content);
@@ -767,7 +791,7 @@ cleanup:
 static bool
 chsrc_overwrite_file (const char *str, const char *filename)
 {
-  return chsrc_write_file (str, filename, false);
+  return chsrc_write_file (str, filename, FileWriteOp_Overwrite);
 }
 
 /**
