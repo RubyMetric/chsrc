@@ -844,6 +844,39 @@ chsrc_overwrite_file (const char *str, const char *filename)
 }
 
 /**
+ * @brief 删除文件
+ *
+ * @note Dry Run 下仅打印，不真正删除
+ *
+ * @return 成功或 Dry Run 时返回 true，失败时报告错误并返回 false，由调用方决定是否退出
+ */
+static bool
+chsrc_delete_file (const char *path)
+{
+  xy_cant_be_null (path);
+
+  char *file = xy_normalize_path (path);
+  log_for_os_operation (CHINESE ? "删除" : "DELETE", file);
+  if (chsrc_in_dry_run_mode ())
+    {
+      free (file);
+      return true;
+    }
+
+  bool ok = (0 == xy_file_remove (file));
+  if (!ok)
+    {
+      char *msg = ENGLISH ? xy_2strcat ("Unable to delete file: ", file)
+                          : xy_2strcat ("无法删除文件: ", file);
+      chsrc_error2 (msg);
+      free (msg);
+    }
+
+  free (file);
+  return ok;
+}
+
+/**
  * @brief 以下 MUST 接口在失败时以 Exit_UserCause 退出，成功或 Dry Run 时正常返回
  * @note 具体错误由对应的基础接口报告
  */
@@ -869,6 +902,12 @@ static void
 chsrc_MUST_overwrite_file (const char *str, const char *filename)
 {
   if (!chsrc_overwrite_file (str, filename)) exit (Exit_UserCause);
+}
+
+static void
+chsrc_MUST_delete_file (const char *path)
+{
+  if (!chsrc_delete_file (path)) exit (Exit_UserCause);
 }
 
 
@@ -993,45 +1032,4 @@ chsrc_backup (const char *path)
   free (cmd);
   free (quoted);
   free (norm_path);
-}
-
-
-static void
-log_for_file_delete_op (const char *filename)
-{
-  char *msg = ENGLISH ? "DELETE" : "删除";
-  xy_log_brkt (blue (App_Name), bdblue (msg), blue (filename));
-}
-
-
-/**
- * @brief 删除文件
- *
- * @note Dry Run 下仅打印，不真正删除
- *
- * @return 是否删除成功；Dry Run 下返回 true，表示将会删除
- */
-static bool
-chsrc_delete_file (const char *path)
-{
-  if (chsrc_in_dry_run_mode())
-    {
-      log_for_file_delete_op (path);
-      return true;
-    }
-
-  bool ok = (0 == xy_file_remove (path));
-
-  if (ok)
-    {
-      log_for_file_delete_op (path);
-    }
-  else
-    {
-      char *msg = ENGLISH ? xy_2strcat ("Unable to delete file: ", path)
-                          : xy_2strcat ("无法删除文件: ", path);
-      chsrc_warn2 (msg);
-    }
-
-  return ok;
 }
