@@ -76,12 +76,7 @@ pl_uv_python_build_getsrc (char *option)
     }
 
   // uv.toml 与 pyproject.toml 均使用同一套受限 TOML 读取逻辑。
-  char *content = xy_file_read (xy_normalize_path (uv_config));
-  if (!content)
-    {
-      chsrc_error2 ("无法读取 uv 配置文件");
-      return;
-    }
+  char *content = chsrc_MUST_read_file (uv_config);
 
   bool pyproject = xy_str_end_with (uv_config, PL_uv_PyprojectConfigFile);
   const char *parent_table = pyproject ? "[tool.uv]" : NULL;
@@ -110,12 +105,9 @@ pl_uv_python_build_setsrc (char *option)
       return;
     }
 
-  char *content = xy_file_read (xy_normalize_path (uv_config));
-  if (!content)
-    {
-      chsrc_error2 ("无法读取 uv 配置文件");
-      return;
-    }
+  enum XyStatError error;
+  xy_stat_is_file (uv_config, &error);
+  char *content = XY_Stat_Not_Found == error ? xy_strdup ("") : chsrc_MUST_read_file (uv_config);
 
 
   chsrc_use_this_source (pl_uv_python_build);
@@ -126,7 +118,7 @@ pl_uv_python_build_setsrc (char *option)
   char *updated = pl_uv_toml_replace_key_value (content, "python-install-mirror", source.url, parent_table);
 
   chsrc_backup (uv_config);
-  if (!chsrc_overwrite_file (updated, uv_config)) exit (Exit_UserCause);
+  chsrc_MUST_overwrite_file (updated, uv_config);
 
   chsrc_determine_chgtype (ChgType_Auto);
   chsrc_conclude (&source);

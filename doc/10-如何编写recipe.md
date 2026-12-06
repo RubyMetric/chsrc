@@ -7,7 +7,7 @@
  ! Contributors  : @Mikachu2333
  !               |
  ! Created On    : <2024-08-19>
- ! Last Modified : <2026-09-01>
+ ! Last Modified : <2026-12-06>
  ! ---------------------------------------------------------- -->
 
 # Write A Recipe Even If You Don't Know C
@@ -97,6 +97,10 @@
     2. `xy.h` 中以 `xy_` 开头的所有函数或宏
 
     一个简单的方法是，在 VS Code 中按快捷键 `Ctrl-T` 搜索上述三种前缀
+
+    文件写入使用 `chsrc_MUST_append_to_file()`、`chsrc_MUST_prepend_to_file()` 或 `chsrc_MUST_overwrite_file()`；创建目录使用 `chsrc_MUST_ensure_dir()`。这些接口在失败时报告错误并以 `Exit_UserCause` 退出，调用后可直接继续换源流程，也支持 Dry Run。
+
+    读取必须存在的配置文件使用 `chsrc_MUST_read_file()`，失败时同样退出。需要自行处理读取失败时使用 `xy_file_read()`：失败返回 `NULL`，空文件返回空字符串。允许首次创建配置的 recipe 应单独处理文件不存在的情况。
 
 9. 在 `recipe/menu.c` 中登记此 `dish`
 

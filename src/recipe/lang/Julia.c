@@ -58,7 +58,7 @@ pl_julia_setsrc (char *option)
 
   char *w = xy_strcat (3, "ENV[\"JULIA_PKG_SERVER\"] = \"", source.url, "\"");
 
-  if (!chsrc_append_to_file (w, PL_Julia_Config)) exit (Exit_UserCause);
+  chsrc_MUST_append_to_file (w, PL_Julia_Config);
 
   chsrc_conclude (&source);
 }

@@ -50,7 +50,7 @@ os_voidlinux_setsrc (char *option)
 
   chsrc_use_this_source (os_voidlinux);
 
-  if (!chsrc_ensure_dir ("/etc/xbps.d")) exit (Exit_UserCause);
+  chsrc_MUST_ensure_dir ("/etc/xbps.d");
   char *cmd = "cp /usr/share/xbps.d/*-repository-*.conf /etc/xbps.d/";
   chsrc_run (cmd, RunOpt_Default);
 

@@ -26,6 +26,11 @@ main (int argc, char const *argv[])
     }
 
   xy_init ();
+  if (argc == 3 && xy_streql (argv[1], "--test-must-file-failure"))
+    {
+      test_must_file_failure (argv[2]);
+      return Exit_OK;
+    }
   test_file ();
   if (argc == 2 && xy_streql (argv[1], "--test-file-io")) return 0;
 
