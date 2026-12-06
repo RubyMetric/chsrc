@@ -10,16 +10,10 @@
  * File operation tests, included by ../fw.c
  * ------------------------------------------------------------*/
 
-#ifdef XY_Build_For_Windows
-#include <process.h>
-#else
-#include <sys/wait.h>
-#endif
-
 /**
  * @brief 在子进程内触发失败，由父进程检查退出码，确认 MUST 接口不会继续执行
  *
- * @param[in] operation 要测试的操作名（append/prepend/overwrite/mkdir/read）
+ * @param[in] operation 要测试的操作名（append/prepend/overwrite/mkdir/delete/read）
  */
 static void
 test_must_file_failure (const char *operation)
@@ -52,29 +46,8 @@ test_must_file_exit (void)
   const char *operations[] = {"append", "prepend", "overwrite", "mkdir", "delete", "read"};
   for (size_t i = 0; i < sizeof (operations) / sizeof (*operations); i++)
     {
-      assert (0 == fflush (NULL));
-#ifdef XY_Build_For_Windows
-      wchar_t program[32768];
-      DWORD len = GetModuleFileNameW (NULL, program, 32768);
-      assert (len > 0 && len < 32768);
-      wchar_t *operation = xy_utf8_to_wstr (operations[i]);
-      assert (operation);
-      intptr_t status = _wspawnl (_P_WAIT, program, L"fw", L"--test-must-file-failure",
-                                  operation, (wchar_t *) NULL);
-      free (operation);
+      int status = run_child_exit_status ("--test-must-file-failure", operations[i], test_must_file_failure);
       assert (Exit_UserCause == status);
-#else
-      pid_t child = fork ();
-      assert (child >= 0);
-      if (0 == child)
-        {
-          test_must_file_failure (operations[i]);
-          _exit (Exit_OK);
-        }
-      int status;
-      assert (child == waitpid (child, &status, 0));
-      assert (WIFEXITED (status) && Exit_UserCause == WEXITSTATUS (status));
-#endif
     }
 }
 
@@ -141,6 +114,7 @@ test_file_operation_logs (void)
       chsrc_MUST_overwrite_file ("dry", path);
       chsrc_MUST_append_to_file ("dry", path);
       chsrc_MUST_prepend_to_file ("dry", path);
+      chsrc_MUST_delete_file (path);
       chsrc_run_as_a_service ("exit 99");
       assert (0 == chsrc_run_directly ("exit 98"));
       chsrc_run_as_script_file ("exit 97", "audit-script", ".txt", "unused-shell \"", "script preview");
@@ -153,11 +127,12 @@ test_file_operation_logs (void)
       assert (strstr (logs, dir) && strstr (logs, path));
       assert (strstr (logs, english ? "[chsrc Planned APPEND] " : "[chsrc 计划追加文件内容] "));
       assert (strstr (logs, english ? "[chsrc Planned PREPEND] " : "[chsrc 计划文件开头插入] "));
-      assert (strstr (logs, english ? "[chsrc Planned WRITE] " : "[chsrc 计划写入文件] "));
+      assert (strstr (logs, english ? "[chsrc Planned DELETE] " : "[chsrc 计划删除] "));
       assert (strstr (logs, english ? "[chsrc Planned EXECUTE] exit 99" : "[chsrc 计划执行命令] exit 99"));
       assert (strstr (logs, english ? "[chsrc Planned EXECUTE] exit 98" : "[chsrc 计划执行命令] exit 98"));
-      assert (strstr (logs, english ? "[chsrc Planned CREATE TEMP SCRIPT] " : "[chsrc 计划创建临时脚本] "));
-      assert (strstr (logs, english ? "[chsrc Planned DELETE TEMP SCRIPT] " : "[chsrc 计划删除临时脚本] "));
+      assert (strstr (logs, english ? "[chsrc Planned CREATE TEMP SCRIPT] audit-script.txt" : "[chsrc 计划创建临时脚本] audit-script.txt"));
+      assert (strstr (logs, english ? "[chsrc Planned WRITE] audit-script.txt" : "[chsrc 计划写入文件] audit-script.txt"));
+      assert (strstr (logs, english ? "[chsrc Planned DELETE TEMP SCRIPT] audit-script.txt" : "[chsrc 计划删除临时脚本] audit-script.txt"));
       assert (!strstr (logs, "Temporary file created:") && !strstr (logs, "已创建临时文件:"));
       free (logs);
 
@@ -166,12 +141,12 @@ test_file_operation_logs (void)
       chsrc_MUST_append_to_file (" suffix", path);
       chsrc_MUST_prepend_to_file ("prefix ", path);
       logs = finish_file_logs (capture, saved_stdout);
-      mkdir_log = strstr (logs, english ? "[chsrc MKDIR]" : "[chsrc 创建目录]");
-      write_log = strstr (logs, english ? "[chsrc OVERWRITE]" : "[chsrc 覆写文件]");
+      mkdir_log = strstr (logs, english ? "[chsrc MKDIR] " : "[chsrc 创建目录] ");
+      write_log = strstr (logs, english ? "[chsrc OVERWRITE] " : "[chsrc 覆写文件] ");
       assert (mkdir_log && write_log && mkdir_log < write_log);
       assert (strstr (logs, dir) && strstr (logs, path));
-      assert (strstr (logs, english ? "[chsrc APPEND]" : "[chsrc 追加文件内容]"));
-      assert (strstr (logs, english ? "[chsrc PREPEND]" : "[chsrc 文件开头插入]"));
+      assert (strstr (logs, english ? "[chsrc APPEND] " : "[chsrc 追加文件内容] "));
+      assert (strstr (logs, english ? "[chsrc PREPEND] " : "[chsrc 文件开头插入] "));
       assert (!strstr (logs, "Planned ") && !strstr (logs, "计划"));
       char *content = chsrc_MUST_read_file (path);
       assert_str (content, "prefix original suffix");
@@ -187,6 +162,15 @@ test_file_operation_logs (void)
       assert (strstr (logs, path) && strstr (logs, backup));
       assert (!xy_path_exist (backup));
       assert_str (xy_file_read (path), "prefix original suffix");
+      free (logs);
+
+      capture = capture_file_logs (&saved_stdout);
+      chsrc_MUST_delete_file (path);
+      logs = finish_file_logs (capture, saved_stdout);
+      assert (strstr (logs, english ? "[chsrc DELETE] " : "[chsrc 删除] "));
+      assert (strstr (logs, path));
+      assert (!strstr (logs, "Planned ") && !strstr (logs, "计划"));
+      assert (!xy_path_exist (path));
       free (logs);
 
       capture = capture_file_logs (&saved_stdout);
@@ -343,10 +327,8 @@ test_file_helpers (void)
   assert (chsrc_overwrite_file ("Line999 \nLine998\nLine997\n", tmpfile));
   assert_str (xy_file_read (tmpfile), "Line999 \nLine998\nLine997\n");
 
-  /* Dry Run 下不检查 root、不删除文件、不执行命令与脚本 */
+  /* Dry Run 下不删除文件、不执行命令与脚本 */
   ProgMode.DryRunMode = true;
-
-  chsrc_ensure_root ();
 
   assert (chsrc_delete_file (tmpfile));
   assert (xy_file_exist (tmpfile));

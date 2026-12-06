@@ -253,30 +253,6 @@ main (int argc, char const *argv[])
         }
     }
 
-  if (chsrc_in_dry_run_mode())
-    {
-      bool is_set_or_reset =    xy_streql (command, "set")   || xy_streql (command, "s")
-                             || xy_streql (command, "reset") || xy_streql (command, "rest")
-                             || xy_streql (command, "r");
-      bool is_help_or_version =    xy_streql (command, "help") || xy_streql (command, "h")
-                                || xy_streql (command, "version") || xy_streql (command, "ver");
-      if (!is_set_or_reset && !is_help_or_version)
-        {
-          char *msg = ENGLISH ? "-dry is only supported for `set` and `reset`"
-                              : "-dry 仅适用于 `set` 和 `reset` 命令";
-          chsrc_error (msg);
-          return Exit_Unknown;
-        }
-      if (is_set_or_reset)
-        {
-          char *dry_msg = ENGLISH ? "Enable [Dry Run] mode. "
-                                    "No files or settings will be changed; only the commands that would run are printed "
-                                    "(speed measurement is skipped)\n"
-                                  : "开启Dry Run模式，不会修改任何文件或配置；仅打印将要执行的变更命令(跳过测速)\n";
-          chsrc_log (bdyellow(dry_msg));
-        }
-    }
-
   /* chsrc help */
   if (   xy_streql (command, "h")
       || xy_streql (command, "-h")
@@ -299,10 +275,29 @@ main (int argc, char const *argv[])
       return Exit_OK;
     }
 
+  bool is_set   = xy_streql (command, "set")   || xy_streql (command, "s");
+  bool is_reset = xy_streql (command, "reset") || xy_streql (command, "rest") || xy_streql (command, "r");
+
+  if (chsrc_in_dry_run_mode())
+    {
+      if (!is_set && !is_reset)
+        {
+          char *msg = ENGLISH ? "-dry is only supported for `set` and `reset`"
+                              : "-dry 仅适用于 `set` 和 `reset` 命令";
+          chsrc_error (msg);
+          return Exit_Unknown;
+        }
+      char *dry_msg = ENGLISH ? "Enable [Dry Run] mode. "
+                                "No files or settings will be changed; only the commands that would run are printed "
+                                "(speed measurement is skipped)\n"
+                              : "开启Dry Run模式，不会修改任何文件或配置；仅打印将要执行的变更命令(跳过测速)\n";
+      chsrc_log (bdyellow(dry_msg));
+    }
+
   /* chsrc list */
-  else if (   xy_streql (command, "list")
-           || xy_streql (command, "l")
-           || xy_streql (command, "ls"))
+  if (   xy_streql (command, "list")
+      || xy_streql (command, "l")
+      || xy_streql (command, "ls"))
     {
       if (argc < cli_arg_Target_pos)
         {
@@ -426,8 +421,7 @@ main (int argc, char const *argv[])
     }
 
   /* chsrc set */
-  else if (   xy_streql (command, "set")
-           || xy_streql (command, "s"))
+  else if (is_set)
     {
       if (argc < cli_arg_Target_pos)
         {
@@ -457,9 +451,7 @@ main (int argc, char const *argv[])
     }
 
   /* chsrc reset */
-  else if (   xy_streql (command, "reset")
-           || xy_streql (command, "rest")
-           || xy_streql (command, "r"))
+  else if (is_reset)
     {
       if (argc < cli_arg_Target_pos)
         {

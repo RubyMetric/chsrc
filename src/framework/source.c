@@ -26,6 +26,15 @@ current_shared_source ()
   return ProgStatus.SharedSource[depth - 1];
 }
 
+static void
+cache_shared_source (Source source)
+{
+  if (chsrc_in_target_group_mode () && current_comboTarget ()->all_subTargets_use_same_source)
+    {
+      ProgStatus.SharedSource[current_combo_stack_depth () - 1] = source;
+    }
+}
+
 /**
  * 该函数来自 oh-my-mirrorz.py，由 @ccmywish 翻译为C语言，但功劳和版权属于原作者
  *
@@ -369,36 +378,22 @@ target_select_fastest_source (Target *target)
   char *target_name = target->aliases;
 
   /* 使用缓存 */
-  if (chsrc_in_target_group_mode())
+  if (chsrc_in_target_group_mode() && current_comboTarget()->all_subTargets_use_same_source)
     {
-      if (current_comboTarget()->all_subTargets_use_same_source)
+      Source shared = current_shared_source();
+      if (shared.provider && shared.url)
         {
-          Source shared = current_shared_source();
-          if (shared.provider && shared.url)
-            {
-              char *msg = NULL;
-              if (chsrc_in_dry_run_mode())
-                msg = CHINESE ? "复用 Dry Run 中已选定的源"
-                              : "Reusing the source selected in Dry Run";
-              else
-                msg = CHINESE ? "使用上次测速的最快源"
-                              : "Using last measured fastest source";
-              xy_log_brkt (App_Name, bdpurple (CHINESE ? "测速" : "MEASURE"), msg);
-              return shared;
-            }
+          char *msg = chsrc_in_dry_run_mode()
+            ? (CHINESE ? "复用 Dry Run 中已选定的源" : "Reusing the source selected in Dry Run")
+            : (CHINESE ? "使用上次测速的最快源"      : "Using last measured fastest source");
+          xy_log_brkt (App_Name, bdpurple (CHINESE ? "测速" : "MEASURE"), msg);
+          return shared;
         }
     }
 
   /* reset 时选择默认源 */
   if (chsrc_in_reset_mode())
     return sources[0];
-
-  if (!chsrc_in_dry_run_mode())
-  {
-    char *msg = CHINESE ? "进行中" : "working";
-    xy_log_brkt (App_Name, bdpurple (CHINESE ? "测速" : "MEASURE"), msg);
-    br();
-  }
 
   if (0==size || 1==size)
     {
@@ -415,19 +410,19 @@ target_select_fastest_source (Target *target)
                           : "Dry Run: speed measurement skipped, selecting the first mirror site";
       chsrc_alert2 (msg);
 
-      Source_t dry_source = sources[1]; /* 第一个镜像站 */
+      Source dry_source = sources[1]; /* 第一个镜像站 */
 
       /* 与真实运行保持一致，combo target 复用同一个源 */
-      if (chsrc_in_target_group_mode())
-        {
-          if (current_comboTarget()->all_subTargets_use_same_source)
-            {
-              ProgStatus.SharedSource[current_combo_stack_depth() - 1] = dry_source;
-            }
-        }
+      cache_shared_source (dry_source);
 
       return dry_source;
     }
+
+  {
+    char *msg = CHINESE ? "进行中" : "working";
+    xy_log_brkt (App_Name, bdpurple (CHINESE ? "测速" : "MEASURE"), msg);
+    br();
+  }
 
   bool only_one = false;
   if (2==size) only_one = true;
@@ -479,13 +474,7 @@ target_select_fastest_source (Target *target)
 
 
   /* 缓存 */
-  if (chsrc_in_target_group_mode())
-    {
-      if (current_comboTarget()->all_subTargets_use_same_source)
-        {
-          ProgStatus.SharedSource[current_combo_stack_depth() - 1] = source;
-        }
-    }
+  cache_shared_source (source);
 
   return source;
 }

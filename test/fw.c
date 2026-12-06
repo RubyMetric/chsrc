@@ -14,6 +14,66 @@
 #include "../src/framework/base.c"
 #include "../src/framework/OS.c"
 
+#ifdef XY_Build_For_Windows
+#include <process.h>
+#else
+#include <sys/wait.h>
+#endif
+
+static int
+run_child_exit_status (const char *flag, const char *arg, void (*fn) (const char *))
+{
+  assert (0 == fflush (NULL));
+#ifdef XY_Build_For_Windows
+  (void) fn;
+  wchar_t program[32768];
+  DWORD len = GetModuleFileNameW (NULL, program, 32768);
+  assert (len > 0 && len < 32768);
+  wchar_t *wflag = xy_utf8_to_wstr (flag);
+  wchar_t *warg  = arg ? xy_utf8_to_wstr (arg) : NULL;
+  assert (wflag && (!arg || warg));
+  intptr_t status = arg
+    ? _wspawnl (_P_WAIT, program, L"fw", wflag, warg, (wchar_t *) NULL)
+    : _wspawnl (_P_WAIT, program, L"fw", wflag, (wchar_t *) NULL);
+  free (warg);
+  free (wflag);
+  return (int) status;
+#else
+  (void) flag;
+  pid_t child = fork ();
+  assert (child >= 0);
+  if (0 == child)
+    {
+      fn (arg);
+      _exit (Exit_OK);
+    }
+  int status;
+  assert (child == waitpid (child, &status, 0));
+  assert (WIFEXITED (status));
+  return WEXITSTATUS (status);
+#endif
+}
+
+static void
+run_ensure_root_child (const char *unused)
+{
+  (void) unused;
+  chsrc_ensure_root ();
+}
+
+static void
+test_ensure_root (void)
+{
+  /* 正常执行必须接受管理员/root，拒绝普通用户且不能崩溃。 */
+  int status = run_child_exit_status ("--ensure-root", NULL, run_ensure_root_child);
+  assert (status == (chsrc_is_root () ? Exit_OK : Exit_UserCause));
+
+  /* Dry Run 下不检查 root 权限，直接返回。 */
+  ProgMode.DryRunMode = true;
+  chsrc_ensure_root ();
+  ProgMode.DryRunMode = false;
+}
+
 #include "framework/file.c"
 
 int
@@ -37,27 +97,7 @@ main (int argc, char const *argv[])
       return Exit_OK;
     }
 
-  /* 正常执行必须接受管理员/root，拒绝普通用户且不能崩溃。 */
-  assert (0 == fflush (NULL));
-#ifdef XY_Build_On_Windows
-  wchar_t program[32768];
-  DWORD len = GetModuleFileNameW (NULL, program, 32768);
-  assert (len > 0 && len < 32768);
-  intptr_t root_status = _wspawnl (_P_WAIT, program, L"fw", L"--ensure-root", (wchar_t *) NULL);
-  assert (root_status == (chsrc_is_root () ? Exit_OK : Exit_UserCause));
-#else
-  pid_t child = fork ();
-  assert (child >= 0);
-  if (0 == child)
-    {
-      chsrc_ensure_root ();
-      _exit (Exit_OK);
-    }
-  int root_status;
-  assert (child == waitpid (child, &root_status, 0));
-  assert (WIFEXITED (root_status));
-  assert (WEXITSTATUS (root_status) == (chsrc_is_root () ? Exit_OK : Exit_UserCause));
-#endif
+  test_ensure_root ();
 
   test_file ();
   if (argc == 2 && xy_streql (argv[1], "--test-file-io")) return 0;
