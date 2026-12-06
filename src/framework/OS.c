@@ -22,16 +22,12 @@
 static void
 log_for_os_operation (const char *op, const char *details)
 {
-  char *planned_op = CHINESE ?
-    xy_2strcat ("计划", op) : xy_2strcat ("Planned ", op);
-
   char *prompt2 = chsrc_in_dry_run_mode ()
-    ? xy_strdup (planned_op)
+    ? (CHINESE ? xy_2strcat ("计划", op) : xy_2strcat ("Planned ", op))
     : xy_strdup (op);
 
   xy_log_brkt (blue (App_Name), bdblue (prompt2), blue (details));
 
-  free (planned_op);
   free (prompt2);
   fflush (stdout);
 }
