@@ -6,12 +6,11 @@
  * Contributors  : @ccmywish
  *               |
  * Created On    : <2026-11-12>
- * Last Modified : <2026-12-01>
+ * Last Modified : <2026-12-07>
  *
- * POSIX 后端：Linux、macOS、BSD 共用 mkstemp/rename/link 暂存与提交流程。
- * 三者均保留目标属主和权限位；Linux 上额外尽力复制 ACL 等扩展属性。
- * macOS、BSD 的 ACL、扩展属性和文件标志尚未复制。
- * rename 后刷新父目录，尽可能保证替换在崩溃后仍然可见。
+ * 事务性文件更新的 POSIX 后端（Linux、macOS、BSD 共用）。
+ * 通过同目录 mkstemp + rename/link 实现原子替换，保留目标的属主、属组和权限位；
+ * Linux 下额外尽力复制 ACL 等扩展属性（macOS / BSD 暂未支持）。
  * ------------------------------------------------------------*/
 
 #ifndef XY_Build_On_Windows
@@ -27,16 +26,13 @@
 
 
 /**
- * 刷新目录项，尽力使 rename/unlink 的结果持久化。
- * 目录 fsync 失败不改变已完成的替换，因此不返回错误。
+ * @brief 对目标文件的父目录做 fsync，尽量保证 rename/link/unlink 的目录项变更落盘
  *
- * @param target_file 目标文件路径，用于定位父目录
+ * 此时文件替换已经生效，目录 fsync 失败无法也不应推翻结果，因此忽略错误。
  *
- * @warning
+ * @param[in] target_file 目标文件路径，用于定位父目录
  *
- *   1. `O_DIRECTORY` 非 POSIX 标准，需要单独用预处理指令检测。
- *
- *   2. fsync 失败后持久性是不确定的
+ * @note O_DIRECTORY 从 POSIX.1-2008 起才纳入标准，用 #ifdef 兼容更老的 Unix 系统。
  */
 static void
 txfu_fsync_parent_dir (const char *target_file)
@@ -59,12 +55,13 @@ txfu_fsync_parent_dir (const char *target_file)
 
 
 /**
- * 尽力把 from_file_path 的扩展属性复制到 to_fd；ACL 在 Linux 上以 xattr 形式保存。
- * 复制失败（权限不足、文件系统不支持等）时忽略，不影响更新结果。
- * macOS 和 BSD 的扩展属性接口不同，此处不复制其 ACL 或扩展属性。
+ * @brief 尽力把已有目标的扩展属性（Linux 下包括 POSIX ACL）复制到临时文件
  *
- * @param from_file_path 已有目标文件路径
- * @param to_fd 临时文件的打开描述符
+ * 遇到文件系统不支持或权限不足等情况直接忽略，不阻止文件更新。
+ * macOS / BSD 的 xattr 接口不同，目前为空实现。
+ *
+ * @param[in] from_file_path 已有目标文件路径
+ * @param[in] to_fd          临时文件的文件描述符
  */
 static void
 txfu_copy_xattrs (const char *from_file_path, int to_fd)
@@ -80,9 +77,7 @@ txfu_copy_xattrs (const char *from_file_path, int to_fd)
 
   for (char *name = names; name < names + got; name += strlen (name) + 1)
     {
-      /**
-       * 默认 ACL 只对目录有意义，普通文件的 ACL 位于 system.posix_acl_access。
-       */
+      /* 默认 ACL 仅对目录生效，普通文件的 ACL 存在 system.posix_acl_access 里 */
       if (xy_streql (name, "system.posix_acl_default")) continue;
 
       ssize_t value_size = getxattr (from_file_path, name, NULL, 0);
@@ -104,19 +99,20 @@ txfu_copy_xattrs (const char *from_file_path, int to_fd)
 
 
 /**
- * 在目标文件同目录创建临时文件并写入指定字节。
- * target_file_stat 非空时复制目标的属主、权限与（Linux）扩展属性；否则按 umask 设置权限。
+ * @brief 在目标同目录创建临时文件，写入字节并刷盘
  *
- * @param target_file 目标文件路径，用于确定暂存目录
- * @param target_file_path 已有目标的路径，用于读取扩展属性；新建目标时为 NULL
- * @param target_file_stat 已有目标的文件状态；新建目标时为 NULL
- * @param content_bytes 待写入字节；content_len 为零时可为 NULL
- * @param content_len 字节数，不包含额外的字符串结束符
- * @return 临时文件路径（调用方负责 free）；失败返回 NULL 并保留 errno
+ * 更新已有文件时（target_file_stat 非 NULL）复制属主、属组、权限位和（Linux 下）扩展属性；
+ * 新建文件时按 0666 & ~umask 设置权限。
  *
- * @note 目标是否存在由调用方判断；已有目标的 target_file_path 与 target_file 相同，
- *       新建目标只传 target_file。暂时保留两个路径参数，后续可依据 target_file_stat
- *       是否为空决定复制属性，从而合并重复路径参数。
+ * @param[in] target_file      目标文件路径，用于确定暂存目录
+ * @param[in] target_file_path 已有目标路径（供读取扩展属性）；新建目标传 NULL
+ * @param[in] target_file_stat 已有目标的 stat 信息；新建目标传 NULL
+ * @param[in] content_bytes    待写入的字节内容；content_len 为 0 时可为 NULL
+ * @param[in] content_len      字节数（不含末尾可能多补的 '\0'）
+ * @return 临时文件路径（调用方负责 free）；失败时清理临时文件、返回 NULL 并保留 errno
+ *
+ * @note 已有目标传入的 target_file_path 与 target_file 相同，新建目标传 NULL；
+ *       目前暂保留两个参数，后续可直接根据 target_file_stat 是否为 NULL 判断，合并为一个。
  */
 static char *
 txfu_create_pending_file (const char *target_file, const char *target_file_path,
@@ -124,9 +120,7 @@ txfu_create_pending_file (const char *target_file, const char *target_file_path,
 {
   char *dir = xy_parent_dir (target_file);
 
-  /**
-   * 临时文件名只取固定短名，避免受目标 basename 的 NAME_MAX 限制。
-   */
+  /* 用固定短名，避免拼接原文件名后超过 NAME_MAX */
   char *path = xy_path_join (dir, ".chsrc-XXXXXX");
   free (dir);
 
@@ -145,10 +139,8 @@ txfu_create_pending_file (const char *target_file, const char *target_file_path,
     }
   else
     {
-      /**
-       * 与普通配置文件的创建方式保持一致：/etc/environment 必须能被
-       * 登录会话读取。本 CLI 为单线程，读取并恢复 umask 不会产生竞争。
-       */
+      /* mkstemp 默认创建 0600 文件，但像 /etc/environment 这类配置需要按常规 umask 让其他用户可读；
+       * 本程序是单线程的，读取再恢复 umask 不会有竞态。 */
       mode_t mask = umask (0);
       umask (mask);
       ok = 0 == fchmod (fd, 0666 & ~mask);
@@ -167,9 +159,7 @@ txfu_create_pending_file (const char *target_file, const char *target_file_path,
 
   errno = 0;
   ok = 0 == content_len || content_len == fwrite (content_bytes, 1, content_len, fp);
-  /**
-   * 短写时 fwrite 可能不设置 errno。
-   */
+  /* fwrite 写入不足时不一定设置 errno，兜底为 EIO */
   if (!ok && 0 == errno) errno = EIO;
   if (ok) ok = 0 == fflush (fp);
   if (ok) ok = 0 == fsync (fd);
@@ -187,12 +177,14 @@ txfu_create_pending_file (const char *target_file, const char *target_file_path,
 
 
 /**
- * 解析已有符号链接，替换其目标以保留链接本身；再把新内容与回滚内容
- * 写入同目录临时文件。旧快照已被外部修改时以 EAGAIN 拒绝整批更新。
- * 已有文件记录 (st_dev, st_ino)，供重复检测识别硬链接与其他别名。
+ * @brief 暂存单个文件的更新
  *
- * @param op 待暂存的单文件更新计划
- * @param stage 已清零的暂存项；无论成功或失败，调用方最后均须调用 txfu_discard
+ * - 已有文件：解析符号链接得到最终目标，检查写权限并核对旧快照（不一致时置 errno = EAGAIN），
+ *   记录 (st_dev, st_ino) 用于硬链接检测，再在同目录写好新内容临时文件和回滚备份
+ * - 新建文件：确认路径未被占用（包括悬空符号链接），按需创建父目录，在同目录写好新内容临时文件
+ *
+ * @param[in]  op    单文件更新计划
+ * @param[out] stage 已清零的暂存项；无论成败，调用方最后都须调用 txfu_discard() 清理
  * @return 成功返回 true；失败返回 false 并设置 errno
  */
 static bool
@@ -210,10 +202,7 @@ txfu_stage (const FileUpdate_Plan_t *op, StagedFileUpdate_t *stage)
       if (!stage->target_file) goto done;
       if (0 != stat (stage->target_file, &st)) goto done;
       if (!S_ISREG (st.st_mode)) { errno = EINVAL; goto done; }
-      /**
-       * access() 按真实 UID 判断，root 或 ACL 场景可能偏乐观；这里只作为
-       * 尽早失败的前置检查，最终权限由临时文件写入与替换决定。
-       */
+      /* access() 按真实 UID 检查，在 root 或 ACL 场景下可能偏乐观，这里只作尽早失败的预检 */
       if (0 != access (stage->target_file, W_OK)) goto done;
 
       if (!txfu_verify_content_snapshot (stage->target_file, op)) goto done;
@@ -225,9 +214,7 @@ txfu_stage (const FileUpdate_Plan_t *op, StagedFileUpdate_t *stage)
     }
   else
     {
-      /**
-       * 不替换悬空符号链接，也不替换计划生成后才出现的路径。
-       */
+      /* 用 lstat 确认路径确实不存在：悬空符号链接或刚被别人创建的文件都算已占用 */
       if (0 == lstat (norm, &st)) { errno = EEXIST; goto done; }
       if (ENOENT != errno) goto done;
 
@@ -276,10 +263,12 @@ done:
 
 
 /**
- * 提交暂存内容；已有文件使用 rename，新文件使用 link 避免覆盖同名路径。
+ * @brief 提交单个暂存项
  *
- * @param stage 暂存完成的更新项，成功后清空已消耗的临时路径
- * @param op 更新计划，existed 决定替换或新建
+ * 已有文件用 rename() 原子替换；新建文件用 link() + unlink()，避免覆盖暂存后被其他程序抢先创建的同名文件。
+ *
+ * @param[in,out] stage 暂存完成的更新项；成功后清空已消耗的临时路径指针
+ * @param[in]     op    更新计划，通过 existed 区分替换还是新建
  * @return 成功返回 true；失败返回 false 并保留 errno
  */
 static bool
@@ -291,32 +280,24 @@ txfu_commit (StagedFileUpdate_t *stage, const FileUpdate_Plan_t *op)
     }
   else
     {
-      /**
-       * 目标可能在计划生成后被其他程序创建。Win32 后端的 MoveFileExW 不带
-       * REPLACE_EXISTING，会拒绝覆盖；这里用 link 取得同样的不覆盖语义。
-       */
+      /* 新建文件不用 rename，因为 rename 会静默覆盖并发创建的同名文件；
+       * 用 link 可以在目标已存在时报错（与 Windows 后端语义一致）。 */
       if (0 != link (stage->tmp_file_to_replace_target_later, stage->target_file))
         {
           int err = errno;
-          /**
-           * 无法保证“不覆盖”时失败，不能退回会覆盖其他程序新文件的 rename。
-           */
+          /* link 失败直接报错，绝不退回 rename */
           errno = err;
           return false;
         }
       else if (0 != unlink (stage->tmp_file_to_replace_target_later))
         {
-          /**
-           * 目标已建立、提交已经生效；临时名留给 discard 再清理一次。
-           */
+          /* link 已成功，目标文件已经到位；删临时名失败也算提交成功，留给 txfu_discard 再试 */
           txfu_fsync_parent_dir (stage->target_file);
           return true;
         }
     }
 
-  /**
-   * 提交成功后清空指针，避免 discard 误删已不存在的临时路径。
-   */
+  /* 临时文件已经变成目标（或已删除），清空指针以免 txfu_discard 重复删除 */
   free (stage->tmp_file_to_replace_target_later);
   stage->tmp_file_to_replace_target_later = NULL;
   txfu_fsync_parent_dir (stage->target_file);
@@ -325,11 +306,13 @@ txfu_commit (StagedFileUpdate_t *stage, const FileUpdate_Plan_t *op)
 
 
 /**
- * 恢复已提交的文件；已有文件换回旧快照，新建文件直接删除。
+ * @brief 回滚已提交的更新项
  *
- * @param stage 已提交的暂存项，成功后清空已消耗的回滚备份路径
- * @param op 原更新计划
- * @return 成功返回 true；失败返回 false 并保留 errno，保留恢复路径
+ * 已有文件用回滚备份 rename() 换回去，新建文件直接 unlink() 删除。
+ *
+ * @param[in,out] stage 已提交的暂存项；成功后清空已消耗的回滚备份路径指针
+ * @param[in]     op    原更新计划
+ * @return 成功返回 true；失败返回 false 并保留 errno（备份路径不清空，供上层提示手动恢复）
  */
 static bool
 txfu_rollback (StagedFileUpdate_t *stage, const FileUpdate_Plan_t *op)
@@ -348,10 +331,10 @@ txfu_rollback (StagedFileUpdate_t *stage, const FileUpdate_Plan_t *op)
 
 
 /**
- * 返回供错误消息显示的恢复路径。
+ * @brief 返回回滚失败时展示给用户的恢复路径
  *
- * @param stage 回滚失败的暂存项；有备份时优先使用备份路径
- * @return 调用方负责 free 的路径副本
+ * @param[in] stage 回滚失败的暂存项；有回滚备份时优先返回备份路径，否则返回目标路径
+ * @return 路径副本，调用方负责 free
  */
 static char *
 txfu_recovery_path (const StagedFileUpdate_t *stage)
@@ -361,9 +344,9 @@ txfu_recovery_path (const StagedFileUpdate_t *stage)
 
 
 /**
- * 尝试删除未消耗的临时文件并释放路径；回滚失败的备份按标志保留。
+ * @brief 删除尚未消耗的临时文件并释放暂存项中的路径
  *
- * @param stage 待清理的暂存项，可为部分暂存或全零状态，清理后不再使用
+ * @param[in,out] stage 待清理的暂存项（允许部分暂存或全零状态）；若标记了 need_to_keep_backup_file 则保留回滚备份
  */
 static void
 txfu_discard (StagedFileUpdate_t *stage)
@@ -377,13 +360,13 @@ txfu_discard (StagedFileUpdate_t *stage)
 
 
 /**
- * 判断两个暂存项是否指向同一文件。
- * 路径相同表示同一条目录项；路径不同但 inode 相同表示硬链接。
- * 硬链接必须分别提交，因此调用方只在冲突检测和同路径合并时使用本函数。
+ * @brief 判断两个暂存项的目标关系
  *
- * @param a 第一个暂存项
- * @param b 第二个暂存项
- * @return 相同路径、同一文件的不同硬链接或不同文件
+ * 解析后路径一致返回 FileUpdate_SamePath；路径不同但 (st_dev, st_ino) 相同说明是硬链接，返回 FileUpdate_SameFile。
+ *
+ * @param[in] a 第一个暂存项
+ * @param[in] b 第二个暂存项
+ * @return 同路径、同文件硬链接或不同文件
  */
 static FileUpdateIdentity_t
 txfu_identity (const StagedFileUpdate_t *a, const StagedFileUpdate_t *b)

@@ -6,10 +6,10 @@
  * Contributors  : @ccmywish
  *               |
  * Created On    : <2026-10-28>
- * Last Modified : <2026-12-01>
+ * Last Modified : <2026-12-07>
  *
- * 文件更新统一入口；按平台包含 POSIX 或 Win32 后端。
- * 本层只处理字节，不解释配置语法、镜像地址或管理区块。
+ * 事务性文件批量更新的统一入口，按平台引入 POSIX 或 Windows 后端。
+ * 本层只负责把字节安全写盘，不关心具体的配置文件格式。
  * ------------------------------------------------------------*/
 
 #include <errno.h>
@@ -27,7 +27,10 @@ typedef enum TxFilesUpdate_Result_t
 TxFilesUpdate_Result_t;
 
 /**
- * 两个暂存项的关系：路径相同可直接合并，inode 相同只能用于冲突检测。
+ * @brief 两个暂存项的目标关系
+ *
+ * - FileUpdate_SamePath：解析后是同一路径，新内容相同时只需提交一次
+ * - FileUpdate_SameFile：路径不同但指向同一底层文件（硬链接），内容冲突则拒绝，相同仍需分别提交
  */
 typedef enum FileUpdateIdentity_t
 {
@@ -38,10 +41,11 @@ typedef enum FileUpdateIdentity_t
 FileUpdateIdentity_t;
 
 /**
- * 路径与缓冲区均由调用方持有，提交完成前不得修改或释放。
- * norm_path 是平台相关路径；长度不包含用于方便文本处理的尾部 NUL。
- * 已有文件的新内容为空时截断文件；不存在且新内容为空时不创建文件。
- * 不提供删除文件操作，也不负责判断某条配置是否由 chsrc 管理。
+ * @brief 单个文件的更新计划
+ *
+ * 路径和内容缓冲区均由调用方持有，事务更新返回前不得修改或释放。
+ * old_len / new_len 只算有效字节数（不含末尾可能多补的 '\0'）。
+ * 已有非空文件的新内容为空时会将其清空；原本不存在且新内容为空则视为无变化，不创建文件。
  */
 typedef struct FileUpdate_Plan_t
 {
@@ -56,10 +60,7 @@ typedef struct FileUpdate_Plan_t
 FileUpdate_Plan_t;
 
 #ifdef CHSRC_TESTING
-/**
- * 仅测试构建可用：把批次中下标等于该值的提交强制判为失败，用于验证回滚；
- * -1 表示不注入。测试在调用前设为目标下标，验证完成后立即恢复为 -1。
- */
+/* 仅测试用：把提交阶段下标等于该值的那一项强制判为失败，用来测回滚逻辑；-1 表示关闭 */
 static int FileUpdate_Test_Fail_Commit = -1;
 #endif
 
@@ -94,11 +95,8 @@ typedef struct StagedFileUpdate_t
   bool  is_committed;
   bool  need_to_keep_backup_file;
   bool  duplicate;
-  /**
-   * id 是文件系统用于识别文件的标识：POSIX 下为设备号和 inode，
-   * Windows 下为卷序列号和文件索引，用于判断不同路径是否为同一文件的硬链接。
-   * 新建文件在暂存时尚无目标文件 ID，has_id 保持为 false。
-   */
+  /* 文件系统唯一标识（POSIX 为 dev+ino，Windows 为卷序列号+文件索引），用来识别硬链接；
+   * 新建文件在暂存时还不存在，has_id 为 false */
   bool  has_id;
 #ifdef XY_Build_On_Windows
   FileID_Windows_t id;
@@ -109,13 +107,13 @@ typedef struct StagedFileUpdate_t
 StagedFileUpdate_t;
 
 /**
- * 按长度和字节比较两段缓冲区，支持内嵌 NUL 的二进制内容。
+ * @brief 逐字节比较两段内容（允许包含 '\0'）
  *
- * @param a     第一段缓冲区；a_len 为零时可为 NULL
- * @param a_len 第一段长度
- * @param b     第二段缓冲区；b_len 为零时可为 NULL
- * @param b_len 第二段长度
- * @return 内容完全一致返回 true；否则返回 false
+ * @param[in] a     第一段缓冲区；a_len 为 0 时可为 NULL
+ * @param[in] a_len 第一段长度
+ * @param[in] b     第二段缓冲区；b_len 为 0 时可为 NULL
+ * @param[in] b_len 第二段长度
+ * @return 内容完全一致返回 true，否则返回 false
  */
 static bool
 txfu_bytes_equal (const char *a, size_t a_len, const char *b, size_t b_len)
@@ -124,10 +122,10 @@ txfu_bytes_equal (const char *a, size_t a_len, const char *b, size_t b_len)
 }
 
 /**
- * 按长度和字节比较新旧内容，支持内嵌 NUL 的二进制文件。
+ * @brief 判断更新计划中的新旧字节内容是否有变化
  *
- * @param op 已通过参数校验的更新计划
- * @return 内容不同返回 true；完全一致返回 false
+ * @param[in] op 已通过参数校验的更新计划
+ * @return 内容有变化返回 true，完全一致返回 false
  */
 static bool
 txfu_is_content_changed (const FileUpdate_Plan_t *op)
@@ -136,12 +134,12 @@ txfu_is_content_changed (const FileUpdate_Plan_t *op)
 }
 
 /**
- * 复核磁盘当前字节与更新计划中的旧文件内容快照是否一致。
- * 读取失败时保留 errno；内容已被外部修改时设置 errno = EAGAIN。
+ * @brief 核对磁盘上的目标文件与更新计划中的旧快照是否仍一致
  *
- * @param target_path 已解析链接的目标路径（UTF-8）
- * @param op          已有目标的更新计划
- * @return 与旧文件内容快照一致返回 true；否则返回 false 并设置 errno
+ * @param[in] target_path 已解析链接的目标路径（UTF-8）
+ * @param[in] op          已有目标的更新计划
+ * @return 与旧快照一致返回 true；若文件已被外部修改则设置 errno = EAGAIN 并返回 false，
+ *         读取失败则保留原 errno 并返回 false
  */
 static bool
 txfu_verify_content_snapshot (const char *target_path, const FileUpdate_Plan_t *op)
@@ -166,17 +164,15 @@ txfu_verify_content_snapshot (const char *target_path, const FileUpdate_Plan_t *
 #include "OS/tx-files-update/POSIX.c"
 #endif
 
-/**
- * 暂存完成后若进程被 exit() 终止（例如备份命令失败会直接退出），临时文件
- * 不应留在用户目录里；这里记录当前批次，退出时复用各后端的 discard 清理。
- * 单线程模型：同一时刻只有一个批次处于暂存状态。
- */
+/* 记录当前正在处理的批次（单线程模型，同一时刻只会有一批）。
+ * 如果中途触发了 exit()（比如 chsrc_backup() 失败直接退出进程），
+ * 通过 atexit 钩子把已经生成的临时文件清掉，避免残留在用户目录里。 */
 static StagedFileUpdate_t *FileUpdate_Active_Stages = NULL;
 static size_t FileUpdate_Active_Count = 0;
 static bool FileUpdate_Exit_Hook_Installed = false;
 
 /**
- * 通过 atexit 清理当前批次尚未释放的暂存文件；同一进程同时只运行一个批次。
+ * @brief atexit 回调：清理提前退出时残留的临时文件
  */
 static void
 txfu_cleanup_active_stages (void)
@@ -191,18 +187,23 @@ txfu_cleanup_active_stages (void)
 }
 
 /**
- * 全部内容由调用方预先生成。本层比较字节并复核旧快照，再暂存、备份、替换。
- * 无变化时不写入、不备份；Dry Run 只显示将要修改的文件。
- * 每个文件原子替换，后续失败回滚已替换文件；不保证崩溃时的多文件原子性。
- * 目标若为硬链接，只会重建其中一条目录项，其余链接仍指向旧内容。
- * 平台后端保留符号链接；权限及 ACL 的保留程度取决于平台。
- * 复核快照不能消除外部写入竞态；chsrc_backup 失败沿用其退出进程的行为。
+ * @brief 事务性批量更新一组文件
  *
- * @param ops 更新计划数组；count 为零时可为 NULL
- * @param count 计划项数
- * @param out_err 可为 NULL；失败时接收调用方负责 free 的错误说明，其余情况置 NULL
- * @return 无变化返回 TxFilesUpdate_Unchanged；成功或 Dry Run 返回 TxFilesUpdate_OK；
- *         参数、暂存或提交失败返回 TxFilesUpdate_Failed
+ * 流程：先跳过新旧内容一致的项；若为 Dry Run 则只打印待写路径；
+ * 否则逐项暂存（核对旧快照、检查同路径/硬链接冲突、写同目录临时文件和回滚备份），
+ * 全部暂存后再调用 chsrc_backup() 做持久备份，最后按顺序替换目标文件。
+ * 若某一项提交失败，会逆序回滚前面已提交的文件。
+ *
+ * @note
+ * - 仅保证单文件原子替换和失败回滚，进程崩溃或断电时无法保证多文件一致
+ * - 符号链接会改写其最终目标以保留链接本身；硬链接替换后会断开与其余链接的关联
+ * - chsrc_backup() 失败时会直接退出进程（退出钩子会尽力清理临时文件）
+ *
+ * @param[in]  ops     更新计划数组；count 为 0 时可为 NULL
+ * @param[in]  count   计划项数
+ * @param[out] out_err 可为 NULL；失败时写入错误说明（调用方负责 free），其余情况置 NULL
+ * @return 全部无变化（或空批次）返回 TxFilesUpdate_Unchanged；
+ *         提交成功或 Dry Run 返回 TxFilesUpdate_OK；失败返回 TxFilesUpdate_Failed
  */
 static TxFilesUpdate_Result_t
 chsrc_update_files_transactionally (const FileUpdate_Plan_t *ops, size_t count, char **out_err)
@@ -243,9 +244,7 @@ chsrc_update_files_transactionally (const FileUpdate_Plan_t *ops, size_t count, 
   StagedFileUpdate_t *stages = xy_malloc0 (count * sizeof (StagedFileUpdate_t));
   if (!FileUpdate_Exit_Hook_Installed)
     {
-      /**
-       * 批次结束时指针会复位，正常退出时钩子不会访问已释放的内存。
-       */
+      /* 批次结束时会把全局指针清空，所以正常退出时钩子什么也不会做 */
       atexit (txfu_cleanup_active_stages);
       FileUpdate_Exit_Hook_Installed = true;
     }
@@ -262,10 +261,9 @@ chsrc_update_files_transactionally (const FileUpdate_Plan_t *ops, size_t count, 
       if (!txfu_is_content_changed (&ops[i])) continue;
       if (!txfu_stage (&ops[i], &stages[i]))
         { failed = i; err = errno; ok = false; break; }
-      /**
-       * Shell 启动文件可能互为符号链接：相同更新合并，冲突更新拒绝。
-       * 硬链接解析出的路径不同但 inode 相同，必须分别提交，否则会漏写。
-       */
+      /* 不同路径可能通过符号链接指向同一个文件：新内容一样就合并提交，不一样则整批拒绝。
+       * 硬链接解析出来的路径不同但底层是同一个文件：内容冲突同样拒绝，内容一致则要分别提交，
+       * 因为原子替换只更新当前目录项，合并会漏改另一个路径。 */
       for (size_t j = 0; j < i; j++)
         {
           FileUpdateIdentity_t identity = txfu_identity (&stages[j], &stages[i]);
@@ -285,9 +283,7 @@ chsrc_update_files_transactionally (const FileUpdate_Plan_t *ops, size_t count, 
       if (!ok) break;
     }
 
-  /**
-   * 先完成全部暂存与备份，再开始写入第一个目标文件。
-   */
+  /* 全部暂存通过后再统一备份，全部备份完才开始真正替换目标文件 */
   if (ok)
     {
       for (size_t i = 0; i < count; i++)

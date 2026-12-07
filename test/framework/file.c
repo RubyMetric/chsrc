@@ -16,7 +16,11 @@
 #include <sys/wait.h>
 #endif
 
-/* 在子进程内触发失败，父进程检查退出码，确认 MUST 调用不会继续执行。 */
+/**
+ * @brief 在子进程内触发失败，由父进程检查退出码，确认 MUST 接口不会继续执行
+ *
+ * @param[in] operation 要测试的操作名（append/prepend/overwrite/mkdir/read）
+ */
 static void
 test_must_file_failure (const char *operation)
 {
