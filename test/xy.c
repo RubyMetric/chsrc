@@ -234,8 +234,17 @@ main (int argc, char const *argv[])
       say (xy_normalize_path ("~"));
       say (xy_normalize_path ("~/"));
       // xy_parent_dir() 得到的结果一定是不包含尾斜杠的目录名
-      assert_str (xy_parent_dir (xy_normalize_path ("~")), "C:\\Users");
-      assert_str (xy_parent_dir (xy_normalize_path ("~/")), "C:\\Users");
+      char *home_norm = xy_normalize_path ("~");
+      char *home_parent = xy_parent_dir (home_norm);
+      assert_str (home_parent, "C:\\Users");
+      free (home_parent);
+      free (home_norm);
+
+      char *home_slash_norm = xy_normalize_path ("~/");
+      char *home_slash_parent = xy_parent_dir (home_slash_norm);
+      assert_str (home_slash_parent, "C:\\Users");
+      free (home_slash_parent);
+      free (home_slash_norm);
       assert (xy_dir_exist ("C:\\Users"));
 
       say (xy_win_powershell_profile);
@@ -243,11 +252,15 @@ main (int argc, char const *argv[])
       assert (xy_file_exist (xy_win_powershell_profile));
       assert (true == xy_file_exist (xy_win_powershellv5_profile));
 
-      assert_str (xy_normalize_path ("C:\\a bc\\def\\"), "C:\\a bc\\def\\");
+      char *spaced = xy_normalize_path ("C:\\a bc\\def\\");
+      assert_str (spaced, "C:\\a bc\\def\\");
+      free (spaced);
       assert_str (xy_normalize_path ("a/b c/d"), "a\\b c\\d");
       assert_str (xy_normalize_path ("a/b c/d/"), "a\\b c\\d\\");
       assert_str (xy_parent_dir ("a/b c/d"), "a\\b c");
       assert_str (xy_parent_dir ("a/b c\\d/"), "a\\b c");
+      assert_str (xy_parent_dir ("C:\\foo"), "C:\\");
+      assert_str (xy_parent_dir ("C:\\"), "C:\\");
     }
   else
     {
@@ -260,6 +273,8 @@ main (int argc, char const *argv[])
           assert (xy_file_exist (xy_bashrc));
         }
       assert (xy_dir_exist ("/etc"));
+      assert_str (xy_parent_dir ("/etc"), "/");
+      assert_str (xy_parent_dir ("/"), "/");
     }
 
   println (xy_normalize_path (" \n ~/haha/test/123 \n\r "));
