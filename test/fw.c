@@ -45,6 +45,7 @@ run_child_exit_status (const char *flag, const char *arg, void (*fn) (const char
     : _wspawnl (_P_WAIT, program, L"fw", wflag, (wchar_t *) NULL);
   free (warg);
   free (wflag);
+  assert (status >= 0);
   return (int) status;
 #else
   (void) flag;
@@ -105,10 +106,10 @@ main (int argc, char const *argv[])
       return Exit_OK;
     }
 
-  test_ensure_root ();
-
   test_file ();
   if (argc == 2 && xy_streql (argv[1], "--test-file-io")) return 0;
+
+  test_ensure_root ();
 
   br();
   chsrc_log  ("chsrc_log");
