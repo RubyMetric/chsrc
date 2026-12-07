@@ -493,7 +493,7 @@ chsrc_run_as_script_file (const char *script_content, const char *filename, cons
 {
   chsrc_note2 (msg);
   println (faint(script_content));
-  if (in_dry_run_mode ())
+  if (chsrc_in_dry_run_mode ())
     {
       char *script = xy_2strcat (filename, postfix);
       log_for_os_operation (CHINESE ? "创建临时脚本" : "CREATE TEMP SCRIPT", script);
@@ -561,6 +561,191 @@ chsrc_view_file (const char *path)
   chsrc_run_as_a_service (cmd);
 }
 
+#ifdef XY_Build_On_Windows
+/**
+ * 将 Windows 文件系统错误映射为统一使用的 errno。
+ *
+ * @param error 紧接失败的系统调用取得的 GetLastError() 值
+ * @return 对应的 errno 值
+ */
+static int
+_chsrc_win_err_to_errno (DWORD error)
+{
+  switch (error)
+    {
+    case ERROR_FILE_NOT_FOUND:
+    case ERROR_PATH_NOT_FOUND:
+    case ERROR_INVALID_DRIVE:        return ENOENT;
+    case ERROR_ACCESS_DENIED:
+    case ERROR_PRIVILEGE_NOT_HELD:
+    case ERROR_CANT_ACCESS_FILE:     return EACCES;
+    case ERROR_ALREADY_EXISTS:
+    case ERROR_FILE_EXISTS:          return EEXIST;
+    case ERROR_SHARING_VIOLATION:
+    case ERROR_LOCK_VIOLATION:       return EBUSY;
+    case ERROR_DISK_FULL:
+    case ERROR_HANDLE_DISK_FULL:     return ENOSPC;
+    case ERROR_WRITE_PROTECT:        return EROFS;
+    case ERROR_NOT_SAME_DEVICE:      return EXDEV;
+    case ERROR_INVALID_NAME:
+    case ERROR_INVALID_PARAMETER:    return EINVAL;
+    case ERROR_DIRECTORY:            return ENOTDIR;
+    case ERROR_OUTOFMEMORY:
+    case ERROR_NOT_ENOUGH_MEMORY:    return ENOMEM;
+    case ERROR_TOO_MANY_OPEN_FILES:  return EMFILE;
+    case ERROR_FILENAME_EXCED_RANGE:
+    case ERROR_BUFFER_OVERFLOW:      return ENAMETOOLONG;
+    default:                         return EIO;
+    }
+}
+#endif
+
+static int
+_chsrc_stat_err_to_errno (enum XyStatError err)
+{
+  switch (err)
+    {
+    case XY_Stat_Not_Found:      return ENOENT;
+    case XY_Stat_Not_Directory:  return ENOTDIR;
+    case XY_Stat_Invalid_Path:   return EINVAL;
+    case XY_Stat_Access_Denied:  return EACCES;
+    case XY_Stat_Link_Loop:      return ELOOP;
+    case XY_Stat_Name_Too_Long:  return ENAMETOOLONG;
+    case XY_Stat_Busy:           return EBUSY;
+    case XY_Stat_Resource_Limit: return EMFILE;
+    default:                     return EIO;
+    }
+}
+
+/**
+ * @brief 逐级确保目录存在；失败时设置 errno 并返回 false
+ *
+ * @param dir     目标目录路径（UTF-8）
+ * @param log_ops 为 true 时输出操作/错误日志并遵守 Dry Run；
+ *                为 false 时静默执行，供事务性文件更新层复用
+ */
+static bool
+_chsrc_ensure_dir (const char *dir, bool log_ops)
+{
+  xy_cant_be_null (dir);
+
+  char *norm_dir = xy_normalize_path (dir);
+  enum XyStatError stat_err = XY_Stat_Ok;
+  enum _XyStat type = xy_stat (norm_dir, &stat_err);
+  if (_XY_Path_Dir == type)
+    {
+      free (norm_dir);
+      return true;
+    }
+
+  bool ok = false;
+  int err = 0;
+  if (_XY_Path_Missing == type)
+    {
+      char *parent = xy_parent_dir (norm_dir);
+      bool same_as_parent = xy_streql (parent, norm_dir);
+      if (same_as_parent)
+        {
+          free (parent);
+          err = _chsrc_stat_err_to_errno (stat_err);
+        }
+      else
+        {
+          ok = _chsrc_ensure_dir (parent, log_ops);
+          err = errno;
+          free (parent);
+          if (!ok)
+            {
+              free (norm_dir);
+              errno = err;
+              return false;
+            }
+
+          if (log_ops)
+            {
+              log_for_os_operation (CHINESE ? "创建目录" : "MKDIR", norm_dir);
+              if (chsrc_in_dry_run_mode ())
+                {
+                  free (norm_dir);
+                  return true;
+                }
+            }
+
+          ok = false;
+#ifdef XY_Build_On_Windows
+          wchar_t *wide = xy_utf8_to_wstr (norm_dir);
+          if (!wide)
+            {
+              err = EINVAL;
+            }
+          else
+            {
+              if (CreateDirectoryW (wide, NULL))
+                {
+                  ok = true;
+                }
+              else
+                {
+                  DWORD win_err = GetLastError ();
+                  if (ERROR_ALREADY_EXISTS == win_err)
+                    {
+                      DWORD attrs = GetFileAttributesW (wide);
+                      if (INVALID_FILE_ATTRIBUTES == attrs)
+                        err = _chsrc_win_err_to_errno (GetLastError ());
+                      else if (attrs & FILE_ATTRIBUTE_DIRECTORY)
+                        ok = true;
+                      else
+                        err = ENOTDIR;
+                    }
+                  else
+                    {
+                      err = _chsrc_win_err_to_errno (win_err);
+                    }
+                }
+              free (wide);
+            }
+#else
+          if (0 == mkdir (norm_dir, 0777))
+            {
+              ok = true;
+            }
+          else if (EEXIST == errno)
+            {
+              if (xy_dir_exist (norm_dir))
+                ok = true;
+              else
+                err = ENOTDIR;
+            }
+          else
+            {
+              err = errno;
+            }
+#endif
+        }
+    }
+  else if (_XY_Path_Error != type)
+    {
+      err = ENOTDIR;
+    }
+  else
+    {
+      err = _chsrc_stat_err_to_errno (stat_err);
+    }
+
+  if (!ok)
+    {
+      if (log_ops)
+        {
+          char *msg = xy_2strcat (ENGLISH ? "Unable to create directory: " : "无法创建目录: ", norm_dir);
+          chsrc_error2 (msg);
+          free (msg);
+        }
+      errno = err;
+    }
+  free (norm_dir);
+  return ok;
+}
+
 /**
  * @brief 确保目录存在，失败时报告错误并返回 false，由调用方决定是否退出
  * @note 使用文件系统 API，目录名中的 shell 元字符不应被执行
@@ -568,62 +753,7 @@ chsrc_view_file (const char *path)
 static bool
 chsrc_ensure_dir (const char *dir)
 {
-  xy_cant_be_null (dir);
-
-  char *norm_dir = xy_normalize_path (dir);
-  /* xy_parent_dir 对根目录下文件返回空串。 */
-  if ('\0' == *norm_dir)
-    {
-      free (norm_dir);
-      norm_dir = xy_strdup ("/");
-    }
-
-  enum _XyStat type = xy_stat (norm_dir, NULL);
-  if (_XY_Path_Dir == type)
-    {
-      free (norm_dir);
-      return true;
-    }
-  bool ok = false;
-  if (_XY_Path_Missing == type)
-    {
-      char *parent = xy_parent_dir (norm_dir);
-      ok = !xy_streql (parent, norm_dir) && chsrc_ensure_dir (parent);
-      free (parent);
-      if (!ok)
-        {
-          free (norm_dir);
-          return false;
-        }
-
-      log_for_os_operation (CHINESE ? "创建目录" : "MKDIR", norm_dir);
-      if (in_dry_run_mode ())
-        {
-          free (norm_dir);
-          return true;
-        }
-
-#ifdef XY_Build_On_Windows
-      wchar_t *wide = xy_utf8_to_wstr (norm_dir);
-      ok = wide && (CreateDirectoryW (wide, NULL) || xy_dir_exist (norm_dir));
-      free (wide);
-#else
-      ok = 0 == mkdir (norm_dir, 0777) || (EEXIST == errno && xy_dir_exist (norm_dir));
-#endif
-    }
-  else if (_XY_Path_Error != type)
-    {
-      errno = ENOTDIR;
-    }
-
-  if (!ok)
-    {
-      char *msg = xy_2strcat (ENGLISH ? "Unable to create directory: " : "无法创建目录: ", norm_dir);
-      chsrc_error2 (msg);
-      free (msg);
-    }
-  free (norm_dir);
-  return ok;
+  return _chsrc_ensure_dir (dir, true);
 
   /* 以前通过 shell 创建目录的实现，保留供参考。
   dir = xy_normalize_path (dir);
@@ -669,7 +799,7 @@ chsrc_write_file (const char *str, const char *filename, FileWriteOp op)
   if (!chsrc_ensure_dir (dir)) goto cleanup;
 
   log_for_file_write (file, op);
-  if (in_dry_run_mode ())
+  if (chsrc_in_dry_run_mode ())
     {
       ok = true;
       goto cleanup;
@@ -749,7 +879,7 @@ chsrc_prepend_to_file (const char *str, const char *filename)
   xy_cant_be_null (str);
   xy_cant_be_null (filename);
 
-  if (in_dry_run_mode())
+  if (chsrc_in_dry_run_mode())
     {
       return chsrc_write_file (str, filename, FileWriteOp_Prepend);
     }
@@ -795,6 +925,38 @@ chsrc_overwrite_file (const char *str, const char *filename)
 }
 
 /**
+ * @brief 删除文件
+ *
+ * @note Dry Run 下仅打印，不真正删除
+ *
+ * @return 成功或 Dry Run 时返回 true，失败时报告错误并返回 false，由调用方决定是否退出
+ */
+static bool
+chsrc_delete_file (const char *path)
+{
+  xy_cant_be_null (path);
+
+  char *file = xy_normalize_path (path);
+  log_for_os_operation (CHINESE ? "删除" : "DELETE", file);
+  if (chsrc_in_dry_run_mode ())
+    {
+      free (file);
+      return true;
+    }
+
+  bool ok = (0 == xy_file_remove (file));
+  if (!ok)
+    {
+      char *msg = xy_2strcat (ENGLISH ? "Unable to delete file: " : "无法删除文件: ", file);
+      chsrc_error2 (msg);
+      free (msg);
+    }
+
+  free (file);
+  return ok;
+}
+
+/**
  * @brief 以下 MUST 接口在失败时以 Exit_UserCause 退出，成功或 Dry Run 时正常返回
  * @note 具体错误由对应的基础接口报告
  */
@@ -822,15 +984,24 @@ chsrc_MUST_overwrite_file (const char *str, const char *filename)
   if (!chsrc_overwrite_file (str, filename)) exit (Exit_UserCause);
 }
 
+static void
+chsrc_MUST_delete_file (const char *path)
+{
+  if (!chsrc_delete_file (path)) exit (Exit_UserCause);
+}
+
 
 static void
 chsrc_backup (const char *path)
 {
-  char *cmd = NULL;
-  bool exist = xy_file_exist (path);
+  xy_cant_be_null (path);
+
+  char *norm_path = xy_normalize_path (path);
+  bool exist = xy_file_exist (norm_path);
 
   if (!exist)
     {
+      free (norm_path);
       char *msg = ENGLISH ? "File doesn't exist, skip backup: " : "文件不存在,跳过备份: ";
       chsrc_alert2 (xy_2strcat (msg, path));
       return;
@@ -845,33 +1016,67 @@ chsrc_backup (const char *path)
 
       for (size_t i=0; i < xy_seq_len(backed_up_paths); i++)
         {
-          if (xy_streql (xy_seq_at (backed_up_paths, i), path))
+          if (xy_streql (xy_seq_at (backed_up_paths, i), norm_path))
             {
+              free (norm_path);
               char *msg = ENGLISH ? "Original backup already preserved, skip backup: " : "已保留原始备份，跳过备份: ";
               chsrc_alert2 (xy_2strcat (msg, path));
               return;
             }
         }
 
-      if (!in_dry_run_mode ())
-        xy_seq_push (backed_up_paths, xy_strdup (path));
+      if (!chsrc_in_dry_run_mode ())
+        xy_seq_push (backed_up_paths, xy_strdup (norm_path));
     }
 
   log_for_file_backup_op (path);
-  if (in_dry_run_mode ()) return;
+  if (chsrc_in_dry_run_mode ())
+    {
+      free (norm_path);
+      return;
+    }
 
+  /* POSIX shell 的双引号仍会展开 $、反引号和命令替换。 */
+  char *quoted = NULL;
+  if (!xy.on_windows)
+    {
+      char *escaped = xy_str_gsub (norm_path, "'", "'\\''");
+      quoted = xy_strcat (3, "'", escaped, "'");
+      free (escaped);
+    }
+  char *cmd = NULL;
   if (xy.on_bsd || xy.on_macos)
     {
       /* BSD 和 macOS 的 cp 不支持 --backup 选项 */
-      cmd = xy_strcat (5, "cp -f ", path, " ", path, ".bak");
+      /**
+       * 原先直接拼接传入路径，保留实现供参考。
+       * 当前先规范化并引用路径，使空格和 shell 特殊字符保持字面值。
+       */
+      // cmd = xy_strcat (5, "cp -f ", path, " ", path, ".bak");
+      cmd = xy_strcat (5, "cp -f -- ", quoted, " ", quoted, ".bak");
     }
   else if (xy.on_windows)
     {
+#ifdef XY_Build_On_Windows
       /**
-       * @note /Y 表示覆盖
-       * @note 默认情况下会输出一个 "已复制  1个文件"
+       * 原先通过 cmd 的 copy 命令备份，保留实现供参考。
+       * /Y 表示覆盖，1>nul 隐藏“已复制 1 个文件”的输出。
+       * 现在直接使用 CopyFileW，使文件名中的 &、% 等字符保持字面值。
        */
-      cmd = xy_strcat (5, "copy /Y ", path, " ", path, ".bak 1>nul");
+      // cmd = xy_strcat (5, "copy /Y ", path, " ", path, ".bak 1>nul");
+      char *backup = xy_2strcat (norm_path, ".bak");
+      wchar_t *source_w = xy_utf8_to_wstr (norm_path);
+      wchar_t *backup_w = xy_utf8_to_wstr (backup);
+      bool copied = source_w && backup_w && CopyFileW (source_w, backup_w, FALSE);
+      free (source_w);
+      free (backup_w);
+      free (backup);
+      if (!copied)
+        {
+          chsrc_error2 (ENGLISH ? "Unable to back up file" : "无法备份文件");
+          exit (Exit_UserCause);
+        }
+#endif
     }
   else
     {
@@ -884,16 +1089,28 @@ chsrc_backup (const char *path)
        */
       char *ver = xy_run ("cp --version 2>&1", 1);
       /* cp (GNU coreutils) 9.4 */
-      if (strstr (ver, "GNU coreutils"))
+      if (ver && strstr (ver, "GNU coreutils"))
         {
-          cmd = xy_strcat (5, "cp ", path, " ", path, ".bak --backup='t'");
+          /**
+           * 保留原先直接拼接路径的 GNU cp 实现供参考。
+           */
+          // cmd = xy_strcat (5, "cp ", path, " ", path, ".bak --backup='t'");
+          cmd = xy_strcat (5, "cp --backup=t -- ", quoted, " ", quoted, ".bak");
         }
       else
         {
           /* 非 GNU 的 cp 可能不支持 --backup ，如 busybox cp */
-          cmd = xy_strcat (5, "cp -f ", path, " ", path, ".bak");
+          /**
+           * 保留原先直接拼接路径的通用 cp 实现供参考。
+           */
+          // cmd = xy_strcat (5, "cp -f ", path, " ", path, ".bak");
+          cmd = xy_strcat (5, "cp -f -- ", quoted, " ", quoted, ".bak");
         }
+      if (ver) free (ver);
     }
 
-  chsrc_run_as_a_service (cmd);
+  if (cmd) chsrc_run_as_a_service (cmd);
+  free (cmd);
+  free (quoted);
+  free (norm_path);
 }

@@ -34,6 +34,9 @@
 创建目录使用:
 - `chsrc_MUST_ensure_dir()`
 
+删除文件使用:
+- `chsrc_MUST_delete_file()`
+
 `chsrc_MUST_` 接口在失败时报告错误并以 `Exit_UserCause` 退出，调用后可直接继续换源流程，也支持 Dry Run。
 
 读取必须存在的配置文件使用 `chsrc_MUST_read_file()`，失败时同样退出。需要自行处理读取失败时使用 `xy_file_read()`：失败返回 `NULL`，空文件返回空字符串。允许首次创建配置的 recipe 应单独处理文件不存在的情况。

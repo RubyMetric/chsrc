@@ -919,7 +919,7 @@ xy_str_next_nonempty_line (const char *str)
  ******************************************************/
 #ifdef XY_Build_On_Windows
 /**
- * @brief UTF-8 -> Windows 宽字符
+ * @brief UTF-8 -> Windows 宽字符；非法编码返回 NULL，errno 为 EILSEQ
  *
  * @memory SAFE
  *   return caller-free
@@ -927,24 +927,24 @@ xy_str_next_nonempty_line (const char *str)
 static wchar_t *
 xy_utf8_to_wstr (const char *utf8)
 {
-  if (!utf8)
-    return NULL;
+  if (!utf8) { errno = EINVAL; return NULL; }
 
-  int wlen = MultiByteToWideChar (CP_UTF8, 0, utf8, -1, NULL, 0);
-  if (wlen <= 0)
-    return NULL;
+  int wlen = MultiByteToWideChar (CP_UTF8, MB_ERR_INVALID_CHARS, utf8, -1, NULL, 0);
+  if (wlen <= 0) { errno = EILSEQ; return NULL; }
 
-  wchar_t *wstr = xy_malloc0 ((size_t) wlen * sizeof (wchar_t));
-  if (0 == MultiByteToWideChar (CP_UTF8, 0, utf8, -1, wstr, wlen))
+  wchar_t *wstr = malloc ((size_t) wlen * sizeof (wchar_t));
+  if (!wstr) { errno = ENOMEM; return NULL; }
+  if (0 == MultiByteToWideChar (CP_UTF8, MB_ERR_INVALID_CHARS, utf8, -1, wstr, wlen))
     {
       free (wstr);
+      errno = EILSEQ;
       return NULL;
     }
   return wstr;
 }
 
 /**
- * @brief Windows 宽字符 -> UTF-8
+ * @brief Windows 宽字符 -> UTF-8；非法编码返回 NULL，errno 为 EILSEQ
  *
  * @memory SAFE
  *   return caller-free
@@ -952,17 +952,17 @@ xy_utf8_to_wstr (const char *utf8)
 static char *
 xy_wstr_to_utf8 (const wchar_t *wstr)
 {
-  if (!wstr)
-    return NULL;
+  if (!wstr) { errno = EINVAL; return NULL; }
 
-  int len = WideCharToMultiByte (CP_UTF8, 0, wstr, -1, NULL, 0, NULL, NULL);
-  if (len <= 0)
-    return NULL;
+  int len = WideCharToMultiByte (CP_UTF8, WC_ERR_INVALID_CHARS, wstr, -1, NULL, 0, NULL, NULL);
+  if (len <= 0) { errno = EILSEQ; return NULL; }
 
-  char *utf8 = xy_malloc0 ((size_t) len);
-  if (0 == WideCharToMultiByte (CP_UTF8, 0, wstr, -1, utf8, len, NULL, NULL))
+  char *utf8 = malloc ((size_t) len);
+  if (!utf8) { errno = ENOMEM; return NULL; }
+  if (0 == WideCharToMultiByte (CP_UTF8, WC_ERR_INVALID_CHARS, wstr, -1, utf8, len, NULL, NULL))
     {
       free (utf8);
+      errno = EILSEQ;
       return NULL;
     }
   return utf8;
@@ -1094,6 +1094,64 @@ xy_file_exist (const char *path);
 
 
 /**
+ * @brief 以二进制读取整个文件，并在末尾补一个 NUL
+ *
+ * @note 不做换行转换，按原始字节返回，适合配置文件的比较与回写
+ *
+ * @param[out] out_buf 文件内容；成功时由调用方释放，失败时置为 NULL
+ * @param[out] out_len 文件字节数，不含末尾补充的 NUL
+ *
+ * @return 是否读取成功；失败时保留 errno
+ *
+ * @memory SAFE
+ *   param[out] `out_buf` caller-free
+ */
+static bool
+xy_file_read_bytes (const char *path, char **out_buf, size_t *out_len)
+{
+  *out_buf = NULL;
+  *out_len = 0;
+  FILE *fp = xy_fopen (path, "rb");
+  if (!fp)
+    return false;
+
+  size_t cap = 4096;
+  size_t len = 0;
+  char *buf = xy_malloc0 (cap);
+  bool ok = true;
+  int err = 0;
+  for (;;)
+    {
+      if (len == cap - 1)
+        {
+          if (cap > SIZE_MAX / 2) { ok = false; err = EOVERFLOW; break; }
+          size_t next_cap = cap * 2;
+          char *grown = realloc (buf, next_cap);
+          if (!grown) { ok = false; err = ENOMEM; break; }
+          buf = grown;
+          cap = next_cap;
+        }
+      size_t n = fread (buf + len, 1, cap - len - 1, fp);
+      len += n;
+      /* 读失败时 errno 可能未被设置，补一个兜底以免上层报告 "Success"。 */
+      if (ferror (fp)) { ok = false; err = errno; if (0 == err) err = EIO; break; }
+      if (feof (fp)) break;
+    }
+  if (0 != fclose (fp)) { ok = false; err = errno; if (0 == err) err = EIO; }
+  if (!ok)
+    {
+      free (buf);
+      errno = err;
+      return false;
+    }
+  buf[len] = '\0';
+  *out_buf = buf;
+  *out_len = len;
+  return true;
+}
+
+
+/**
  * @brief 读取普通文件内容并返回字符串，失败时返回 NULL
  *
  * @note 已处理 `\r\n` 和 `\r`，返回的字符串均为 `\n` 换行
@@ -1106,49 +1164,14 @@ xy_file_exist (const char *path);
 static char *
 xy_file_read (const char *path)
 {
-  /* 目录的 SEEK_END 可能返回极大偏移，不能将其当成文件大小。 */
+  /* 拒绝目录与特殊设备，仅读取普通文件。 */
   if (!xy_file_exist (path))
     return NULL;
 
-  FILE *fp = xy_fopen (path, "rb");
-  if (!fp)
+  char *buf = NULL;
+  size_t len = 0;
+  if (!xy_file_read_bytes (path, &buf, &len))
     return NULL;
-
-  if (fseek (fp, 0, SEEK_END) != 0)
-    {
-      fclose (fp);
-      return NULL;
-    }
-
-  long size = ftell (fp);
-  if (size < 0 || (uintmax_t) size >= SIZE_MAX)
-    {
-      fclose (fp);
-      return NULL;
-    }
-  if (fseek (fp, 0, SEEK_SET) != 0)
-    {
-      fclose (fp);
-      return NULL;
-    }
-
-  char *buf = malloc ((size_t) size + 1);
-  if (!buf)
-    {
-      fclose (fp);
-      return NULL;
-    }
-
-  size_t read_bytes = fread (buf, 1, (size_t) size, fp);
-  if (read_bytes < (size_t) size && ferror (fp))
-    {
-      fclose (fp);
-      free (buf);
-      return NULL;
-    }
-
-  fclose (fp);
-  buf[read_bytes] = '\0';
 
   char *formatted_str = xy_str_gsub (buf, "\r\n", "\n");
   xy_ptr_replace (&formatted_str, xy_str_gsub (formatted_str, "\r", "\n"));
@@ -1845,6 +1868,41 @@ xy_dir_exist (const char *path)
   return xy_stat_is_dir (path, NULL);
 }
 
+#ifdef XY_Build_On_Windows
+/**
+ * @brief 将宽字符路径展开为绝对路径，并消除其中的 . 与 ..
+ *
+ * @param path 待展开的宽字符路径
+ * @return 调用方负责 free 的绝对路径；失败返回 NULL
+ *
+ * @note 失败时返回 NULL，同时保留 GetLastError() 供调用方映射为 errno
+ *
+ * @memory SAFE
+ *   return caller-free
+ */
+static wchar_t *
+xy_win_to_full_path (const wchar_t *path)
+{
+  DWORD need = GetFullPathNameW (path, 0, NULL, NULL);
+  if (0 == need)
+    return NULL;
+
+  wchar_t *buf = xy_malloc0 ((size_t) need * sizeof (wchar_t));
+  DWORD len = GetFullPathNameW (path, need, buf, NULL);
+  if (0 == len || len >= need)
+    {
+      DWORD error = GetLastError ();
+      free (buf);
+      SetLastError (error);
+      return NULL;
+    }
+  return buf;
+}
+
+
+#endif
+
+
 /**
  * @brief 规范化路径
  *
@@ -1935,7 +1993,7 @@ xy_path_join (const char *path1, const char *path2)
  * @brief 返回一个路径的父目录名
  *
  * @note
- *   - 返回的是真正的 "目录名" (就像文件名一样)，而不是 "路径"，所以一定是不含末尾斜杠的
+ *   - 除根目录 (`/` 或 Windows `X:\`) 外，返回结果不含末尾斜杠
  *   - 在Windows上，使用标准的 \ 作为路径分隔符
  *
  * @memory SAFE
@@ -1949,19 +2007,38 @@ xy_parent_dir (const char *path)
   /* 不管是否为Windows，全部统一使用 / 作为路径分隔符，方便后续处理 */
   xy_ptr_replace (&dir, xy_str_gsub (dir, "\\", "/"));
 
-  if (xy_str_end_with (dir, "/"))
+  if (xy_str_end_with (dir, "/") && !xy_streql (dir, "/")
+      && !(xy.on_windows && 3 == strlen (dir) && ':' == dir[1]))
     xy_ptr_replace (&dir, xy_str_delete_suffix (dir, "/"));
 
-  char *last = NULL;
+  if (xy_streql (dir, "/") || (xy.on_windows && 3 == strlen (dir) && ':' == dir[1]))
+    {
+      if (xy.on_windows)
+        xy_ptr_replace (&dir, xy_str_gsub (dir, "/", "\\"));
+      return dir;
+    }
 
-  last = strrchr (dir, '/');
+  char *last = strrchr (dir, '/');
   if (!last)
     {
       /* 路径中没有一个 / 是很奇怪的，我们直接返回 . 作为当前目录 */
       free (dir);
       return xy_strdup (".");
     }
-  *last = '\0';
+  if (last == dir)
+    {
+      /* POSIX 根目录 /foo 的父目录为 / */
+      last[1] = '\0';
+    }
+  else if (xy.on_windows && last == dir + 2 && ':' == dir[1])
+    {
+      /* Windows 盘符根目录 C:\foo 的父目录为 C:\，不能截断成 C: */
+      last[1] = '\0';
+    }
+  else
+    {
+      *last = '\0';
+    }
 
   /* Windows上重新使用 \ 作为路径分隔符 */
   if (xy.on_windows)

@@ -52,24 +52,13 @@
 /**
  * 当不存在该文件时，我们只能拼凑一个假的出来，但该函数目前只适用于 Ubuntu 和 Debian
  * 因为其它的 Debian 变体可能不使用 OS_Apt_SourceList，也可能并不适用 `VERSION_CODENAME`
- *
- * @return 文件是否存在
  */
-bool
-ensure_debian_or_ubuntu_old_sourcelist (int debian_type)
+static void
+generate_debian_or_ubuntu_old_sourcelist (int debian_type)
 {
-  bool exist = chsrc_check_file (OS_Apt_SourceList);
-
-  if (exist)
-    {
-      return true;
-    }
-  else
-    {
-      char *msg = ENGLISH ? "Will generate a new source list file"
-                          : "将生成新的源配置文件";
-      chsrc_note2 (msg);
-    }
+  char *msg = ENGLISH ? "Will generate a new source list file"
+                      : "将生成新的源配置文件";
+  chsrc_note2 (msg);
 
   /* 反向引用需要escape */
   char *codename = xy_run ("sed -nr 's/VERSION_CODENAME=(.*)/\\1/p' " ETC_OS_RELEASE, 0);
@@ -128,7 +117,21 @@ ensure_debian_or_ubuntu_old_sourcelist (int debian_type)
    * 因此，我们改用 chsrc_MUST_overwrite_file()，它会正确对待 Dry Run 模式
    */
   chsrc_MUST_overwrite_file (makeup, OS_Apt_SourceList);
+}
 
+
+/**
+ * 确保旧版 sources.list 存在；若不存在则生成新的占位文件
+ *
+ * @return 调用前文件是否已存在
+ */
+bool
+ensure_debian_or_ubuntu_old_sourcelist (int debian_type)
+{
+  if (chsrc_check_file (OS_Apt_SourceList))
+    return true;
+
+  generate_debian_or_ubuntu_old_sourcelist (debian_type);
   return false;
 }
 
