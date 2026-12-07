@@ -233,7 +233,7 @@ main (int argc, char const *argv[])
     {
       say (xy_normalize_path ("~"));
       say (xy_normalize_path ("~/"));
-      // xy_parent_dir() 得到的结果一定是不包含尾斜杠的目录名
+      // 除根目录外，xy_parent_dir() 返回的目录名不含尾斜杠
       char *home_norm = xy_normalize_path ("~");
       char *home_parent = xy_parent_dir (home_norm);
       assert_str (home_parent, "C:\\Users");

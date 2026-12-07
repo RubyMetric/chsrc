@@ -6,19 +6,19 @@
  * Contributors  : @ccmywish
  *               |
  * Created On    : <2026-11-12>
- * Last Modified : <2026-12-01>
+ * Last Modified : <2026-12-07>
  *
- * Win32 后端：使用 ReplaceFileW/MoveFileExW 暂存并原子替换目标文件。
- * 已有文件通过 ReplaceFileW 保留目标 ACL；新建文件继承父目录 ACL。
- * 路径使用普通 Win32 表示，长度超限按文件系统错误返回。
+ * 事务性文件更新的 Windows 后端。
+ * 已有文件用 ReplaceFileW 替换以保留目标 ACL，新建文件用 MoveFileExW 避免覆盖并发创建的文件（继承父目录 ACL）。
+ * 直接使用标准 Win32 路径，不做 \\?\ 长路径扩展，路径超限按普通文件系统错误返回。
  * ------------------------------------------------------------*/
 
 #ifdef XY_Build_On_Windows
 
 /**
- * 将 Windows 文件系统错误映射为统一入口使用的 errno。
+ * @brief 将 Win32 错误码映射后写入 errno，供公共入口统一报错
  *
- * @param error 紧接失败的系统调用取得的 GetLastError() 值
+ * @param[in] error 失败的系统调用产生的 GetLastError() 值
  */
 static void
 txfu_set_errno (DWORD error)
@@ -28,17 +28,18 @@ txfu_set_errno (DWORD error)
 
 
 /**
- * 解析链接后的最终路径，并输出文件信息。
- * 将 API 返回的设备前缀还原为普通盘符或 UNC 路径。
+ * @brief 解析符号链接/重解析点得到最终路径，同时可选输出文件信息
  *
- * @param path 目标路径
- * @param out_info 可为 NULL；非空时写入文件信息
- * @return 调用方负责 free 的宽字符路径；失败返回 NULL 并设置 errno
+ * 会把 GetFinalPathNameByHandleW() 返回的 \\?\ 和 \\?\UNC\ 前缀还原为普通盘符或 UNC 路径。
+ *
+ * @param[in]  path     目标路径
+ * @param[out] out_info 可为 NULL；非空时写入文件信息
+ * @return 最终宽字符路径（调用方负责 free）；失败返回 NULL 并设置 errno
  */
 static wchar_t *
 txfu_to_final_path (const wchar_t *path, BY_HANDLE_FILE_INFORMATION *out_info)
 {
-  // 注，`CreateFileW()` 本身就会跟随链接因此无需更多的处理
+  /* CreateFileW() 默认会跟随符号链接，不需要额外处理 */
   HANDLE handle = CreateFileW (path, 0,
                                FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
                                NULL, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, NULL);
@@ -58,9 +59,7 @@ txfu_to_final_path (const wchar_t *path, BY_HANDLE_FILE_INFORMATION *out_info)
     }
   if (out_info) *out_info = info;
 
-  /**
-   * 512 个宽字符作为初始容量；不足时按 API 返回的实际需求扩容。
-   */
+  /* 先按 512 宽字符分配，不够时再按返回长度重分配 */
   DWORD cap = 512;
   wchar_t *buf = NULL;
   for (;;)
@@ -90,10 +89,10 @@ txfu_to_final_path (const wchar_t *path, BY_HANDLE_FILE_INFORMATION *out_info)
 
 
 /**
- * 取得绝对路径并消除 . 和 ..，供新文件解析父目录。
+ * @brief 将宽字符路径展开为规范的绝对路径（消除 . 和 ..）
  *
- * @param path 待展开的宽字符路径
- * @return 调用方负责 free 的绝对路径；失败返回 NULL 并设置 errno
+ * @param[in] path 待展开的宽字符路径
+ * @return 绝对路径（调用方负责 free）；失败返回 NULL 并设置 errno
  */
 static wchar_t *
 txfu_to_full_path (const wchar_t *path)
@@ -106,13 +105,14 @@ txfu_to_full_path (const wchar_t *path)
 
 
 /**
- * 在目标文件同目录创建 .chsrc-XXXXXX 临时文件。
- * 文件名开头的点号与 POSIX 后端一致，便于识别并清理临时文件。
+ * @brief 在目标同目录创建一个 .chsrc-XXXXXX 临时文件
  *
- * @param target_file_path 目标文件的绝对路径
- * @param out_tmpfile_handle 成功时接收临时文件的可写句柄，调用方负责 CloseHandle
- * @param out_tmpfile_path 成功时接收临时文件路径，调用方负责 free 及删除文件
- * @return 成功返回 true；失败返回 false 并设置 errno，输出参数不变
+ * 命名格式与 POSIX 后端保持一致，便于识别和清理残留临时文件。
+ *
+ * @param[in]  target_file_path   目标文件的绝对路径
+ * @param[out] out_tmpfile_handle 成功时写入可写句柄，调用方负责 CloseHandle()
+ * @param[out] out_tmpfile_path   成功时写入临时文件路径，调用方负责删文件和 free
+ * @return 成功返回 true；失败返回 false 并设置 errno，不修改输出参数
  */
 static bool
 txfu_create_temp_file_in_same_dir (const wchar_t *target_file_path,
@@ -122,22 +122,15 @@ txfu_create_temp_file_in_same_dir (const wchar_t *target_file_path,
   if (!slash) { errno = EINVAL; return false; }
   size_t dir_len = (size_t) (slash - target_file_path) + 1;
   const wchar_t suffix[] = L".chsrc-XXXXXX";
-  /**
-   * 目录部分加完整后缀，sizeof suffix 已包含结尾 NUL。
-   */
+  /* 拼出 "<目录>.chsrc-XXXXXX" 模板，sizeof suffix 已含末尾 NUL */
   wchar_t *pattern = xy_malloc0 (dir_len * sizeof (wchar_t) + sizeof suffix);
   memcpy (pattern, target_file_path, dir_len * sizeof (wchar_t));
   memcpy (pattern + dir_len, suffix, sizeof suffix);
 
-  /**
-   * 16 次是命名竞争的重试上限：容忍短暂冲突，同时避免持续竞争时无限循环。
-   */
+  /* 遇到文件名冲突时最多重试 16 次 */
   for (int i = 0; i < 16; i++)
     {
-      /**
-       * _wmktemp_s 生成宽字符临时文件名，CreateFileW 创建实际文件，
-       * 使临时文件名与 POSIX 后端一致，不受 GetTempFileNameW 的命名限制。
-       */
+      /* 用 _wmktemp_s 生成和 POSIX 一致的 .chsrc-XXXXXX 命名，再用 CreateFileW 真正创建 */
       wchar_t *candidate = _wcsdup (pattern);
       errno_t retcode = _wmktemp_s (candidate, wcslen (candidate) + 1);
       if (0 != retcode)
@@ -147,9 +140,7 @@ txfu_create_temp_file_in_same_dir (const wchar_t *target_file_path,
           errno = retcode;
           return false;
         }
-      /**
-       * CREATE_NEW 保证不覆盖其他进程在生成名字后抢先创建的文件。
-       */
+      /* CREATE_NEW 保证文件已存在时失败，避免覆盖并发创建的同名文件 */
       HANDLE handle = CreateFileW (candidate, GENERIC_WRITE, 0, NULL, CREATE_NEW,
                                    FILE_ATTRIBUTE_NORMAL, NULL);
       if (INVALID_HANDLE_VALUE != handle)
@@ -175,16 +166,17 @@ txfu_create_temp_file_in_same_dir (const wchar_t *target_file_path,
 
 
 /**
- * 将指定字节写入目标同目录的临时文件，刷新并关闭句柄，再复制所需属性。
- * 新内容和回滚快照共用此写入过程，ACL 在后续替换目标时保留。
+ * @brief 在目标同目录写好临时文件（新内容和回滚备份共用），刷盘关闭句柄并按需复制属性
  *
- * @param target_file_path 目标文件的绝对路径，用于确定暂存目录
- * @param preserve_target_attrs 是否复制已有目标的普通文件属性
- * @param target_file_attrs 已有目标的属性；preserve_target_attrs 为 false 时忽略
- * @param content_bytes 待写入字节；content_len 为零时可为 NULL
- * @param content_len 字节数，不包含额外的字符串结束符
- * @param out_pending_file_path 成功时接收调用方负责 free 的暂存文件路径，失败时为 NULL
- * @return 成功返回 true；失败删除临时文件、返回 false 并设置 errno
+ * 目标的 ACL 由后续 ReplaceFileW() 保留，此处只复制归档、隐藏、系统和不索引属性。
+ *
+ * @param[in]  target_file_path      目标文件的绝对路径，用于确定暂存目录
+ * @param[in]  preserve_target_attrs 是否复制已有目标的文件属性
+ * @param[in]  target_file_attrs     已有目标的属性；preserve_target_attrs 为 false 时忽略
+ * @param[in]  content_bytes         待写入的字节内容；content_len 为 0 时可为 NULL
+ * @param[in]  content_len           字节数（不含末尾可能多补的 '\0'）
+ * @param[out] out_pending_file_path 成功时写入暂存文件路径（调用方负责 free），失败时置 NULL
+ * @return 成功返回 true；失败时删除临时文件、返回 false 并设置 errno
  */
 static bool
 txfu_create_pending_file (const wchar_t *target_file_path, bool preserve_target_attrs, DWORD target_file_attrs,
@@ -199,10 +191,7 @@ txfu_create_pending_file (const wchar_t *target_file_path, bool preserve_target_
   bool ok = true;
   DWORD error = 0;
   size_t written = 0;
-  /**
-   * 每次最多写 64 KiB，避免将任意 size_t 长度直接截断为 WriteFile 的 DWORD。
-   * 该值只决定分块大小，文件总长度和内容不受限制。
-   */
+  /* WriteFile 的长度参数是 DWORD，按 64 KiB 分块写，避免 size_t 直接强转截断 */
   const DWORD write_chunk_size = 64 * 1024;
   while (written < content_len)
     {
@@ -252,13 +241,12 @@ txfu_create_pending_file (const wchar_t *target_file_path, bool preserve_target_
 
 
 /**
- * 将计划中的旧字节快照写成目标同目录的回滚备份。
- * 快照已在暂存阶段与磁盘内容复核；此备份供失败回滚使用，与 .bak 备份独立。
+ * @brief 把已核对过的旧内容快照写成目标同目录的回滚备份（与用户的 .bak 备份独立）
  *
- * @param target_file_path 已解析链接的目标文件绝对路径
- * @param target_file_attrs 当前目标的文件属性
- * @param update_plan 已有文件的更新计划，提供旧快照及长度
- * @param out_backup_file_path 成功时接收调用方负责 free 的回滚备份路径，失败时为 NULL
+ * @param[in]  target_file_path     已解析链接的目标文件绝对路径
+ * @param[in]  target_file_attrs    当前目标的文件属性
+ * @param[in]  update_plan          已有文件的更新计划，提供旧内容快照及长度
+ * @param[out] out_backup_file_path 成功时写入回滚备份路径（调用方负责 free），失败时置 NULL
  * @return 成功返回 true；失败返回 false 并设置 errno
  */
 static bool
@@ -271,12 +259,14 @@ txfu_backup_target_file_in_same_dir (const wchar_t *target_file_path, DWORD targ
 
 
 /**
- * 解析已有符号链接/重解析点，替换最终目标以保留链接本身；再把新内容与
- * 回滚内容写入同目录临时文件。旧快照已被外部修改时以 EAGAIN 拒绝整批更新。
- * 记录卷序列号与文件索引，供重复检测识别硬链接。
+ * @brief 暂存单个文件的更新
  *
- * @param op 待暂存的单文件更新计划
- * @param stage 已清零的暂存项；无论成功或失败，调用方最后均须调用 txfu_discard
+ * - 已有文件：跟随链接取最终路径和文件 ID（供硬链接检测），检查写权限并核对旧快照
+ *   （不一致时置 errno = EAGAIN），再在同目录写好新内容临时文件和回滚备份
+ * - 新建文件：确认路径未被占用（含悬空重解析点），校验文件名后创建父目录并写好新内容临时文件
+ *
+ * @param[in]  op    单文件更新计划
+ * @param[out] stage 已清零的暂存项；无论成败，调用方最后都须调用 txfu_discard() 清理
  * @return 成功返回 true；失败返回 false 并设置 errno
  */
 static bool
@@ -342,10 +332,7 @@ txfu_stage (const FileUpdate_Plan_t *op, StagedFileUpdate_t *stage)
           goto done;
         }
 
-      /**
-       * GetFileAttributesW 对悬空重解析点也返回失败，这里用
-       * OPEN_REPARSE_POINT 再确认路径没有被占用。
-       */
+      /* GetFileAttributesW 遇到悬空重解析点也会报找不到，这里用 OPEN_REPARSE_POINT 再查一次，确保路径没被占着 */
       HANDLE occupied = CreateFileW (
         wnorm, 0, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL,
         OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_BACKUP_SEMANTICS, NULL);
@@ -371,9 +358,7 @@ txfu_stage (const FileUpdate_Plan_t *op, StagedFileUpdate_t *stage)
       const wchar_t *base = full + base_off;
       if (slash)
         {
-          /**
-           * C:\\ 的末尾斜杠必须保留；C: 表示该驱动器的当前目录。
-           */
+          /* 盘符根目录（如 C:\）必须保留末尾反斜杠，截成 C: 会变成该盘的当前目录 */
           if (slash == parent + 2 && L':' == parent[1]) slash[1] = L'\0';
           else *slash = L'\0';
         }
@@ -385,9 +370,7 @@ txfu_stage (const FileUpdate_Plan_t *op, StagedFileUpdate_t *stage)
           goto done;
         }
 
-      /**
-       * 先校验最终组件，再创建父目录，避免非法计划留下空目录。
-       */
+      /* 先校验文件名合法再建父目录，避免遇到非法路径时留下空目录 */
       char *parent_utf8 = xy_wstr_to_utf8 (parent);
       bool dir_ok = parent_utf8 && chsrc_ensure_dir (parent_utf8, false);
       int dir_err = parent_utf8 ? errno : EINVAL;
@@ -429,11 +412,13 @@ done:
 
 
 /**
- * 替换已有文件并保留目标 ACL；无法合并权限时让系统调用失败。
+ * @brief 替换已有文件并保留目标的 ACL
  *
- * @param target_file_path 被替换的已有目标文件路径
- * @param replacement_file_path 已写入并关闭的同目录临时文件路径；提交时为新内容，回滚时为旧内容备份
- * @return 成功返回非零；失败返回零，调用方通过 GetLastError() 取得错误
+ * 不传 REPLACEFILE_IGNORE_MERGE_ERRORS，权限合并失败时直接报错。
+ *
+ * @param[in] target_file_path      被替换的已有目标路径
+ * @param[in] replacement_file_path 已写完并关闭的同目录临时文件路径（提交时为新内容，回滚时为旧内容备份）
+ * @return 成功返回非零；失败返回零，通过 GetLastError() 取错误码
  */
 static BOOL
 txfu_replace_file (const wchar_t *target_file_path, const wchar_t *replacement_file_path)
@@ -443,10 +428,13 @@ txfu_replace_file (const wchar_t *target_file_path, const wchar_t *replacement_f
 
 
 /**
- * 提交暂存内容；已有文件原位替换，新文件拒绝覆盖后来出现的同名路径。
+ * @brief 提交单个暂存项
  *
- * @param stage 暂存完成的更新项，成功后清空已消耗的临时路径
- * @param op 更新计划，existed 决定替换或新建
+ * 已有文件用 ReplaceFileW() 原位替换；新建文件用不带 MOVEFILE_REPLACE_EXISTING 的
+ * MoveFileExW()，拒绝覆盖中途出现的同名文件。
+ *
+ * @param[in,out] stage 暂存完成的更新项；成功后清空已消耗的临时路径指针
+ * @param[in]     op    更新计划，通过 existed 区分替换还是新建
  * @return 成功返回 true；失败返回 false 并设置 errno
  */
 static bool
@@ -467,11 +455,13 @@ txfu_commit (StagedFileUpdate_t *stage, const FileUpdate_Plan_t *op)
 
 
 /**
- * 恢复已提交的文件；已有文件换回旧快照，新建文件直接删除。
+ * @brief 回滚已提交的更新项
  *
- * @param stage 已提交的暂存项，成功后清空已消耗的回滚备份路径
- * @param op 原更新计划
- * @return 成功返回 true；失败返回 false 并设置 errno，保留恢复路径
+ * 已有文件用回滚备份替换回去，新建文件直接删除。
+ *
+ * @param[in,out] stage 已提交的暂存项；成功后清空已消耗的回滚备份路径指针
+ * @param[in]     op    原更新计划
+ * @return 成功返回 true；失败返回 false 并设置 errno（备份路径不清空，供上层提示手动恢复）
  */
 static bool
 txfu_rollback (StagedFileUpdate_t *stage, const FileUpdate_Plan_t *op)
@@ -494,10 +484,10 @@ txfu_rollback (StagedFileUpdate_t *stage, const FileUpdate_Plan_t *op)
 
 
 /**
- * 返回供错误消息显示的 UTF-8 恢复路径。
+ * @brief 返回回滚失败时展示给用户的 UTF-8 恢复路径
  *
- * @param stage 回滚失败的暂存项；有备份时优先使用备份路径
- * @return 调用方负责 free 的路径
+ * @param[in] stage 回滚失败的暂存项；有回滚备份时优先返回备份路径，否则返回目标路径
+ * @return UTF-8 路径，调用方负责 free
  */
 static char *
 txfu_recovery_path (const StagedFileUpdate_t *stage)
@@ -507,9 +497,9 @@ txfu_recovery_path (const StagedFileUpdate_t *stage)
 
 
 /**
- * 尝试删除未消耗的临时文件并释放路径；回滚失败的备份按标志保留。
+ * @brief 删除尚未消耗的临时文件并释放暂存项中的路径
  *
- * @param stage 待清理的暂存项，可为部分暂存或全零状态，清理后不再使用
+ * @param[in,out] stage 待清理的暂存项（允许部分暂存或全零状态）；若标记了 need_to_keep_backup_file 则保留回滚备份
  */
 static void
 txfu_discard (StagedFileUpdate_t *stage)
@@ -523,13 +513,13 @@ txfu_discard (StagedFileUpdate_t *stage)
 
 
 /**
- * 判断两个暂存项是否指向同一文件。
- * 路径相同（大小写不敏感）表示同一条目录项；路径不同但卷序列号与文件
- * 索引相同表示硬链接。硬链接必须分别提交，因此仅在冲突检测时使用。
+ * @brief 判断两个暂存项的目标关系
  *
- * @param a 第一个暂存项
- * @param b 第二个暂存项
- * @return 相同路径、同一文件的不同硬链接或不同文件
+ * 路径相同（忽略大小写）返回 FileUpdate_SamePath；路径不同但卷序列号和文件索引一致说明是硬链接，返回 FileUpdate_SameFile。
+ *
+ * @param[in] a 第一个暂存项
+ * @param[in] b 第二个暂存项
+ * @return 同路径、同文件硬链接或不同文件
  */
 static FileUpdateIdentity_t
 txfu_identity (const StagedFileUpdate_t *a, const StagedFileUpdate_t *b)

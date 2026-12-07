@@ -1099,6 +1099,7 @@ xy_file_exist (const char *path);
  *
  * @note 不做换行转换，按原始字节返回，适合配置文件的比较与回写
  *
+ * @param[in]  path    目标文件路径
  * @param[out] out_buf 文件内容；成功时由调用方释放，失败时置为 NULL
  * @param[out] out_len 文件字节数，不含末尾补充的 NUL
  *
@@ -1134,7 +1135,7 @@ xy_file_read_bytes (const char *path, char **out_buf, size_t *out_len)
         }
       size_t n = fread (buf + len, 1, cap - len - 1, fp);
       len += n;
-      /* 读失败时 errno 可能未被设置，补一个兜底以免上层报告 "Success"。 */
+      /* fread 失败时不一定设置 errno，补一个 EIO 兜底以免上层误报 "Success" */
       if (ferror (fp)) { ok = false; err = errno; if (0 == err) err = EIO; break; }
       if (feof (fp)) break;
     }
@@ -1158,9 +1159,8 @@ xy_file_read_bytes (const char *path, char **out_buf, size_t *out_len)
  * @note
  *   已处理 `\r\n` 和 `\r`，返回的字符串均为 `\n` 换行
  *
- *   Windows：文本模式下 `fread()` 会将文件中的 `\r\n` 转换为程序读取时的 `\n`；
- *   POSIX：文本模式和二进制模式没有区别，不会进行换行符转换；
- *   因此统一使用 `xy_file_read_bytes()` 读取原始字节，再将 `\r\n` 和单独的 `\r` 转为 `\n`。
+ *   Windows 文本模式下 `fread()` 会把 `\r\n` 转成 `\n`，POSIX 下文本模式和二进制模式没区别；
+ *   因此统一用 `xy_file_read_bytes()` 读原始字节，再把 `\r\n` 和单独的 `\r` 转为 `\n`
  *
  * @flavor Ruby: IO::read
  *
@@ -1170,7 +1170,7 @@ xy_file_read_bytes (const char *path, char **out_buf, size_t *out_len)
 static char *
 xy_file_read (const char *path)
 {
-  /* 拒绝目录与特殊设备，仅读取普通文件。 */
+  /* 只读普通文件，拒绝目录和特殊设备 */
   if (!xy_file_exist (path))
     return NULL;
 
@@ -1666,10 +1666,10 @@ enum XyStatError
 
 
 /**
- * 将文件状态查询错误映射为 errno。
+ * @brief 将 XyStatError 转为对应的 errno
  *
- * @param err 文件状态查询失败时返回的错误
- * @return 对应的 errno 值
+ * @param[in] err 文件状态查询错误码
+ * @return 对应的 errno 值；未归类错误返回 EIO
  */
 static int
 xy_stat_error_to_errno (enum XyStatError err)
@@ -1900,10 +1900,10 @@ xy_dir_exist (const char *path)
 
 #ifdef XY_Build_On_Windows
 /**
- * 将 Windows 文件系统错误映射为 errno。
+ * @brief 将 Win32 错误码转为对应的 errno
  *
- * @param error 紧接失败的系统调用取得的 GetLastError() 值
- * @return 对应的 errno 值
+ * @param[in] error 失败的系统调用产生的 GetLastError() 值
+ * @return 对应的 errno 值；未归类错误返回 EIO
  */
 static int
 xy_win_error_to_errno (DWORD error)
@@ -1938,12 +1938,10 @@ xy_win_error_to_errno (DWORD error)
 
 
 /**
- * @brief 展开为绝对路径
+ * @brief 将宽字符路径展开为绝对路径（封装 GetFullPathNameW）
  *
- * @param path 待展开的宽字符路径
- * @return 调用方负责 free 的绝对路径；失败返回 NULL
- *
- * @note 失败时返回 `NULL`，同时保留 `GetLastError()` 供调用方映射为 `errno`
+ * @param[in] path 待展开的宽字符路径
+ * @return 展开后的绝对路径（调用方负责 free）；失败返回 NULL 并保留 GetLastError()
  *
  * @cite 函数名不叫 `to_absolute_path()` 是因为遵循 Windows 自己的命名。这个函数是只给 Windows 实现调用的，所以维护者必定对 Windows API 比较熟悉，改名反而不容易知道对应函数是什么。
  *
@@ -2094,15 +2092,15 @@ xy_parent_dir (const char *path)
       free (dir);
       return xy_strdup (".");
     }
-  /* 注意：根目录后紧跟的一级目录需要特殊对待 */
+  /* 根目录下一级路径要特殊处理，不能把根目录斜杠裁掉 */
   if (last == dir)
     {
-      /* POSIX 根目录 /foo 的父目录为 / */
+      /* POSIX 下 /foo 的父目录是 /，不能截成空串 */
       last[1] = '\0';
     }
   else if (xy.on_windows && last == dir + 2 && ':' == dir[1])
     {
-      /* Windows 盘符根目录 C:\foo 的父目录为 C:\，不能截断成 C: */
+      /* Windows 下 C:\foo 的父目录是 C:\，不能截成 C: */
       last[1] = '\0';
     }
   else

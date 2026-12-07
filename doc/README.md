@@ -4,10 +4,10 @@
  ! Doc Type      : Markdown
  ! Doc Name      : (Document Introduction.md)
  ! Doc Authors   : 曾奥然 <ccmywish@qq.com>
- ! Contributors  : Nul None <nul@none.org>
+ ! Contributors  : @Mikachu2333
  !               |
  ! Created On    : <2024-12-27>
- ! Last Modified : <2025-08-22>
+ ! Last Modified : <2026-12-07>
  ! ---------------------------------------------------------- -->
 
 # 文档说明
@@ -24,7 +24,8 @@ E2E (End-to-End) 开发文档:
 
 - 如何编写一个具体的 recipe，请参考 [10-如何编写recipe.md](./10-如何编写recipe.md)
 - 如何修改换源链接、模糊/精准测速链接，请参考 [11-如何设置换源链接与测速链接.md](./11-如何设置换源链接与测速链接.md)
-- 如何准备更新计划，以及跨平台暂存、备份、提交和回滚的过程，请参考 [13-事务性文件批量更新.md](./13-事务性文件批量更新.md)
+- `recipe` 可调用的框架和工具函数，请参考 [12-API.md](./12-API.md)
+- 如何批量更新多个配置文件（含暂存、备份与回滚机制），请参考 [13-事务性文件批量更新.md](./13-事务性文件批量更新.md)
 
 <br>
 

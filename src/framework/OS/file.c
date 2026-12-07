@@ -10,7 +10,7 @@
  *               | @NewbieXvwu
  *               |
  * Created On    : <2026-12-05>
- * Last Modified : <2026-12-06>
+ * Last Modified : <2026-12-07>
  *
  * chsrc file and directory operations
  * ------------------------------------------------------------*/
@@ -522,8 +522,10 @@ chsrc_run_as_script_file (const char *script_content, const char *filename, cons
 
 
 /**
- * @brief 读取文件并统一换行，失败时报告错误并以 Exit_UserCause 退出
- * @return 文件内容，调用者需要 free；空文件返回空字符串
+ * @brief 读取文件并统一换行为 `\n`，失败时报告错误并以 Exit_UserCause 退出
+ *
+ * @param[in] filename 目标文件路径
+ * @return 文件内容（调用方负责 free）；空文件返回空字符串
  */
 static char *
 chsrc_MUST_read_file (const char *filename)
@@ -562,11 +564,12 @@ chsrc_view_file (const char *path)
 }
 
 /**
- * @brief 逐级确保目录存在；失败时设置 errno 并返回 false
+ * @brief 递归确保目录存在（类似 mkdir -p），失败时设置 errno 并返回 false
  *
- * @param dir 目标目录路径（UTF-8）
- * @param log_and_respect_dry_run 为 true 时输出操作/错误日志并遵守 Dry Run；
- *                               为 false 时静默创建目录，供已处理 Dry Run 的事务入口调用
+ * @param[in] dir                     目标目录路径（UTF-8）
+ * @param[in] log_and_respect_dry_run 为 true 时打印创建/错误日志并遵守 Dry Run；
+ *                                    为 false 时静默执行（供已经处理过 Dry Run 的事务更新层调用）
+ * @return 目录已存在、创建成功或 Dry Run 时返回 true；失败返回 false 并设置 errno
  */
 static bool
 chsrc_ensure_dir (const char *dir, bool log_and_respect_dry_run)
@@ -718,7 +721,12 @@ chsrc_ensure_dir (const char *dir, bool log_and_respect_dry_run)
 
 
 /**
- * @return 成功或 Dry Run 时返回 true，失败时报告错误并返回 false，由调用方决定是否退出
+ * @brief 将字符串写入文件（底层公共实现，按 op 决定追加或覆写）
+ *
+ * @param[in] str      待写入的字符串
+ * @param[in] filename 目标文件路径
+ * @param[in] op       写操作类型（决定日志展示及打开模式）
+ * @return 成功或 Dry Run 时返回 true；失败时报告错误并返回 false，由调用方决定是否退出
  */
 static bool
 chsrc_write_file (const char *str, const char *filename, FileWriteOp op)
@@ -794,7 +802,11 @@ cleanup:
 }
 
 /**
- * @return 成功或 Dry Run 时返回 true，失败时报告错误并返回 false，由调用方决定是否退出
+ * @brief 向文件末尾追加内容（文件或父目录不存在时自动创建）
+ *
+ * @param[in] str      要追加的字符串
+ * @param[in] filename 目标文件路径
+ * @return 成功或 Dry Run 时返回 true；失败时报告错误并返回 false，由调用方决定是否退出
  */
 static bool
 chsrc_append_to_file (const char *str, const char *filename)
@@ -803,8 +815,12 @@ chsrc_append_to_file (const char *str, const char *filename)
 }
 
 /**
- * @return 成功或 Dry Run 时返回 true，失败时报告错误并返回 false，由调用方决定是否退出
- * @note 本函数不会在 `str` 末尾添加换行符，所以你可能需要在 `str` 中手动添加
+ * @brief 向文件开头插入内容（文件或父目录不存在时自动创建）
+ *
+ * @param[in] str      要插入到开头的字符串
+ * @param[in] filename 目标文件路径
+ * @return 成功或 Dry Run 时返回 true；失败时报告错误并返回 false，由调用方决定是否退出
+ * @note 本函数不会在 `str` 末尾添加换行符，需要时请自行加上
  */
 static bool
 chsrc_prepend_to_file (const char *str, const char *filename)
@@ -849,7 +865,11 @@ cleanup:
 }
 
 /**
- * @return 成功或 Dry Run 时返回 true，失败时报告错误并返回 false，由调用方决定是否退出
+ * @brief 用给定内容覆写文件（文件或父目录不存在时自动创建）
+ *
+ * @param[in] str      要写入的字符串
+ * @param[in] filename 目标文件路径
+ * @return 成功或 Dry Run 时返回 true；失败时报告错误并返回 false，由调用方决定是否退出
  */
 static bool
 chsrc_overwrite_file (const char *str, const char *filename)
@@ -887,11 +907,10 @@ chsrc_MUST_overwrite_file (const char *str, const char *filename)
 
 
 /**
- * 为 POSIX shell 参数添加单引号，并转义其中的单引号。
- * 双引号仍会展开 $、反引号和命令替换，因此这里使用单引号保持字面值。
+ * @brief 用单引号包裹 POSIX shell 参数，防止 $, `, $(...) 等被展开
  *
- * @param arg 需要按字面值传给 shell 的参数
- * @return 调用方负责 free 的已引用参数
+ * @param[in] arg 原始参数字符串（其中的单引号会转义为 '\''）
+ * @return 包裹后的参数字符串，调用方负责 free
  */
 static char *
 chsrc_quote_posix_shell_arg (const char *arg)
@@ -952,22 +971,17 @@ chsrc_backup (const char *path)
   char *cmd = NULL;
   if (xy.on_bsd || xy.on_macos)
     {
-      /* BSD 和 macOS 的 cp 不支持 --backup 选项 */
-      /**
-       * 原先直接拼接传入路径，保留实现供参考。
-       * 当前先规范化并引用路径，使空格和 shell 特殊字符保持字面值。
-       */
+      /* BSD 和 macOS 的 cp 不支持 --backup 选项。
+       * 下面注释掉的是原先直接拼路径的写法，保留作参考；
+       * 现在改用单引号包裹规范化后的路径，避免空格和 shell 特殊字符出问题。 */
       // cmd = xy_strcat (5, "cp -f ", path, " ", path, ".bak");
       cmd = xy_strcat (5, "cp -f -- ", quoted, " ", quoted, ".bak");
     }
   else if (xy.on_windows)
     {
 #ifdef XY_Build_On_Windows
-      /**
-       * 原先通过 cmd 的 copy 命令备份，保留实现供参考。
-       * `/Y` 表示覆盖，`1>nul` 隐藏 `已复制 1 个文件` 的输出。
-       * 现在直接使用 CopyFileW，使文件名中的 &、% 等字符保持字面值。
-       */
+      /* 原先调 cmd 的 copy 备份（/Y 表示覆盖，1>nul 隐藏"已复制 1 个文件"），保留作参考。
+       * 现在改用 CopyFileW，避免路径里的 &、% 等字符被 cmd 误解析。 */
       // cmd = xy_strcat (5, "copy /Y ", path, " ", path, ".bak 1>nul");
       char *backup = xy_2strcat (norm_path, ".bak");
       wchar_t *source_w = xy_utf8_to_wstr (norm_path);
@@ -996,18 +1010,13 @@ chsrc_backup (const char *path)
       /* cp (GNU coreutils) 9.4 */
       if (ver && strstr (ver, "GNU coreutils"))
         {
-          /**
-           * 保留原先直接拼接路径的 GNU cp 实现供参考。
-           */
+          /* 原先直接拼路径的 GNU cp 写法，保留作参考 */
           // cmd = xy_strcat (5, "cp ", path, " ", path, ".bak --backup='t'");
           cmd = xy_strcat (5, "cp --backup=t -- ", quoted, " ", quoted, ".bak");
         }
       else
         {
-          /* 非 GNU 的 cp 可能不支持 --backup ，如 busybox cp */
-          /**
-           * 保留原先直接拼接路径的通用 cp 实现供参考。
-           */
+          /* 非 GNU 的 cp 可能不支持 --backup（如 busybox cp）；下方注释保留原先写法作参考 */
           // cmd = xy_strcat (5, "cp -f ", path, " ", path, ".bak");
           cmd = xy_strcat (5, "cp -f -- ", quoted, " ", quoted, ".bak");
         }

@@ -374,7 +374,7 @@ chsrc_run_directly (const char *cmd)
 }
 
 
-/* 文件操作复用命令执行；下方脚本入口再复用临时文件操作。 */
+/* OS/file.c 依赖上面的 chsrc_run()，而下面的脚本执行函数又依赖 OS/file.c 中的 chsrc_run_as_script_file()，因此在此处引入 */
 #include "OS/file.c"
 
 

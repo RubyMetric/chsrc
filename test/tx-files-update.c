@@ -6,9 +6,9 @@
  * Contributors  : @ccmywish
  *               |
  * Created On    : <2026-11-12>
- * Last Modified : <2026-11-13>
+ * Last Modified : <2026-12-07>
  *
- * 通用文件更新测试：刻意不引入 env.c 或任何配置格式解析器。
+ * 事务性文件批量更新测试，只测底层的字节更新与回滚机制，不依赖具体配置格式。
  * ------------------------------------------------------------*/
 
 #define Chsrc_Version "chsrc-tx-files-update-tester"
@@ -174,7 +174,7 @@ get_TestRootDir_entries_count (void)
 static void
 cleanup_test_root (void)
 {
-  /* Test_Root 只能来自上面的固定 mkdtemp 模板；失败时保留现场。 */
+  /* Test_Root 由 main() 中的 chsrc_make_tmpdir() 创建；断言失败时不会走到这里，方便保留现场排查。 */
   char *cleanup = xy_strcat (3, "rm -rf -- \"", Test_Root, "\"");
   assert (0 == system (cleanup));
   free (cleanup);
@@ -288,7 +288,7 @@ test_commit_rollback (void)
 #endif
   get_TestRootDir_entries_count ();
 
-  /* 新建文件在后续失败时回滚为不存在。 */
+  /* 批次里新建的文件，若后续项提交失败，回滚后应被删掉 */
   remove_file (first);
   free (ops[0].old_content);
   ops[0] = plan_file_update (first, "new\n", 4);
@@ -403,7 +403,9 @@ test_symlink_and_duplicate_targets (void)
 
 #endif
 
-/* 两个不同路径指向同一个新建文件时，内容冲突必须整批拒绝。 */
+/**
+ * @brief 两个不同路径指向同一个新建文件时，内容冲突必须整批拒绝
+ */
 static void
 test_duplicate_new_paths (void)
 {
@@ -439,7 +441,9 @@ test_empty_content (void)
 
 #ifndef XY_Build_On_Windows
 
-/* 悬空符号链接不能被跟随，也不能顺带创建其目标。 */
+/**
+ * @brief 悬空符号链接不能被跟随，也不能顺带创建其目标
+ */
 static void
 test_dangling_symlink_target (void)
 {
@@ -459,8 +463,10 @@ test_dangling_symlink_target (void)
   free (missing);
 }
 
-/* 硬链接的两个目录项必须合并为同一次提交：内容不同时拒绝整批，
- * 内容相同时分别替换两个目录项，避免漏写其中一个路径。 */
+/**
+ * @brief 指向同一文件的两个硬链接路径：新内容不同时整批拒绝，
+ *        新内容相同时必须分别替换两个目录项，不能合并，否则会漏改另一个路径
+ */
 static void
 test_hardlink_targets (void)
 {
@@ -469,7 +475,7 @@ test_hardlink_targets (void)
   overwrite_file_with_bytes (first, "old", 3);
   if (0 != link (first, second))
     {
-      /* 文件系统不支持硬链接时跳过。 */
+      /* 文件系统不支持硬链接时跳过 */
       free (first);
       free (second);
       return;
@@ -501,7 +507,9 @@ test_hardlink_targets (void)
   free (second);
 }
 
-/* 目标 basename 接近 NAME_MAX 时，临时文件不得再拼接目标名。 */
+/**
+ * @brief 目标文件名接近 NAME_MAX 时，临时文件使用固定短名，不会因拼接原文件名而超长
+ */
 static void
 test_long_basename_target (void)
 {
@@ -527,7 +535,7 @@ test_long_basename_target (void)
 #endif
 
 /**
- * 创建父目录成功或目录已存在时返回 true；同名普通文件必须报错并保持内容。
+ * @brief 创建父目录成功或目录已存在时返回 true；同名普通文件必须报错并保持原内容
  */
 static void
 test_create_parent_dirs_result (void)
@@ -560,7 +568,9 @@ test_create_parent_dirs_result (void)
 
 #ifdef XY_Build_On_Windows
 
-/* Windows 只读属性必须让写入在暂存阶段失败，不能先备份再破坏目标。 */
+/**
+ * @brief Windows 下目标文件带只读属性时，应在暂存阶段直接拒绝，不留备份也不修改原文件
+ */
 static void
 test_readonly_target_rejected (void)
 {
@@ -587,7 +597,7 @@ test_readonly_target_rejected (void)
 
 
 /**
- * Windows 路径沿用普通表示；超长组件通过正常失败结果报告，整批目标保持原样。
+ * @brief Windows 下直接传普通路径，不做长路径扩展；文件名超长时按正常失败返回，整批目标保持原样
  */
 static void
 test_path_limit_error (void)
@@ -620,7 +630,7 @@ test_path_limit_error (void)
 }
 
 /**
- * 从子目录解析驱动器根目录时，仍应得到根目录；不向根目录写入文件。
+ * @brief 验证解析驱动器根目录（如 C:\）时能正确返回根目录本身，不向根目录写文件
  */
 static void
 test_drive_root_resolution (void)
@@ -641,7 +651,9 @@ test_drive_root_resolution (void)
 
 #endif
 
-/* 缺失计划或把目录当作文件时，必须在写入前拒绝。 */
+/**
+ * @brief 计划为空或把目录当作目标文件时，应在写入前直接拒绝
+ */
 static void
 test_invalid_update_plans (void)
 {
