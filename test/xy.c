@@ -261,6 +261,11 @@ main (int argc, char const *argv[])
       assert_str (xy_parent_dir ("a/b c\\d/"), "a\\b c");
       assert_str (xy_parent_dir ("C:\\foo"), "C:\\");
       assert_str (xy_parent_dir ("C:\\"), "C:\\");
+      assert_str (xy_parent_dir ("C:/"), "C:\\");
+      assert_str (xy_parent_dir ("C:a"), "C:");
+      assert_str (xy_parent_dir ("C:abc"), "C:");
+      assert_str (xy_parent_dir ("C:"), "C:");
+      assert_str (xy_parent_dir ("C:a/b"), "C:a");
     }
   else
     {

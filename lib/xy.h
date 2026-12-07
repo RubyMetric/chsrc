@@ -2075,7 +2075,8 @@ xy_parent_dir (const char *path)
   /* 不管是否为Windows，全部统一使用 / 作为路径分隔符，方便后续处理 */
   xy_ptr_replace (&dir, xy_str_gsub (dir, "\\", "/"));
 
-  if (xy_streql (dir, "/") || (xy.on_windows && 3 == strlen (dir) && ':' == dir[1]))
+  if (xy_streql (dir, "/")
+      || (xy.on_windows && 3 == strlen (dir) && ':' == dir[1] && '/' == dir[2]))
     {
       if (xy.on_windows)
         xy_ptr_replace (&dir, xy_str_gsub (dir, "/", "\\"));
@@ -2088,7 +2089,13 @@ xy_parent_dir (const char *path)
   char *last = strrchr (dir, '/');
   if (!last)
     {
-      /* 路径中没有一个 / 是很奇怪的，我们直接返回 . 作为当前目录 */
+      /* 盘符相对路径（如 C:a）的父目录是该盘当前目录，必须保留盘符。 */
+      if (xy.on_windows && strlen (dir) >= 2 && ':' == dir[1])
+        {
+          dir[2] = '\0';
+          return dir;
+        }
+      /* 普通相对文件名的父目录为当前目录。 */
       free (dir);
       return xy_strdup (".");
     }
