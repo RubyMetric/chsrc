@@ -21,7 +21,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-#ifdef __linux__
+#ifdef XY_Build_For_Linux
 #include <sys/xattr.h>
 #endif
 
@@ -31,9 +31,15 @@
  * 目录 fsync 失败不改变已完成的替换，因此不返回错误。
  *
  * @param target_file 目标文件路径，用于定位父目录
+ *
+ * @warning
+ *
+ *   1. `O_DIRECTORY` 非 POSIX 标准，需要单独用预处理指令检测。
+ *
+ *   2. fsync 失败后持久性是不确定的
  */
 static void
-txfu_sync_parent_dir (const char *target_file)
+txfu_fsync_parent_dir (const char *target_file)
 {
   char *dir = xy_parent_dir (target_file);
 
@@ -41,11 +47,11 @@ txfu_sync_parent_dir (const char *target_file)
 #ifdef O_DIRECTORY
   flags |= O_DIRECTORY;
 #endif
-  int fd = open (dir, flags);
-  if (fd >= 0)
+  int dirfd = open (dir, flags);
+  if (dirfd >= 0)
     {
-      (void) fsync (fd);
-      (void) close (fd);
+      (void) fsync (dirfd);
+      (void) close (dirfd);
     }
 
   free (dir);
@@ -53,23 +59,23 @@ txfu_sync_parent_dir (const char *target_file)
 
 
 /**
- * 尽力把 from 的扩展属性复制到 fd；ACL 在 Linux 上以 xattr 形式保存。
+ * 尽力把 from_file_path 的扩展属性复制到 to_fd；ACL 在 Linux 上以 xattr 形式保存。
  * 复制失败（权限不足、文件系统不支持等）时忽略，不影响更新结果。
  * macOS 和 BSD 的扩展属性接口不同，此处不复制其 ACL 或扩展属性。
  *
- * @param from 已有目标文件路径
- * @param fd 临时文件的打开描述符
+ * @param from_file_path 已有目标文件路径
+ * @param to_fd 临时文件的打开描述符
  */
 static void
-txfu_copy_xattrs (const char *from, int fd)
+txfu_copy_xattrs (const char *from_file_path, int to_fd)
 {
-#ifdef __linux__
-  ssize_t size = listxattr (from, NULL, 0);
+#ifdef XY_Build_For_Linux
+  ssize_t size = listxattr (from_file_path, NULL, 0);
   if (size <= 0) return;
 
   char *names = xy_malloc0 ((size_t) size);
 
-  ssize_t got = listxattr (from, names, size);
+  ssize_t got = listxattr (from_file_path, names, size);
   if (got < 0) { free (names); return; }
 
   for (char *name = names; name < names + got; name += strlen (name) + 1)
@@ -77,40 +83,44 @@ txfu_copy_xattrs (const char *from, int fd)
       /**
        * 默认 ACL 只对目录有意义，普通文件的 ACL 位于 system.posix_acl_access。
        */
-      if (0 == strcmp (name, "system.posix_acl_default")) continue;
+      if (xy_streql (name, "system.posix_acl_default")) continue;
 
-      ssize_t value_size = getxattr (from, name, NULL, 0);
+      ssize_t value_size = getxattr (from_file_path, name, NULL, 0);
       if (value_size <= 0) continue;
 
       void *value = xy_malloc0 ((size_t) value_size);
 
-      if (getxattr (from, name, value, (size_t) value_size) == value_size)
-        (void) fsetxattr (fd, name, value, (size_t) value_size, 0);
+      if (getxattr (from_file_path, name, value, (size_t) value_size) == value_size)
+        (void) fsetxattr (to_fd, name, value, (size_t) value_size, 0);
       free (value);
     }
 
   free (names);
 #else
-  (void) from;
-  (void) fd;
+  (void) from_file_path;
+  (void) to_fd;
 #endif
 }
 
 
 /**
  * 在目标文件同目录创建临时文件并写入指定字节。
- * original 非空时复制其属主、权限与（Linux）扩展属性；否则按 umask 设置权限。
+ * target_file_stat 非空时复制目标的属主、权限与（Linux）扩展属性；否则按 umask 设置权限。
  *
- * @param target_file 目标文件路径
- * @param original_path 读取扩展属性的源路径，可为 NULL
- * @param bytes 待写入内容
- * @param len 内容长度
- * @param original 源文件状态，可为 NULL
+ * @param target_file 目标文件路径，用于确定暂存目录
+ * @param target_file_path 已有目标的路径，用于读取扩展属性；新建目标时为 NULL
+ * @param target_file_stat 已有目标的文件状态；新建目标时为 NULL
+ * @param content_bytes 待写入字节；content_len 为零时可为 NULL
+ * @param content_len 字节数，不包含额外的字符串结束符
  * @return 临时文件路径（调用方负责 free）；失败返回 NULL 并保留 errno
+ *
+ * @note 目标是否存在由调用方判断；已有目标的 target_file_path 与 target_file 相同，
+ *       新建目标只传 target_file。暂时保留两个路径参数，后续可依据 target_file_stat
+ *       是否为空决定复制属性，从而合并重复路径参数。
  */
 static char *
-txfu_write_temp_file (const char *target_file, const char *original_path,
-                             const char *bytes, size_t len, const struct stat *original)
+txfu_create_pending_file (const char *target_file, const char *target_file_path,
+                          const struct stat *target_file_stat, const char *content_bytes, size_t content_len)
 {
   char *dir = xy_parent_dir (target_file);
 
@@ -124,14 +134,14 @@ txfu_write_temp_file (const char *target_file, const char *original_path,
   if (fd < 0) { free (path); return NULL; }
 
   bool ok = true;
-  if (original)
+  if (target_file_stat)
     {
       struct stat created;
       ok = 0 == fstat (fd, &created);
-      if (ok && (created.st_uid != original->st_uid || created.st_gid != original->st_gid))
-        ok = 0 == fchown (fd, original->st_uid, original->st_gid);
-      if (ok) ok = 0 == fchmod (fd, original->st_mode & 07777);
-      if (ok && original_path) txfu_copy_xattrs (original_path, fd);
+      if (ok && (created.st_uid != target_file_stat->st_uid || created.st_gid != target_file_stat->st_gid))
+        ok = 0 == fchown (fd, target_file_stat->st_uid, target_file_stat->st_gid);
+      if (ok) ok = 0 == fchmod (fd, target_file_stat->st_mode & 07777);
+      if (ok && target_file_path) txfu_copy_xattrs (target_file_path, fd);
     }
   else
     {
@@ -156,7 +166,7 @@ txfu_write_temp_file (const char *target_file, const char *original_path,
     }
 
   errno = 0;
-  ok = 0 == len || len == fwrite (bytes, 1, len, fp);
+  ok = 0 == content_len || content_len == fwrite (content_bytes, 1, content_len, fp);
   /**
    * 短写时 fwrite 可能不设置 errno。
    */
@@ -192,7 +202,7 @@ txfu_stage (const FileUpdate_Plan_t *op, StagedFileUpdate_t *stage)
 
   bool ok = false;
   struct stat st;
-  const struct stat *original = NULL;
+  const struct stat *target_file_stat = NULL;
 
   if (op->existed)
     {
@@ -206,9 +216,9 @@ txfu_stage (const FileUpdate_Plan_t *op, StagedFileUpdate_t *stage)
        */
       if (0 != access (stage->target_file, W_OK)) goto done;
 
-      if (!txfu_verify_snapshot (stage->target_file, op)) goto done;
+      if (!txfu_verify_content_snapshot (stage->target_file, op)) goto done;
 
-      original = &st;
+      target_file_stat = &st;
       stage->has_id = true;
       stage->id.dev = st.st_dev;
       stage->id.ino = st.st_ino;
@@ -222,7 +232,7 @@ txfu_stage (const FileUpdate_Plan_t *op, StagedFileUpdate_t *stage)
       if (ENOENT != errno) goto done;
 
       char *dir = xy_parent_dir (norm);
-      if (!_chsrc_ensure_dir (dir, false))
+      if (!chsrc_ensure_dir (dir, false))
         {
           int err = errno;
           free (dir);
@@ -246,15 +256,15 @@ txfu_stage (const FileUpdate_Plan_t *op, StagedFileUpdate_t *stage)
       free (resolved);
     }
 
-  stage->tmp_file_to_replace_target_later = txfu_write_temp_file (
-    stage->target_file, op->existed ? stage->target_file : NULL,
-    op->new_content, op->new_len, original);
+  stage->tmp_file_to_replace_target_later = txfu_create_pending_file (
+    stage->target_file, op->existed ? stage->target_file : NULL, target_file_stat,
+    op->new_content, op->new_len);
   if (!stage->tmp_file_to_replace_target_later) goto done;
 
   if (op->existed)
     {
-      stage->target_backup_file = txfu_write_temp_file (
-        stage->target_file, stage->target_file, op->old_content, op->old_len, original);
+      stage->target_backup_file = txfu_create_pending_file (
+        stage->target_file, stage->target_file, target_file_stat, op->old_content, op->old_len);
       if (!stage->target_backup_file) goto done;
     }
   ok = true;
@@ -299,7 +309,7 @@ txfu_commit (StagedFileUpdate_t *stage, const FileUpdate_Plan_t *op)
           /**
            * 目标已建立、提交已经生效；临时名留给 discard 再清理一次。
            */
-          txfu_sync_parent_dir (stage->target_file);
+          txfu_fsync_parent_dir (stage->target_file);
           return true;
         }
     }
@@ -309,7 +319,7 @@ txfu_commit (StagedFileUpdate_t *stage, const FileUpdate_Plan_t *op)
    */
   free (stage->tmp_file_to_replace_target_later);
   stage->tmp_file_to_replace_target_later = NULL;
-  txfu_sync_parent_dir (stage->target_file);
+  txfu_fsync_parent_dir (stage->target_file);
   return true;
 }
 
@@ -332,7 +342,7 @@ txfu_rollback (StagedFileUpdate_t *stage, const FileUpdate_Plan_t *op)
     }
   else if (0 != unlink (stage->target_file)) return false;
 
-  txfu_sync_parent_dir (stage->target_file);
+  txfu_fsync_parent_dir (stage->target_file);
   return true;
 }
 
