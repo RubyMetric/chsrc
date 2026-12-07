@@ -417,11 +417,9 @@ target_select_fastest_source (Target *target)
       return dry_source;
     }
 
-  {
-    char *msg = CHINESE ? "进行中" : "working";
-    xy_log_brkt (App_Name, bdpurple (CHINESE ? "测速" : "MEASURE"), msg);
-    br();
-  }
+  char *measure_msg = CHINESE ? "进行中" : "working";
+  xy_log_brkt (App_Name, bdpurple (CHINESE ? "测速" : "MEASURE"), measure_msg);
+  br();
 
   bool only_one = false;
   if (2==size) only_one = true;
