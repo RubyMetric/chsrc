@@ -213,7 +213,7 @@ main (int argc, char const *argv[])
   assert (XY_Stat_Query_Error == xy_stat_error (ULONG_MAX));
 
   char *home_path = xy_normalize_path ("~");
-  assert_str (home_path, xy_os_home);
+  assert_str (home_path, xy_user_home);
   free (home_path);
 
 #ifdef XY_Build_For_Windows
@@ -247,10 +247,10 @@ main (int argc, char const *argv[])
       free (home_slash_norm);
       assert (xy_dir_exist ("C:\\Users"));
 
-      say (xy_win_powershell_profile);
-      say (xy_win_powershellv5_profile);
-      assert (xy_file_exist (xy_win_powershell_profile));
-      assert (true == xy_file_exist (xy_win_powershellv5_profile));
+      say (xy_Windows_powershell_profile);
+      say (xy_Windows_powershellv5_profile);
+      assert (xy_file_exist (xy_Windows_powershell_profile));
+      assert (true == xy_file_exist (xy_Windows_powershellv5_profile));
 
       char *spaced = xy_normalize_path ("C:\\a bc\\def\\");
       assert_str (spaced, "C:\\a bc\\def\\");

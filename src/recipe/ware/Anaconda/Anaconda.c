@@ -59,7 +59,7 @@ wr_anaconda_setsrc (char *option)
   char *w = xy_str_gsub (RAWSTR_wr_anaconda_condarc, "@1@", source.url);
 
   /* Windows 也是在这里 */
-  char *configfile = xy_2strcat (xy_os_home, "/.condarc");
+  char *configfile = xy_2strcat (xy_user_home, "/.condarc");
 
   if (xy.on_windows)
     {

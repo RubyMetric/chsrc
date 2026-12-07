@@ -21,6 +21,11 @@
  * 均使用 @flavor 标注其参考依据
  *
  *
+ * API 约定：
+ *   1. 私有函数使用 xyPriv_ 开头，公共函数使用 xy_ 开头；宏和结构体采取同样策略
+ *   2. 平台特有函数使用 xy_Platform_ 开头
+ *
+ *
  * 关于内存管理的说明:
  *   1. 完全不考虑OOM等内存分配失败的情况
  *   2. 不追求完全的内存无泄漏。各个函数尽量使用 @memory SAFE|LEAK标注
@@ -1547,9 +1552,9 @@ xy_os_depend_str (const char *str_for_win, const char *str_for_unix)
  * @memory SAFE
  *   return caller-dont-care
  */
-#define xy_os_home xyPriv_get_user_home ()
+#define xy_user_home xy_get_user_home ()
 static char *
-xyPriv_get_user_home ()
+xy_get_user_home ()
 {
   /* 进程级缓存：返回值生命周期与进程相同，调用者无需释放 */
   static char *home = NULL;
@@ -1581,14 +1586,14 @@ xy_Windows_get_user_documents_dir ()
   if (SUCCEEDED (result))
     return xy_wstr_to_utf8 (documents_path);
 
-  return xy_2strcat (xy_os_home, "\\Documents");
+  return xy_2strcat (xy_user_home, "\\Documents");
 #else
   return NULL;
 #endif
 }
 
-#define xy_win_powershell_profile xyPriv_Windows_get_powershell_profile ()
-#define xy_win_powershellv5_profile xyPriv_Windows_get_powershellv5_profile ()
+#define xy_Windows_powershell_profile xy_Windows_get_powershell_profile ()
+#define xy_Windows_powershellv5_profile xy_Windows_get_powershellv5_profile ()
 
 /**
  * @brief 返回 Windows 上 pwsh (>=v5) 的配置文件路径
@@ -1599,7 +1604,7 @@ xy_Windows_get_user_documents_dir ()
  *   return caller-free
  */
 static char *
-xyPriv_Windows_get_powershell_profile ()
+xy_Windows_get_powershell_profile ()
 {
   if (xy.on_windows)
     {
@@ -1622,7 +1627,7 @@ xyPriv_Windows_get_powershell_profile ()
  *   return caller-free
  */
 static char *
-xyPriv_Windows_get_powershellv5_profile ()
+xy_Windows_get_powershellv5_profile ()
 {
   if (xy.on_windows)
     {
@@ -1997,7 +2002,7 @@ xy_normalize_path (const char *path)
 
   if ('~' == new[0] && ('\0' == new[1] || '/' == new[1] || '\\' == new[1]))
     {
-      const char *home = xy_os_home;
+      const char *home = xy_user_home;
       if (home)
         xy_ptr_replace (&new, xy_2strcat (home, new + 1));
     }
