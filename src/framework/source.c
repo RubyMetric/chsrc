@@ -728,7 +728,7 @@ chsrc_determine_chgtype (ChgType_t type)
 #define MSG_EN_DRY_RUN    "Dry Run: no changes were made"
 #define MSG_ZH_DRY_RUN    "Dry Run: 未做任何修改"
 
-#define MSG_EN_DRY_MANUAL "Manual operations will still be required when actually running. "
+#define MSG_EN_DRY_MANUAL "Manual operations will still be required when actually running."
 #define MSG_ZH_DRY_MANUAL "实际执行时仍需按上述提示手工操作。"
 
 #define MSG_EN_UNTESTED   "The method hasn't been tested or has any feedback, please report usage: chsrc issue"
@@ -750,14 +750,17 @@ chsrc_conclude (Source *source)
     {
       chsrc_log (purple (ENGLISH ? MSG_EN_DRY_RUN : MSG_ZH_DRY_RUN));
 
-      if (ChgType_SemiAuto == ProgStatus.chgtype || ChgType_Manual == ProgStatus.chgtype)
+      if (!chsrc_in_reset_mode())
         {
-          chsrc_warn (ENGLISH ? MSG_EN_DRY_MANUAL : MSG_ZH_DRY_MANUAL);
-          chsrc_warn (ENGLISH ? MSG_EN_BETTER : MSG_ZH_BETTER);
-        }
-      else if (ChgType_Untested == ProgStatus.chgtype)
-        {
-          chsrc_warn (ENGLISH ? MSG_EN_UNTESTED : MSG_ZH_UNTESTED);
+          if (ChgType_SemiAuto == ProgStatus.chgtype || ChgType_Manual == ProgStatus.chgtype)
+            {
+              chsrc_warn (ENGLISH ? MSG_EN_DRY_MANUAL : MSG_ZH_DRY_MANUAL);
+              chsrc_warn (ENGLISH ? MSG_EN_BETTER : MSG_ZH_BETTER);
+            }
+          else if (ChgType_Untested == ProgStatus.chgtype)
+            {
+              chsrc_warn (ENGLISH ? MSG_EN_UNTESTED : MSG_ZH_UNTESTED);
+            }
         }
 
       return;
