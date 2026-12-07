@@ -10,7 +10,7 @@
  *               | @NewbieXvwu
  *               |
  * Created On    : <2023-08-29>
- * Last Modified : <2026-12-05>
+ * Last Modified : <2026-12-07>
  *
  * chsrc OS operations
  * ------------------------------------------------------------*/
@@ -297,8 +297,16 @@ chsrc_MUST_be_root ()
   char *msg = NULL;
   if (chsrc_in_dry_run_mode())
     {
-      msg = ENGLISH ? "Dry Run: root permission is not checked"
-                    : "Dry Run: 未检查 root 权限";
+      if (xy.on_windows)
+        {
+          msg = ENGLISH ? "Dry Run: Administrator permission is not checked"
+                        : "Dry Run: 未检查管理员权限";
+        }
+      else
+        {
+          msg = ENGLISH ? "Dry Run: root permission is not checked"
+                        : "Dry Run: 未检查 root 权限";
+        }
       chsrc_note2 (msg);
       return;
     }
