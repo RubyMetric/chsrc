@@ -6,7 +6,7 @@
 @c Contributors  : Nul None <nul@none.org>
 @c               |
 @c Created On    : <2024-08-22>
-@c Last Modified : <2026-08-22>
+@c Last Modified : <2026-12-07>
 @c --------------------------------------------------------------
 
 \input texinfo

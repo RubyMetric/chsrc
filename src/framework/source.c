@@ -10,7 +10,7 @@
  *               | @JIAFALSEDREAM
  *               |
  * Created On    : <2023-08-29>
- * Last Modified : <2026-10-29>
+ * Last Modified : <2026-12-07>
  *
  * 源的确定
  * ------------------------------------------------------------*/
@@ -404,13 +404,12 @@ target_select_fastest_source (Target *target)
     }
 
   if (chsrc_in_dry_run_mode())
-  /* Dry Run 时，跳过测速，默认选择第一个镜像站 */
     {
       char *msg = CHINESE ? "Dry Run: 跳过测速，默认选择第一个镜像站"
                           : "Dry Run: speed measurement skipped, selecting the first mirror site";
       chsrc_alert2 (msg);
 
-      Source dry_source = sources[1]; /* 第一个镜像站 */
+      Source dry_source = sources[1];
 
       /* 与真实运行保持一致，combo target 复用同一个源 */
       cache_shared_source (dry_source);

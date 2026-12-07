@@ -145,7 +145,7 @@ os_debian_setsrc (char *option)
           else
             chsrc_warn2 ("旧版源配置文件中使用了 CDROM 源，已删除(但备份)该配置文件，重新配置");
 
-          /* 现在的情况是：系统中已经没有配置文件了（Dry Run 下仅模拟） */
+          /* 旧配置已删除（Dry Run 下仅模拟），重新生成占位文件 */
           generate_debian_or_ubuntu_old_sourcelist (OS_Is_Debian_Literally);
           sourcelist_exist = false;
         }

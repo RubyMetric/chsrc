@@ -4,7 +4,7 @@
  * File Authors  : @ccmywish
  * Contributors  : @Mikachu2333
  * Created On    : <2024-12-14>
- * Last Modified : <2026-12-05>
+ * Last Modified : <2026-12-07>
  *
  * 该文件最好启用 DEBUG mode 编译
  * ------------------------------------------------------------*/
@@ -20,6 +20,14 @@
 #include <sys/wait.h>
 #endif
 
+/**
+ * @brief 在子进程中运行测试并获取退出码（Windows 通过重入标志，POSIX 通过 fork）
+ *
+ * @param[in] flag Windows 子进程重入使用的命令行标志
+ * @param[in] arg  传给子进程的可选参数，可为 NULL
+ * @param[in] fn   POSIX 子进程中直接调用的函数
+ * @return 子进程退出码
+ */
 static int
 run_child_exit_status (const char *flag, const char *arg, void (*fn) (const char *))
 {
