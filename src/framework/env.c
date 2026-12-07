@@ -2175,13 +2175,15 @@ env_apply_windows (const EnvKV_t *kvs, size_t kv_count, char **out_err)
       return Env_Unchanged;
     }
 
+  const char *reg_disp = is_system ? ENV_WIN_HKLM_REGPATH : ENV_WIN_HKCU_REGPATH;
+  const char *reg_op = CHINESE ? "更新注册表" : "UPDATE REGISTRY";
+
   /* Dry-run 模式不创建 .reg 文件、不修改注册表、不发送广播 */
   if (chsrc_in_dry_run_mode ())
     {
       if (hkey_read) RegCloseKey (hkey_read);
       env_free_reg_snapshots (snaps, kv_count);
-      const char *reg_disp = is_system ? ENV_WIN_HKLM_REGPATH : ENV_WIN_HKCU_REGPATH;
-      log_for_file_write (reg_disp, true);
+      log_for_os_operation (reg_op, reg_disp);
       return Env_OK;
     }
 
@@ -2287,8 +2289,7 @@ env_apply_windows (const EnvKV_t *kvs, size_t kv_count, char **out_err)
   if (backup_path) free (backup_path);
   env_free_reg_snapshots (snaps, kv_count);
 
-  const char *reg_disp = is_system ? ENV_WIN_HKLM_REGPATH : ENV_WIN_HKCU_REGPATH;
-  log_for_file_write (reg_disp, true);
+  log_for_os_operation (reg_op, reg_disp);
 
   /* 广播 WM_SETTINGCHANGE，通知 Explorer 与现代终端刷新环境块（超时或失败静默忽略） */
   DWORD_PTR bc_res = 0;

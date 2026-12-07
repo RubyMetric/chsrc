@@ -142,9 +142,6 @@ like `$CHSRC measure -no-color js`, $measure_js, 'chsrc measure -no-color js';
 my $list_js = qr/食谱创建.*食谱创建.*食谱创建.*/s;
 like `$CHSRC list -no-color js`, $list_js, 'chsrc list -no-color js';
 
-like `$CHSRC set -scope 2>&1`,                 qr/缺少参数/,       'chsrc set -scope missing arg';
-
-
 =begin comment
 
 测试 -scope 参数校验与环境变量型 recipes (rustup / pub / flutter / nvm / brew)

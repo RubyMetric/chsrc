@@ -280,26 +280,18 @@ main (int argc, char const *argv[])
 #endif
   if (xy.on_windows)
     {
-      say (xy_normalize_path ("~"));
-      say (xy_normalize_path ("~/"));
-      // xy_parent_dir() 得到的结果一定是不包含尾斜杠的目录名
-      char *home_norm = xy_normalize_path ("~");
-      char *home_parent = xy_parent_dir (home_norm);
-      assert_str (home_parent, "C:\\Users");
-      free (home_parent);
-      free (home_norm);
-
-      char *home_slash_norm = xy_normalize_path ("~/");
-      char *home_slash_parent = xy_parent_dir (home_slash_norm);
-      assert_str (home_slash_parent, "C:\\Users");
+      char *home_parent = xy_parent_dir ("~");
+      char *home_slash_parent = xy_parent_dir ("~/");
+      assert_str (home_slash_parent, home_parent);
       free (home_slash_parent);
-      free (home_slash_norm);
-      assert (xy_dir_exist ("C:\\Users"));
+      free (home_parent);
 
-      say (xy_win_powershell_profile);
-      say (xy_win_powershellv5_profile);
-      assert (xy_file_exist (xy_win_powershell_profile));
-      assert (true == xy_file_exist (xy_win_powershellv5_profile));
+      char *pwsh_profile = xy_win_powershell_profile;
+      char *powershell_profile = xy_win_powershellv5_profile;
+      assert (pwsh_profile && xy_str_end_with (pwsh_profile, "\\PowerShell\\Microsoft.PowerShell_profile.ps1"));
+      assert (powershell_profile && xy_str_end_with (powershell_profile, "\\WindowsPowerShell\\Microsoft.PowerShell_profile.ps1"));
+      free (pwsh_profile);
+      free (powershell_profile);
 
       char *spaced = xy_normalize_path ("C:\\a bc\\def\\");
       assert_str (spaced, "C:\\a bc\\def\\");

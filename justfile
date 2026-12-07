@@ -29,8 +29,7 @@
 # 而不清楚 just 在 MINGW32 中的情况，所以我们在此 justfile 中并不实现关于 CI 的功能
 # --------------------------------------------------------------
 
-[windows]
-set shell := ['cmd', '/c']
+set windows-shell := ['cmd', '/c']
 
 CC := if os() == 'windows' {
 	"gcc"
@@ -86,14 +85,13 @@ LDLIBS_win := if os() == 'windows' {
 } else { '' }
 
 
-
 CFLAGS_dev_mode_prompt 	   := CFLAGS_base + ' ' + LDLIBS_win
 CFLAGS_debug_mode_prompt 	 := CFLAGS_base + ' ' + CFLAGS_debug + ' ' + LDLIBS_win
 CFLAGS_release_mode_prompt := CFLAGS_base + ' ' + CFLAGS_optimization + ' ' + CFLAGS_chk_static + ' ' + LDLIBS_win
 
-CFLAGS_dev_mode     := CFLAGS_dev_mode_prompt     + ' ' + LDLIBS_win + ' ' + CFLAGS_warn
-CFLAGS_debug_mode   := CFLAGS_debug_mode_prompt   + ' ' + LDLIBS_win + ' ' + CFLAGS_warn
-CFLAGS_release_mode := CFLAGS_release_mode_prompt + ' ' + LDLIBS_win + ' ' + CFLAGS_warn
+CFLAGS_dev_mode     := CFLAGS_dev_mode_prompt     + ' ' + CFLAGS_warn
+CFLAGS_debug_mode   := CFLAGS_debug_mode_prompt   + ' ' + CFLAGS_warn
+CFLAGS_release_mode := CFLAGS_release_mode_prompt + ' ' + CFLAGS_warn
 
 #=======================
 
@@ -140,7 +138,11 @@ build-in-release-mode:
 debug: build-in-debug-mode
   @{{DEBUGGER}} {{DebugMode-Target-Name}}
 
+[windows]
 test: test-xy test-fw test-file-update test-env-win32
+
+[unix]
+test: test-xy test-fw test-file-update test-env
 
 test-env-win32:
 	@{{CC}} test/env-win32.c {{CFLAGS_debug_mode}} -o {{BIN_env_win32}}

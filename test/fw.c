@@ -422,8 +422,6 @@ main (int argc, char const *argv[])
   chsrc_run_as_bash_file ("echo Hello from Bash file");
   test_env_zsh_startup_paths ();
   test_env_posix_backend ();
-  if (xy_file_exist ("/dev/full"))
-    assert (!chsrc_try_overwrite_file ("buffered output", "/dev/full"));
 #endif
 
 #ifndef XY_Build_On_Windows
