@@ -858,17 +858,17 @@ typedef struct
   size_t begin;
   size_t end;
 }
-XyStrFindResult_t;
+XyStrFindResult;
 
 /**
  * @brief 查找子串，返回是否命中以及子串在原串中的起止位置（0 基，end 为闭区间）
  *
  * @memory SAFE
  */
-static XyStrFindResult_t
+static XyStrFindResult
 xy_str_find (const char *str, const char *substr)
 {
-  XyStrFindResult_t result = { .found = false, .begin = 0, .end = 0 };
+  XyStrFindResult result = { .found = false, .begin = 0, .end = 0 };
 
   if (!str || !substr)
     return result;
@@ -2297,33 +2297,33 @@ xy_init ()
 /******************************************************
  *                      Container
  ******************************************************/
-typedef struct XySeqItem_t
+typedef struct XySeqItem
 {
-  struct XySeqItem_t *prev;
-  struct XySeqItem_t *next;
+  struct XySeqItem *prev;
+  struct XySeqItem *next;
 
   void *data;
 }
-XySeqItem_t;
+XySeqItem;
 
-typedef struct XySeq_t
+typedef struct
 {
-  XySeqItem_t *first_item;
-  XySeqItem_t *last_item;
+  XySeqItem *first_item;
+  XySeqItem *last_item;
 
   uint32_t length;
 }
-XySeq_t;
+XySeq;
 
 
 /**
  * @memory SAFE
  *   return caller-free
  */
-XySeq_t*
+XySeq *
 xy_seq_new (void)
 {
-  XySeq_t *seq = xy_malloc0 (sizeof (XySeq_t));
+  XySeq *seq = xy_malloc0 (sizeof (XySeq));
 
   seq->first_item = NULL;
   seq->last_item = NULL;
@@ -2338,7 +2338,7 @@ xy_seq_new (void)
  * @memory SAFE
  */
 uint32_t
-xy_seq_len (XySeq_t *seq)
+xy_seq_len (XySeq *seq)
 {
   xy_cant_be_null (seq);
   return seq->length;
@@ -2351,7 +2351,7 @@ xy_seq_len (XySeq_t *seq)
  *   return caller-dont-care
  */
 void *
-xy_seq_first (XySeq_t *seq)
+xy_seq_first (XySeq *seq)
 {
   xy_cant_be_null (seq);
   return seq->first_item ? seq->first_item->data : NULL;
@@ -2364,7 +2364,7 @@ xy_seq_first (XySeq_t *seq)
  *   return caller-dont-care
  */
 void *
-xy_seq_last (XySeq_t *seq)
+xy_seq_last (XySeq *seq)
 {
   xy_cant_be_null (seq);
   return seq->last_item ? seq->last_item->data : NULL;
@@ -2381,16 +2381,16 @@ xy_seq_last (XySeq_t *seq)
  *   return caller-dont-care
  */
 void *
-xy_seq_at (XySeq_t *seq, int n)
+xy_seq_at (XySeq *seq, int n)
 {
   xy_cant_be_null (seq);
 
-  if (n < 0) xy_throw ("The XySeq_t index must be non-negative");
-  if (n >= seq->length) xy_throw ("The XySeq_t index is out of range");
+  if (n < 0) xy_throw ("The XySeq index must be non-negative");
+  if (n >= seq->length) xy_throw ("The XySeq index is out of range");
 
   if (0 == n) return seq->first_item ? seq->first_item->data : NULL;
 
-  XySeqItem_t *it = seq->first_item;
+  XySeqItem *it = seq->first_item;
   for (size_t i = 0; i < n && it; i++)
     {
       it = it->next;
@@ -2405,18 +2405,18 @@ xy_seq_at (XySeq_t *seq, int n)
  * @memory SAFE
  */
 void
-xy_seq_push (XySeq_t *seq, void *data)
+xy_seq_push (XySeq *seq, void *data)
 {
   xy_cant_be_null (seq);
 
-  XySeqItem_t *it = xy_malloc0 (sizeof (XySeqItem_t));;
+  XySeqItem *it = xy_malloc0 (sizeof (XySeqItem));;
 
   it->data = data;
   it->prev = NULL;
   it->next = NULL;
 
   // 更新 item 间关系
-  XySeqItem_t *l = seq->last_item;
+  XySeqItem *l = seq->last_item;
   if (l)
     {
       it->prev = l;
@@ -2439,15 +2439,15 @@ xy_seq_push (XySeq_t *seq, void *data)
  *   return caller-free
  */
 void *
-xy_seq_pop (XySeq_t *seq)
+xy_seq_pop (XySeq *seq)
 {
   xy_cant_be_null (seq);
 
   if (0==seq->length) return NULL;
 
   // 更新 item 间关系
-  XySeqItem_t *l = seq->last_item;
-  XySeqItem_t *p = l->prev;
+  XySeqItem *l = seq->last_item;
+  XySeqItem *p = l->prev;
   // 考虑 seq 当前只有1项的情况
   if (p) p->next = NULL;
   l->prev = NULL;
@@ -2470,12 +2470,12 @@ xy_seq_pop (XySeq_t *seq)
  * @memory SAFE
  */
 void
-xy_seq_each (XySeq_t *seq, void (*func) (void *, void *), void *user_data)
+xy_seq_each (XySeq *seq, void (*func) (void *, void *), void *user_data)
 {
   xy_cant_be_null (seq);
   xy_cant_be_null (func);
 
-  for (XySeqItem_t *it = seq->first_item; it; it = it->next)
+  for (XySeqItem *it = seq->first_item; it; it = it->next)
     {
       func (it->data, user_data);
     }
@@ -2488,12 +2488,12 @@ xy_seq_each (XySeq_t *seq, void (*func) (void *, void *), void *user_data)
  *   return caller-dont-care
  */
 void *
-xy_seq_find (XySeq_t *seq, bool (*func) (void *, void *), void *user_data)
+xy_seq_find (XySeq *seq, bool (*func) (void *, void *), void *user_data)
 {
   xy_cant_be_null (seq);
   xy_cant_be_null (func);
 
-  for (XySeqItem_t *it = seq->first_item; it; it = it->next)
+  for (XySeqItem *it = seq->first_item; it; it = it->next)
     {
       if (func (it->data, user_data))
         {
@@ -2507,31 +2507,31 @@ xy_seq_find (XySeq_t *seq, bool (*func) (void *, void *), void *user_data)
 
 #define XYPriv_Map_Buckets_Count 97
 
-struct XyPrivHashBucket_t
+struct XyPrivHashBucket
 {
-  struct XyPrivHashBucket_t *next;
+  struct XyPrivHashBucket *next;
   char *key;
   void *value;
 };
 
-typedef struct XyMap_t
+typedef struct
 {
-  struct XyPrivHashBucket_t **buckets;
+  struct XyPrivHashBucket **buckets;
 
   uint32_t length;
 }
-XyMap_t;
+XyMap;
 
 
 /**
  * @memory SAFE
  *   return caller-free
  */
-XyMap_t *
+XyMap *
 xy_map_new ()
 {
-  XyMap_t *map = xy_malloc0 (sizeof (XyMap_t));
-  map->buckets = xy_malloc0 (sizeof (struct XyPrivHashBucket_t *) * XYPriv_Map_Buckets_Count);
+  XyMap *map = xy_malloc0 (sizeof (XyMap));
+  map->buckets = xy_malloc0 (sizeof (struct XyPrivHashBucket *) * XYPriv_Map_Buckets_Count);
 
   map->length = 0;
 
@@ -2543,7 +2543,7 @@ xy_map_new ()
  * @memory SAFE
  */
 uint32_t
-xy_map_len (XyMap_t *map)
+xy_map_len (XyMap *map)
 {
   xy_cant_be_null (map);
   return map->length;
@@ -2570,7 +2570,7 @@ xy_hash (const char* str)
  * @memory SAFE
  */
 void
-xy_map_set (XyMap_t *map, const char *key, void *value)
+xy_map_set (XyMap *map, const char *key, void *value)
 {
   xy_cant_be_null (map);
   xy_cant_be_null (key);
@@ -2579,7 +2579,7 @@ xy_map_set (XyMap_t *map, const char *key, void *value)
   uint32_t index = hash % XYPriv_Map_Buckets_Count;
 
   // 若 key 已经存在
-  struct XyPrivHashBucket_t *maybe = map->buckets[index];
+  struct XyPrivHashBucket *maybe = map->buckets[index];
   while (maybe)
     {
       if (xy_streql (maybe->key, key))
@@ -2591,7 +2591,7 @@ xy_map_set (XyMap_t *map, const char *key, void *value)
     }
 
   // 若 key 不存在
-  struct XyPrivHashBucket_t *bucket = xy_malloc0 (sizeof (struct XyPrivHashBucket_t));
+  struct XyPrivHashBucket *bucket = xy_malloc0 (sizeof (struct XyPrivHashBucket));
 
   bucket->key = xy_strdup (key);
   bucket->value = value;
@@ -2609,7 +2609,7 @@ xy_map_set (XyMap_t *map, const char *key, void *value)
  *   return caller-dont-care
  */
 void *
-xy_map_get (XyMap_t *map, const char *key)
+xy_map_get (XyMap *map, const char *key)
 {
   xy_cant_be_null (map);
   xy_cant_be_null (key);
@@ -2617,7 +2617,7 @@ xy_map_get (XyMap_t *map, const char *key)
   unsigned long hash = xy_hash (key);
   uint32_t index = hash % XYPriv_Map_Buckets_Count;
 
-  struct XyPrivHashBucket_t *maybe = map->buckets[index];
+  struct XyPrivHashBucket *maybe = map->buckets[index];
   while (maybe)
     {
       if (xy_streql (maybe->key, key))
@@ -2637,7 +2637,7 @@ xy_map_get (XyMap_t *map, const char *key)
  */
 void
 xy_map_each (
-  XyMap_t *map,
+  XyMap *map,
   void (*func) (const char *key, void *value, void *user_data),
   void *user_data)
 {
@@ -2646,7 +2646,7 @@ xy_map_each (
 
   for (uint32_t i = 0; i < XYPriv_Map_Buckets_Count; i++)
     {
-      struct XyPrivHashBucket_t *bucket = map->buckets[i];
+      struct XyPrivHashBucket *bucket = map->buckets[i];
       while (bucket)
         {
           func (bucket->key, bucket->value, user_data);

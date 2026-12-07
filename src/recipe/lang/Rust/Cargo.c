@@ -112,14 +112,14 @@ pl_rust_cargo_getsrc (char *option)
   char *formatted_content = xy_str_gsub (raw_content, " ", "");
   formatted_content = xy_str_gsub (formatted_content, "'", "\"");
 
-  XyStrFindResult_t result_has_mirror = xy_str_find (formatted_content, "replace-with");
+  XyStrFindResult result_has_mirror = xy_str_find (formatted_content, "replace-with");
   if (result_has_mirror.found)
     {
       char *mirror_name = xy_str_next_nonempty_line (formatted_content + result_has_mirror.end + 1);
       mirror_name = xy_str_delete_prefix (mirror_name, "=\"");
       mirror_name = xy_str_delete_suffix (mirror_name, "\"");
 
-      XyStrFindResult_t result_mirror = xy_str_find (formatted_content, xy_strcat (3, "[source.", mirror_name, "]"));
+      XyStrFindResult result_mirror = xy_str_find (formatted_content, xy_strcat (3, "[source.", mirror_name, "]"));
       if (!result_mirror.found)
         {
           pl_rust_cargo_note_get_src_default();
@@ -170,7 +170,7 @@ pl_rust_cargo_setsrc (char *option)
 
       char *raw_content = chsrc_MUST_read_file (cargo_config_file);
 
-      XyStrFindResult_t result_has_mirror = xy_str_find (raw_content, "replace-with");
+      XyStrFindResult result_has_mirror = xy_str_find (raw_content, "replace-with");
       if (!result_has_mirror.found)
         {
           pl_write_rust_config (cargo_config_file, source.url);
@@ -183,7 +183,7 @@ pl_rust_cargo_setsrc (char *option)
       mirror_name = xy_str_delete_prefix (mirror_name, "=\"");
       mirror_name = xy_str_delete_suffix (mirror_name, "\"");
 
-      XyStrFindResult_t result_mirror = xy_str_find (raw_content, xy_strcat (3, "[source.", mirror_name, "]"));
+      XyStrFindResult result_mirror = xy_str_find (raw_content, xy_strcat (3, "[source.", mirror_name, "]"));
       if (!result_mirror.found)
         {
           pl_write_rust_config (cargo_config_file, source.url);

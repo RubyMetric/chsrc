@@ -943,7 +943,7 @@ chsrc_backup (const char *path)
   if (chsrc_in_dish_group_mode())
     {
       int depth = ProgStatus.ComboStackDepth - 1;
-      XySeq_t *backed_up_paths = ProgStatus.ComboBackedUpPaths[depth];
+      XySeq *backed_up_paths = ProgStatus.ComboBackedUpPaths[depth];
 
       for (size_t i=0; i < xy_seq_len(backed_up_paths); i++)
         {

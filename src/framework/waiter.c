@@ -96,7 +96,7 @@ callback_print_alias (const char *alias, void *DUMMY)
 }
 
 void
-cli_print_dishes_for_menu (XySeq_t *menu)
+cli_print_dishes_for_menu (XySeq *menu)
 {
   for (size_t i=0; i<xy_seq_len(menu); i++)
     {
@@ -529,7 +529,7 @@ callback_is_one_of_dish_aliases (void *data, void *input)
  * @return 匹配到则返回true，未匹配到则返回false
  */
 bool
-iterate_menu (XySeq_t *menu, const char *input, Dish_t **dish)
+iterate_menu (XySeq *menu, const char *input, Dish_t **dish)
 {
   Dish_t *d = xy_seq_find (menu, callback_is_one_of_dish_aliases, (void *) input);
 

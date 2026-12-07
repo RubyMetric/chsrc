@@ -99,7 +99,7 @@ struct
    * 用户只给一个 code/URL，但不同 sub dish 可能使用不同的源列表
    */
   Dish_t *ComboStack[MaxComboStackDepth];
-  XySeq_t *ComboBackedUpPaths[MaxComboStackDepth];
+  XySeq *ComboBackedUpPaths[MaxComboStackDepth];
   int ComboStackDepth;
 
   /* 多个 sub dish 使用同一个源 */
@@ -118,11 +118,11 @@ ProgStatus =
 /* Global Program Store */
 struct
 {
-  XySeq_t *mirror_sites;
-  XySeq_t *pl;
-  XySeq_t *os;
-  XySeq_t *wr;
-  XyMap_t *contributors; /* 所有贡献者 */
+  XySeq *mirror_sites;
+  XySeq *pl;
+  XySeq *os;
+  XySeq *wr;
+  XyMap *contributors; /* 所有贡献者 */
 }
 ProgStore =
 {

@@ -197,7 +197,7 @@ typedef struct Dish_t
   void (*preparefn) (void);
   bool   prepared; /* 是否执行过了 preparefn() */
 
-  XySeq_t *sub_dishes; /* 某些 dish 为 combo dish，完全由 sub dishes 定义 */
+  XySeq *sub_dishes; /* 某些 dish 为 combo dish，完全由 sub dishes 定义 */
   /**
    * 该字段有2个作用:
    *   1. 确认该 combo dish 是否可以由用户提供源
@@ -234,7 +234,7 @@ typedef struct Dish_t
   char *created_on;
   char *last_updated;
 
-  XySeq_t *chefs;    /* 该 recipe 的主要作者   */
-  XySeq_t *sauciers; /* 该 recipe 的次要贡献者 */
+  XySeq *chefs;    /* 该 recipe 的主要作者   */
+  XySeq *sauciers; /* 该 recipe 的次要贡献者 */
 }
 Dish_t;

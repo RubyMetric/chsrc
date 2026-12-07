@@ -298,7 +298,7 @@ main (int argc, char const *argv[])
 
 
 
-  XySeq_t *seq = xy_seq_new ();
+  XySeq *seq = xy_seq_new ();
   xy_seq_push (seq, "Hello");
   xy_seq_push (seq, "World");
   assert_str ("Hello", xy_seq_at (seq, 0));
@@ -309,7 +309,7 @@ main (int argc, char const *argv[])
   assert (1 == xy_seq_len (seq));
 
 
-  XyMap_t *map = xy_map_new ();
+  XyMap *map = xy_map_new ();
   xy_map_set (map, "Hello", "World");
   xy_map_set (map, "你好",  "世界");
   assert_str ("World", xy_map_get (map, "Hello"));
