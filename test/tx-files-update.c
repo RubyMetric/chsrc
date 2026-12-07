@@ -16,7 +16,57 @@
 
 #include "../src/framework/base.c"
 #include "../src/framework/OS.c"
+
+/* 只在本测试的指定目标上模拟删除失败，临时文件仍按正常流程清理。 */
+static bool Test_Fail_Target_Delete = false;
+static char *Test_Last_Error = NULL;
+
+static void
+capture_transaction_error (const char *message)
+{
+  free (Test_Last_Error);
+  Test_Last_Error = xy_strdup (message);
+  chsrc_error2 (message);
+}
+
+#ifdef XY_Build_On_Windows
+static BOOL
+test_DeleteFileW (LPCWSTR path)
+{
+  const wchar_t *name = wcsrchr (path, L'\\');
+  if (Test_Fail_Target_Delete && name && 0 == wcscmp (name + 1, L"rollback-delete-failure"))
+    {
+      SetLastError (ERROR_ACCESS_DENIED);
+      return FALSE;
+    }
+  return DeleteFileW (path);
+}
+#define DeleteFileW test_DeleteFileW
+#else
+static int
+test_unlink (const char *path)
+{
+  const char *name = strrchr (path, '/');
+  if (Test_Fail_Target_Delete && name && xy_streql (name + 1, "rollback-delete-failure"))
+    {
+      errno = EACCES;
+      return -1;
+    }
+  return unlink (path);
+}
+#define unlink test_unlink
+#endif
+
+#undef chsrc_error2
+#define chsrc_error2(message) capture_transaction_error (message)
 #include "../src/framework/tx-files-update.c"
+#undef chsrc_error2
+#define chsrc_error2(str) xy_error_brkt (App_Name, ENGLISH ? "ERROR" : "错误", str)
+#ifdef XY_Build_On_Windows
+#undef DeleteFileW
+#else
+#undef unlink
+#endif
 
 static char *Test_Root = NULL;
 
@@ -339,6 +389,51 @@ test_stale_snapshot_rejects_batch (void)
   free (second);
 }
 
+/**
+ * @brief 新建文件回滚删除失败时，应提示手动删除目标，不能把目标称为备份。
+ */
+static void
+test_new_file_rollback_failure_message (void)
+{
+  char *first = new_path ("rollback-delete-failure");
+  char *second = new_path ("after-delete-failure");
+  char *backup = xy_2strcat (first, ".bak");
+  overwrite_file_with_bytes (second, "old", 3);
+  bool was_english = ProgMode.EnglishMode;
+  for (int english = 0; english < 2; english++)
+    {
+      ProgMode.EnglishMode = english;
+      FileUpdate_Plan_t ops[] = { plan_file_update (first, "new", 3),
+                                 plan_file_update (second, "new", 3) };
+      char *err = NULL;
+      Test_Fail_Target_Delete = true;
+      FileUpdate_Test_Fail_Commit = 1;
+      assert (TxFilesUpdate_Failed == chsrc_update_files_transactionally (ops, 2, &err));
+      Test_Fail_Target_Delete = false;
+      FileUpdate_Test_Fail_Commit = -1;
+      assert (NULL != err);
+      assert (NULL != strstr (err, ENGLISH ? "rollback incomplete" : "回滚未完成"));
+      assert (NULL != Test_Last_Error);
+      assert (NULL != strstr (Test_Last_Error, ENGLISH ? "remove the newly created file manually"
+                                                       : "请手动删除新建文件"));
+      assert (NULL != strstr (Test_Last_Error, "rollback-delete-failure"));
+      assert (NULL == strstr (Test_Last_Error, ENGLISH ? "backup" : "备份"));
+      assert_file_with_bytes (first, "new", 3);
+      assert_file_with_bytes (second, "old", 3);
+      assert (!xy_path_exist (backup));
+      get_TestRootDir_entries_count ();
+      free (err);
+      free (Test_Last_Error);
+      Test_Last_Error = NULL;
+      free (ops[1].old_content);
+      remove_file (first);
+    }
+  ProgMode.EnglishMode = was_english;
+  free (backup);
+  free (first);
+  free (second);
+}
+
 static void
 test_duplicate_existing_targets (void)
 {
@@ -362,6 +457,66 @@ test_duplicate_existing_targets (void)
   free (ops[0].old_content);
   free (ops[1].old_content);
   free (path);
+}
+
+/**
+ * @brief 先遇到硬链接再遇到重复路径时，第三项仍必须跳过提交。
+ */
+static void
+test_duplicate_hardlink_targets (bool through_symlink)
+{
+  char *first = new_path (through_symlink ? "dedup-symlink-first" : "dedup-hardlink-first");
+  char *second = new_path (through_symlink ? "dedup-symlink-second" : "dedup-hardlink-second");
+  char *alias = NULL;
+  overwrite_file_with_bytes (first, "old", 3);
+#ifdef XY_Build_On_Windows
+  wchar_t *wfirst = xy_utf8_to_wstr (first);
+  wchar_t *wsecond = xy_utf8_to_wstr (second);
+  bool linked = CreateHardLinkW (wsecond, wfirst, NULL);
+  free (wfirst);
+  free (wsecond);
+#else
+  bool linked = 0 == link (first, second);
+#endif
+  if (!linked)
+    {
+      /* 与其他硬链接测试一致，文件系统不支持时跳过。 */
+      free (first);
+      free (second);
+      return;
+    }
+#ifndef XY_Build_On_Windows
+  if (through_symlink)
+    {
+      alias = new_path ("dedup-symlink-alias");
+      assert (0 == symlink (second, alias));
+    }
+#endif
+  FileUpdate_Plan_t ops[] = {
+    plan_file_update (first, "new", 3),
+    plan_file_update (second, "new", 3),
+    plan_file_update (alias ? alias : second, "new", 3)
+  };
+  char *err = NULL;
+  /* 若第三项被错误地提交，故障注入会让整个事务失败。 */
+  FileUpdate_Test_Fail_Commit = 2;
+  assert (TxFilesUpdate_OK == chsrc_update_files_transactionally (ops, 3, &err));
+  FileUpdate_Test_Fail_Commit = -1;
+  assert (NULL == err);
+  assert_file_with_bytes (first, "new", 3);
+  assert_file_with_bytes (second, "new", 3);
+#ifndef XY_Build_On_Windows
+  if (alias)
+    {
+      struct stat st;
+      assert (0 == lstat (alias, &st) && S_ISLNK (st.st_mode));
+      assert_file_with_bytes (alias, "new", 3);
+    }
+#endif
+  for (size_t i = 0; i < 3; i++) free (ops[i].old_content);
+  free (alias);
+  free (first);
+  free (second);
 }
 
 #ifndef XY_Build_On_Windows
@@ -532,6 +687,31 @@ test_long_basename_target (void)
   free (path);
 }
 
+/**
+ * @brief 非法的新文件名必须在创建父目录前拒绝。
+ */
+static void
+test_invalid_new_basename (void)
+{
+  const char *suffixes[] = { "foo/", ".", ".." };
+  for (size_t i = 0; i < sizeof suffixes / sizeof suffixes[0]; i++)
+    {
+      char *parent = new_path ("invalid-new-parent");
+      char *path = xy_path_join (parent, suffixes[i]);
+      FileUpdate_Plan_t op = plan_file_update (path, "new", 3);
+      size_t entries = get_TestRootDir_entries_count ();
+      char *err = NULL;
+      assert (!xy_path_exist (parent));
+      assert (TxFilesUpdate_Failed == chsrc_update_files_transactionally (&op, 1, &err));
+      assert (NULL != err);
+      assert (!xy_path_exist (parent));
+      assert (entries == get_TestRootDir_entries_count ());
+      free (err);
+      free (path);
+      free (parent);
+    }
+}
+
 #endif
 
 /**
@@ -567,6 +747,49 @@ test_create_parent_dirs_result (void)
 }
 
 #ifdef XY_Build_On_Windows
+
+/**
+ * @brief 同目录超过 13 个已有文件时，暂存、回滚及再次提交都应成功。
+ */
+static void
+test_large_same_directory_batch (void)
+{
+  enum { count = 32 };
+  FileUpdate_Plan_t ops[count];
+  for (size_t i = 0; i < count; i++)
+    {
+      char name[32];
+      snprintf (name, sizeof name, "large-batch-%zu", i);
+      char *path = new_path (name);
+      overwrite_file_with_bytes (path, "old", 3);
+      ops[i] = plan_file_update (path, "new", 3);
+    }
+
+  char *err = NULL;
+  FileUpdate_Test_Fail_Commit = count - 1;
+  assert (TxFilesUpdate_Failed == chsrc_update_files_transactionally (ops, count, &err));
+  FileUpdate_Test_Fail_Commit = -1;
+  assert (NULL != err && NULL != strstr (err, ops[count - 1].norm_path));
+  free (err);
+  for (size_t i = 0; i < count; i++)
+    {
+      assert_file_with_bytes (ops[i].norm_path, "old", 3);
+      char *backup = xy_2strcat (ops[i].norm_path, ".bak");
+      assert_file_with_bytes (backup, "old", 3);
+      free (backup);
+    }
+  get_TestRootDir_entries_count ();
+
+  assert (TxFilesUpdate_OK == chsrc_update_files_transactionally (ops, count, &err));
+  assert (NULL == err);
+  for (size_t i = 0; i < count; i++)
+    {
+      assert_file_with_bytes (ops[i].norm_path, "new", 3);
+      free (ops[i].old_content);
+      free (ops[i].norm_path);
+    }
+  get_TestRootDir_entries_count ();
+}
 
 /**
  * @brief Windows 下目标文件带只读属性时，应在暂存阶段直接拒绝，不留备份也不修改原文件
@@ -686,10 +909,13 @@ main (void)
   test_backup_uses_literal_path ();
   test_dry_run_has_no_side_effects ();
   test_commit_rollback ();
+  test_new_file_rollback_failure_message ();
   test_stale_snapshot_rejects_batch ();
   test_duplicate_existing_targets ();
+  test_duplicate_hardlink_targets (false);
 #ifndef XY_Build_On_Windows
   test_symlink_and_duplicate_targets ();
+  test_duplicate_hardlink_targets (true);
 #endif
   test_duplicate_new_paths ();
   test_empty_content ();
@@ -698,11 +924,13 @@ main (void)
   test_dangling_symlink_target ();
   test_hardlink_targets ();
   test_long_basename_target ();
+  test_invalid_new_basename ();
 #endif
 #ifdef XY_Build_On_Windows
   test_path_limit_error ();
   test_drive_root_resolution ();
   test_readonly_target_rejected ();
+  test_large_same_directory_batch ();
 #endif
   test_invalid_update_plans ();
   get_TestRootDir_entries_count ();

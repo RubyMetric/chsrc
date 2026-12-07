@@ -105,9 +105,9 @@ txfu_to_full_path (const wchar_t *path)
 
 
 /**
- * @brief 在目标同目录创建一个 .chsrc-XXXXXX 临时文件
+ * @brief 在目标同目录创建一个带随机后缀的 .chsrc- 临时文件
  *
- * 命名格式与 POSIX 后端保持一致，便于识别和清理残留临时文件。
+ * 保留与 POSIX 后端一致的前缀，便于识别和清理残留临时文件。
  *
  * @param[in]  target_file_path   目标文件的绝对路径
  * @param[out] out_tmpfile_handle 成功时写入可写句柄，调用方负责 CloseHandle()
@@ -121,24 +121,29 @@ txfu_create_temp_file_in_same_dir (const wchar_t *target_file_path,
   const wchar_t *slash = wcsrchr (target_file_path, L'\\');
   if (!slash) { errno = EINVAL; return false; }
   size_t dir_len = (size_t) (slash - target_file_path) + 1;
-  const wchar_t suffix[] = L".chsrc-XXXXXX";
-  /* 拼出 "<目录>.chsrc-XXXXXX" 模板，sizeof suffix 已含末尾 NUL */
-  wchar_t *pattern = xy_malloc0 (dir_len * sizeof (wchar_t) + sizeof suffix);
-  memcpy (pattern, target_file_path, dir_len * sizeof (wchar_t));
-  memcpy (pattern + dir_len, suffix, sizeof suffix);
+  const wchar_t prefix[] = L".chsrc-";
+  const size_t prefix_len = wcslen (prefix);
+  unsigned char random_bytes[8];
+  wchar_t *candidate = xy_malloc0 ((dir_len + prefix_len + 2 * sizeof random_bytes + 1)
+                                  * sizeof (wchar_t));
+  memcpy (candidate, target_file_path, dir_len * sizeof (wchar_t));
+  memcpy (candidate + dir_len, prefix, prefix_len * sizeof (wchar_t));
+  static const wchar_t hex_digits[] = L"0123456789abcdef";
 
   /* 遇到文件名冲突时最多重试 16 次 */
   for (int i = 0; i < 16; i++)
     {
-      /* 用 _wmktemp_s 生成和 POSIX 一致的 .chsrc-XXXXXX 命名，再用 CreateFileW 真正创建 */
-      wchar_t *candidate = _wcsdup (pattern);
-      errno_t retcode = _wmktemp_s (candidate, wcslen (candidate) + 1);
-      if (0 != retcode)
+      /* 每次生成新的随机名，避免 CRT 临时文件模板只有 26 个可用名称的限制。 */
+      if (!RtlGenRandom (random_bytes, (ULONG) sizeof random_bytes))
         {
           free (candidate);
-          free (pattern);
-          errno = retcode;
+          errno = EIO;
           return false;
+        }
+      for (size_t n = 0; n < sizeof random_bytes; n++)
+        {
+          candidate[dir_len + prefix_len + 2 * n]     = hex_digits[random_bytes[n] >> 4];
+          candidate[dir_len + prefix_len + 2 * n + 1] = hex_digits[random_bytes[n] & 0x0F];
         }
       /* CREATE_NEW 保证文件已存在时失败，避免覆盖并发创建的同名文件 */
       HANDLE handle = CreateFileW (candidate, GENERIC_WRITE, 0, NULL, CREATE_NEW,
@@ -147,19 +152,17 @@ txfu_create_temp_file_in_same_dir (const wchar_t *target_file_path,
         {
           *out_tmpfile_handle = handle;
           *out_tmpfile_path = candidate;
-          free (pattern);
           return true;
         }
       DWORD error = GetLastError ();
-      free (candidate);
       if (ERROR_FILE_EXISTS != error && ERROR_ALREADY_EXISTS != error)
         {
-          free (pattern);
+          free (candidate);
           txfu_set_errno (error);
           return false;
         }
     }
-  free (pattern);
+  free (candidate);
   errno = EEXIST;
   return false;
 }

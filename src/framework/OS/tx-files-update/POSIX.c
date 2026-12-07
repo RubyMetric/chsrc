@@ -218,6 +218,15 @@ txfu_stage (const FileUpdate_Plan_t *op, StagedFileUpdate_t *stage)
       if (0 == lstat (norm, &st)) { errno = EEXIST; goto done; }
       if (ENOENT != errno) goto done;
 
+      const char *name = strrchr (norm, '/');
+      const char *base = name ? name + 1 : norm;
+      if ('\0' == *base || xy_streql (base, ".") || xy_streql (base, ".."))
+        {
+          errno = EINVAL;
+          goto done;
+        }
+
+      /* 先校验文件名，再创建父目录，避免非法路径留下空目录。 */
       char *dir = xy_parent_dir (norm);
       if (!chsrc_ensure_dir (dir, false))
         {
@@ -231,14 +240,6 @@ txfu_stage (const FileUpdate_Plan_t *op, StagedFileUpdate_t *stage)
       free (dir);
       if (!resolved) goto done;
 
-      const char *name = strrchr (norm, '/');
-      const char *base = name ? name + 1 : norm;
-      if ('\0' == *base)
-        {
-          free (resolved);
-          errno = EINVAL;
-          goto done;
-        }
       stage->target_file = xy_path_join (resolved, base);
       free (resolved);
     }

@@ -275,10 +275,14 @@ chsrc_update_files_transactionally (const FileUpdate_Plan_t *ops, size_t count, 
               err = EINVAL;
               duplicate_conflict = true;
               ok = false;
+              break;
             }
           else if (FileUpdate_SamePath == identity)
-            stages[i].duplicate = true;
-          break;
+            {
+              stages[i].duplicate = true;
+              break;
+            }
+          /* 内容一致的硬链接仍需继续检查，后面可能还有相同路径。 */
         }
       if (!ok) break;
     }
@@ -317,9 +321,11 @@ chsrc_update_files_transactionally (const FileUpdate_Plan_t *ops, size_t count, 
               rollback_ok = false;
               stages[i].need_to_keep_backup_file = true;
               char *recovery_path = txfu_recovery_path (&stages[i]);
-              char *recover = xy_2strcat (
-                ENGLISH ? "Rollback failed; recover using backup: " : "回滚失败，请使用备份恢复: ",
-                recovery_path);
+              const char *instruction = ops[i].existed
+                ? (ENGLISH ? "Rollback failed; recover using backup: " : "回滚失败，请使用备份恢复: ")
+                : (ENGLISH ? "Rollback failed; remove the newly created file manually: "
+                           : "回滚失败，请手动删除新建文件: ");
+              char *recover = xy_2strcat (instruction, recovery_path);
               chsrc_error2 (recover);
               free (recover);
               free (recovery_path);
