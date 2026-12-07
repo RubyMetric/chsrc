@@ -46,7 +46,7 @@ pl_nvm_getsrc (char *option)
 void
 pl_nvm_setsrc (char *option)
 {
-  Source_t source = chsrc_yield_source_and_confirm (&pl_nodejs_binary_dish, option);
+  Source source = chsrc_yield_source_and_confirm (&pl_nodejs_binary_dish, option);
 
   char *w = xy_strcat (3, "export NVM_NODEJS_ORG_MIRROR=", source.url, "\n");
 

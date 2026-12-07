@@ -7,7 +7,7 @@
  * Last Modified : <2025-07-11>
  * ------------------------------------------------------------*/
 
-static MirrorSite_t RsProxyCN =
+static MirrorSite RsProxyCN =
 {
   IS_DedicatedMirrorSite,
   "rsproxycn", "RsProxy.cn", "字节跳动基础架构Dev Infra", "https://rsproxy.cn/",

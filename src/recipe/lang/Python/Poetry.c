@@ -40,7 +40,7 @@ pl_poetry_getsrc (char *option)
 void
 pl_poetry_setsrc (char *option)
 {
-  Source_t source = chsrc_yield_source_and_confirm (&pl_pypi_dish, option);
+  Source source = chsrc_yield_source_and_confirm (&pl_pypi_dish, option);
 
   char *cmd = xy_2strcat ("poetry source add my_mirror ", source.url);
   chsrc_run (cmd, RunOpt_No_Last_New_Line);

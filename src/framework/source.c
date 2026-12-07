@@ -15,13 +15,13 @@
  * 源的确定
  * ------------------------------------------------------------*/
 
-Source_t
+Source
 current_shared_source ()
 {
   int depth = current_combo_stack_depth ();
 
   if (depth <= 0)
-    return (Source_t){ NULL, NULL, NULL };
+    return (Source){ NULL, NULL, NULL };
 
   return ProgStatus.SharedSource[depth - 1];
 }
@@ -164,7 +164,7 @@ get_max_ele_idx_in_dbl_ary (double *array, int size)
  * @param[out] speed_records  速度值记录，单位为Byte/s
  */
 static void
-measure_speed_for_every_source (Source_t sources[], int size, double speed_records[])
+measure_speed_for_every_source (Source sources[], int size, double speed_records[])
 {
   // bool get_measured[size]; /* 是否真正执行了测速 */
   int get_measured_n = 0;     /* 测速了几个        */
@@ -174,10 +174,10 @@ measure_speed_for_every_source (Source_t sources[], int size, double speed_recor
 
   for (int i=0; i<size; i++)
     {
-      Source_t src = sources[i];
+      Source src = sources[i];
 
-      SourceProvider_t *provider = src.provider;
-      ProviderSpeedMeasureInfo_t psmi = provider->psmi;
+      SourceProvider *provider = src.provider;
+      ProviderSpeedMeasureInfo psmi = provider->psmi;
 
       bool provider_skip = psmi.skip;
 
@@ -325,10 +325,10 @@ measure_speed_for_every_source (Source_t sources[], int size, double speed_recor
 /**
  * 自动测速选择镜像站和源
  */
-Source_t
-dish_select_fastest_source (Dish_t *dish)
+Source
+dish_select_fastest_source (Target *dish)
 {
-  Source_t *sources = dish->sources;
+  Source *sources = dish->sources;
   size_t size = dish->sources_n;
   char *dish_name = dish->aliases;
 
@@ -337,7 +337,7 @@ dish_select_fastest_source (Dish_t *dish)
     {
       if (current_combo_dish()->all_sub_dishes_use_same_source)
         {
-          Source_t shared = current_shared_source();
+          Source shared = current_shared_source();
           if (shared.provider && shared.url)
             {
               char *msg = CHINESE ? "使用上次测速的最快源"
@@ -420,7 +420,7 @@ dish_select_fastest_source (Dish_t *dish)
   */
 
   int fastest_idx = get_max_ele_idx_in_dbl_ary (speed_records, size);
-  Source_t source = sources[fastest_idx];
+  Source source = sources[fastest_idx];
 
   if (only_one)
     {
@@ -463,19 +463,19 @@ dish_select_fastest_source (Dish_t *dish)
 
 
 static bool
-source_is_upstream (Source_t *source)
+source_is_upstream (Source *source)
 {
   return xy_streql (source->mirror->code, "upstream");
 }
 
 static bool
-source_is_userdefine (Source_t *source)
+source_is_userdefine (Source *source)
 {
   return xy_streql (source->mirror->code, "user");
 }
 
 static bool
-source_has_empty_url (Source_t *source)
+source_has_empty_url (Source *source)
 {
   return source->url == NULL;
 }
@@ -491,8 +491,8 @@ source_has_empty_url (Source_t *source)
  *    当前 sub dish 应自动测速选择其最快镜像
  * 3. 若1和2都不成立，则直接报错
  */
-Source_t
-subdish_select_source_by_mirror_code (Dish_t *dish, char *mirror_code)
+Source
+subdish_select_source_by_mirror_code (Target *dish, char *mirror_code)
 {
   if (dish_has_source_from_mirror (dish, mirror_code))
     return dish_select_source_by_mirror_code (dish, mirror_code);
@@ -515,15 +515,15 @@ subdish_select_source_by_mirror_code (Dish_t *dish, char *mirror_code)
 /**
  * @brief 为该 dish 确定最终将使用的源
  *
- * 用户*只可能*通过下面5种方式来换源，无论哪一种都会返回一个 Source_t 出来
+ * 用户*只可能*通过下面5种方式来换源，无论哪一种都会返回一个 Source 出来
  *
  *   1. 用户指定了一个 mirror code，即 chsrc set <dish> <code>
  *   2. 用户指定了一个 URL，        即 chsrc set <dish> https://url
  *   3. 用户什么都没指定，          即 chsrc set <dish>
  *   4. 用户正在重置源，            即 chsrc reset <dish>
  */
-Source_t
-chsrc_yield_source (Dish_t *dish, char *option)
+Source
+chsrc_yield_source (Target *dish, char *option)
 {
   /**
    * 防止某些意外时刻 _setsrc() 等函数会被直接调，但此时 _prepare() 还没有执行过
@@ -533,7 +533,7 @@ chsrc_yield_source (Dish_t *dish, char *option)
    */
   if (!dish->prepared) dish->preparefn();
 
-  Source_t source;
+  Source source;
   char *user_defined_url = NULL;
   char *mirror_code = NULL;
 
@@ -561,7 +561,7 @@ chsrc_yield_source (Dish_t *dish, char *option)
           chsrc_error (ENGLISH ? en_msg : zh_msg);
           exit (Exit_Unsupported);
         }
-      Source_t tmp = { &UserDefinedProvider, user_defined_url };
+      Source tmp = { &UserDefinedProvider, user_defined_url };
       source = tmp;
     }
   else if (mirror_code)
@@ -595,7 +595,7 @@ chsrc_yield_source (Dish_t *dish, char *option)
  * 2. 对选择的源和镜像站进行一定的校验
  */
 void
-chsrc_confirm_source (Source_t *source)
+chsrc_confirm_source (Source *source)
 {
   // 由于实现问题，我们把本应该独立出去的上游默认源，也放在了可以换源的数组中，而且放在第一个
   // chsrc 已经规避用户使用未实现的 `chsrc reset`
@@ -624,10 +624,10 @@ chsrc_confirm_source (Source_t *source)
 }
 
 
-Source_t
-chsrc_yield_source_and_confirm (Dish_t *dish, char *option)
+Source
+chsrc_yield_source_and_confirm (Target *dish, char *option)
 {
-  Source_t source = chsrc_yield_source(dish, option);
+  Source source = chsrc_yield_source(dish, option);
   chsrc_confirm_source(&source);
   return source;
 }
@@ -669,7 +669,7 @@ chsrc_determine_chgtype (ChgType_t type)
  * @dependency @gvar:ProgStatus.chgtype
  */
 void
-chsrc_conclude (Source_t *source)
+chsrc_conclude (Source *source)
 {
   hr();
 
@@ -792,9 +792,9 @@ chsrc_conclude (Source_t *source)
  * @brief 检测该 dish 是否实现了用户所指定的 scope 能力
  */
 void
-chsrc_check_scope_capability (Dish_t *dish)
+chsrc_check_scope_capability (Target *dish)
 {
-  ScopeCapability_t cap = ScopeCap_Unknown;
+  ScopeCapability cap = ScopeCap_Unknown;
 
   char *aliases = dish->aliases;
   char *scope_name = NULL;

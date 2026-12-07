@@ -71,7 +71,7 @@ os_freebsd_setsrc (char *option)
   bool git_exist = query_program_exist (xy_quiet_cmd ("git version"), "git", Noisy_When_Exist|Noisy_When_NonExist);
   if (git_exist)
     {
-      Source_t source_backup = source; // 备份当前源，后续恢复
+      Source source_backup = source; // 备份当前源，后续恢复
       if (xy_streql("nju", source.mirror->code))
         {
           source = this->sources[1]; // 使用USTC源

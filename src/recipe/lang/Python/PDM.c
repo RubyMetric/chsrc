@@ -45,7 +45,7 @@ void
 pl_pdm_setsrc (char *option)
 {
   chsrc_ensure_program ("pdm");
-  Source_t source = chsrc_yield_source_and_confirm (&pl_pypi_dish, option);
+  Source source = chsrc_yield_source_and_confirm (&pl_pypi_dish, option);
 
   char *cmd = NULL;
 

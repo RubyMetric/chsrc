@@ -133,7 +133,7 @@ pl_pip_getsrc (char *option)
       else
         chsrc_note2 ("pip 中未配置源，显示默认上游源：");
 
-      Source_t default_source = chsrc_yield_source (&pl_pypi_dish, "upstream");
+      Source default_source = chsrc_yield_source (&pl_pypi_dish, "upstream");
       say (default_source.url);
     }
 }
@@ -155,7 +155,7 @@ pl_pip_setsrc (char *option)
       return;
     }
 
-  Source_t source = chsrc_yield_source_and_confirm (&pl_pypi_dish, option);
+  Source source = chsrc_yield_source_and_confirm (&pl_pypi_dish, option);
 
   char *py_prog_name = NULL;
   pl_py_get_python_program_name (&py_prog_name);

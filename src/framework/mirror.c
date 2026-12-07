@@ -27,7 +27,7 @@
  *
  * 排序部分参考 https://github.com/mirrorz-org/oh-my-mirrorz
  */
-MirrorSite_t MirrorZ =
+MirrorSite MirrorZ =
 {
   IS_GeneralMirrorSite,
   "mirrorz", "MirrorZ",  "校园网联合镜像站(MirrorZ)", "https://mirrors.cernet.edu.cn/",
@@ -223,7 +223,7 @@ Ha =
 /**
  * 商业公司提供的源
  */
-MirrorSite_t Ali =
+MirrorSite Ali =
 {
   IS_GeneralMirrorSite,
   "ali", "Ali OPSX Public", "阿里巴巴开源镜像站(公网)", "https://developer.aliyun.com/mirror/",

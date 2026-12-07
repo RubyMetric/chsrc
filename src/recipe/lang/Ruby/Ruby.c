@@ -2,7 +2,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  * ------------------------------------------------------------*/
 
-static MirrorSite_t RubyChina =
+static MirrorSite RubyChina =
 {
   IS_DedicatedMirrorSite,
   "rubychina", "RubyChina", "Ruby China 社区", "https://gems.ruby-china.com/",

@@ -17,7 +17,7 @@
  * 由 chefs_handle_XXX() 里的 group dish 递归时调用
  */
 char *
-dish_get_first_alias (Dish_t *dish)
+dish_get_first_alias (Target *dish)
 {
   if (!dish || !dish->aliases || *dish->aliases == '\0')
     return NULL;
@@ -32,7 +32,7 @@ dish_get_first_alias (Dish_t *dish)
 
 
 bool
-dish_has_sub_dishes (Dish_t *dish)
+dish_has_sub_dishes (Target *dish)
 {
   return (dish->sub_dishes && xy_seq_len(dish->sub_dishes) > 1);
 }
@@ -40,7 +40,7 @@ dish_has_sub_dishes (Dish_t *dish)
 
 
 bool
-dish_use_other_dish_sources (Dish_t *dish)
+dish_use_other_dish_sources (Target *dish)
 {
   if (dish->sources_dish)
     {
@@ -55,7 +55,7 @@ dish_use_other_dish_sources (Dish_t *dish)
 
 
 void
-push_combo_stack (Dish_t *combo_dish)
+push_combo_stack (Target *combo_dish)
 {
   if (ProgStatus.ComboStackDepth >= MaxComboStackDepth)
     chsrc_breakdown ("combo dish 嵌套层级过深");
@@ -83,7 +83,7 @@ current_combo_stack_depth ()
 }
 
 
-Dish_t *
+Target *
 current_combo_dish ()
 {
   int depth = current_combo_stack_depth ();
@@ -102,7 +102,7 @@ current_combo_dish ()
  * @note 支持两个 "伪 mirror code": `upstream` 与 `first`
  */
 bool
-dish_has_source_from_mirror (Dish_t *dish, const char *mirror_code)
+dish_has_source_from_mirror (Target *dish, const char *mirror_code)
 {
   if (!dish || !dish->sources || !mirror_code)
     return false;
@@ -133,20 +133,20 @@ dish_has_source_from_mirror (Dish_t *dish, const char *mirror_code)
  *          \ sibling 2 sub dish
  */
 static bool
-subdish_sibling_has_source_from_mirror (Dish_t *dish, const char *mirror_code)
+subdish_sibling_has_source_from_mirror (Target *dish, const char *mirror_code)
 {
-  Dish_t *current = dish;
+  Target *current = dish;
 
   if (ProgStatus.ComboStackDepth <= 0)
     return false;
 
-  Dish_t *combo = ProgStatus.ComboStack[ProgStatus.ComboStackDepth - 1];
+  Target *combo = ProgStatus.ComboStack[ProgStatus.ComboStackDepth - 1];
   if (!combo || !combo->sub_dishes)
     return false;
 
   for (size_t i=0; i < xy_seq_len(combo->sub_dishes); i++)
     {
-      Dish_t *sub_dish = xy_seq_at (combo->sub_dishes, i);
+      Target *sub_dish = xy_seq_at (combo->sub_dishes, i);
       if (sub_dish == current)
         continue;
 
@@ -166,7 +166,7 @@ subdish_sibling_has_source_from_mirror (Dish_t *dish, const char *mirror_code)
  * 用于 waiter_handle_Set_Source() 中对 combo dish 的总处理
  */
 bool
-combo_at_least_one_sub_dish_has_source_from_mirror (Dish_t *combo_dish, const char *mirror_code)
+combo_at_least_one_sub_dish_has_source_from_mirror (Target *combo_dish, const char *mirror_code)
 {
   if (!combo_dish || !combo_dish->sub_dishes)
     {
@@ -175,7 +175,7 @@ combo_at_least_one_sub_dish_has_source_from_mirror (Dish_t *combo_dish, const ch
 
   for (size_t i=0; i < xy_seq_len(combo_dish->sub_dishes); i++)
     {
-      Dish_t *sub_dish = xy_seq_at (combo_dish->sub_dishes, i);
+      Target *sub_dish = xy_seq_at (combo_dish->sub_dishes, i);
       if (!sub_dish->prepared)
         sub_dish->preparefn ();
 
@@ -192,14 +192,14 @@ combo_at_least_one_sub_dish_has_source_from_mirror (Dish_t *combo_dish, const ch
  * @brief 判断 `combo_dish` 是否包含指定的 `sub_dish`
  */
 bool
-combo_has_sub_dish (Dish_t *combo_dish, Dish_t *sub_dish)
+combo_has_sub_dish (Target *combo_dish, Target *sub_dish)
 {
   if (!combo_dish || !dish_has_sub_dishes(combo_dish))
     chsrc_breakdown ("该套餐定义有问题");
 
   for (size_t i=0; i < xy_seq_len(combo_dish->sub_dishes); i++)
     {
-      Dish_t *d = xy_seq_at (combo_dish->sub_dishes, i);
+      Target *d = xy_seq_at (combo_dish->sub_dishes, i);
       if (d == sub_dish)
         return true;
     }
@@ -209,11 +209,11 @@ combo_has_sub_dish (Dish_t *combo_dish, Dish_t *sub_dish)
 
 
 
-Source_t
-dish_select_source_by_mirror_code (Dish_t *dish, char *mirror_code)
+Source
+dish_select_source_by_mirror_code (Target *dish, char *mirror_code)
 {
   char *dish_name = dish->aliases;
-  Source_t *sources = dish->sources;
+  Source *sources = dish->sources;
   size_t size = dish->sources_n;
 
   if (0==size)
@@ -259,7 +259,7 @@ dish_select_source_by_mirror_code (Dish_t *dish, char *mirror_code)
 
 
 
-  Source_t src = sources[0];
+  Source src = sources[0];
 
   bool exist = false;
 
@@ -278,7 +278,7 @@ dish_select_source_by_mirror_code (Dish_t *dish, char *mirror_code)
       bool mirror_site_exist = false;
       for (int i=0; i<xy_seq_len(ProgStore.mirror_sites); i++)
         {
-          MirrorSite_t *mir = xy_seq_at (ProgStore.mirror_sites, i);
+          MirrorSite *mir = xy_seq_at (ProgStore.mirror_sites, i);
           if (xy_streql_ci (mir->code, mirror_code))
             {
               mirror_site_exist = true;

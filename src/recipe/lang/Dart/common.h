@@ -9,7 +9,7 @@
  * Last Modified  : <2025-07-11>
  * ------------------------------------------------------------*/
 
-static MirrorSite_t FlutterCN =
+static MirrorSite FlutterCN =
 {
   IS_DedicatedMirrorSite,
   "cfug", "CFUG", "Flutter 社区", "https://flutter.cn/",

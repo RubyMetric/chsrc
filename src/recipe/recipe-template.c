@@ -36,7 +36,7 @@ def_dish(<category>_<dish>);
 /**
  * 定义专服务于该 dish 的镜像站，该例数据为虚拟填充
  */
-static MirrorSite_t
+static MirrorSite
 RubyMetric = {
   IS_DedicatedMirrorSite, /* 镜像站类型 */
   "rbmt",                 /* 该镜像站的 code, 可以这么使用: chsrc set <dish> rbmt */
@@ -118,7 +118,7 @@ void
   chsrc_use_this_source (<category>_<dish>);
 
   /* 你可能想要指定不同的 dish 来使用它的源 */
-  // Source_t source = chsrc_yield_source_and_confirm (&pl_pypi_dish, option);
+  // Source source = chsrc_yield_source_and_confirm (&pl_pypi_dish, option);
 
   /* 具体的换源步骤，如调用第三方命令... */
 

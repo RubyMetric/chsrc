@@ -11,13 +11,13 @@
  * 本文件的函数能够帮助 chefs 为一个 dish 定义 recipe
  * ------------------------------------------------------------*/
 
-#define def_dish(t, aliases) void t##_getsrc(char *option);void t##_setsrc(char *option);void t##_resetsrc(char *option); Dish_t t##_dish={aliases};
+#define def_dish(t, aliases) void t##_getsrc(char *option);void t##_setsrc(char *option);void t##_resetsrc(char *option); Target t##_dish={aliases};
 
 /* combo dish 不需要实现任何操作(除了preparefn)即可使用 */
-#define def_combo_dish(t, aliases) Dish_t t##_dish={aliases};
+#define def_combo_dish(t, aliases) Target t##_dish={aliases};
 
 /* 仅内部使用的 dish，只用来存储源信息，请参考 pl_nodejs_binary 以及 pl_pypi */
-#define def_sources_only_dish(t, name) Dish_t t##_dish={"__internal__sources_only_dish__" name "__"}
+#define def_sources_only_dish(t, name) Target t##_dish={"__internal__sources_only_dish__" name "__"}
 
 
 
@@ -26,19 +26,19 @@
 #define chef_allow_sr(t)  this->getfn = NULL;       this->setfn = t##_setsrc; this->resetfn = t##_resetsrc;
 #define chef_allow_gs(t)  this->getfn = t##_getsrc; this->setfn = t##_setsrc; this->resetfn = NULL;
 #define chef_allow_NOOP(t)
-#define chef_prep_this_dish(t,op) Dish_t *this = &t##_dish; this->prepared = true; chef_allow_##op(t);
+#define chef_prep_this_dish(t,op) Target *this = &t##_dish; this->prepared = true; chef_allow_##op(t);
 
 /* 简化 sources only dish 的编写 */
-#define chef_prep_this_sources_only_dish(t) Dish_t *this = &t##_dish; this->prepared = true; chef_allow_NOOP(t);
+#define chef_prep_this_sources_only_dish(t) Target *this = &t##_dish; this->prepared = true; chef_allow_NOOP(t);
 
-#define chef_prep_this_combo_dish(t) Dish_t *this = &t##_dish; this->prepared = true; chef_allow_NOOP(t);
+#define chef_prep_this_combo_dish(t) Target *this = &t##_dish; this->prepared = true; chef_allow_NOOP(t);
 
 /* 内部 sources only dish 的 preparefn 未通过 menu.c 的 add() 注册, 手动挂载 */
 #define chef_set_preparefn_for_sources_only_dish(t) t##_dish.preparefn = t##_prepare;
 
 
-#define chef_use_this(t) Dish_t *this = &t##_dish;
-#define chsrc_use_this_source(t) Dish_t *this = &t##_dish; Source_t source = chsrc_yield_source_and_confirm (this, option);
+#define chef_use_this(t) Target *this = &t##_dish;
+#define chsrc_use_this_source(t) Target *this = &t##_dish; Source source = chsrc_yield_source_and_confirm (this, option);
 
 /**
  * 用于定义换源列表
@@ -51,16 +51,16 @@
  *
  *   出于代码美观考虑，上述第三列可以写 FeedByPrepare，然后下面使用文档 ./doc/11-如何设置换源链接与测速链接.md 中的函数来填充
  */
-#define def_sources_begin()  Source_t sources[] = {
+#define def_sources_begin()  Source sources[] = {
 #define def_sources_end()    }; \
   this->sources_n = xy_c_array_len(sources); \
   char *_sources_storage = xy_malloc0 (sizeof(sources)); \
   memcpy (_sources_storage, sources, sizeof(sources)); \
-  this->sources = (Source_t *)_sources_storage;
+  this->sources = (Source *)_sources_storage;
 
 
 void
-chef_debug_dish (Dish_t *dish)
+chef_debug_dish (Target *dish)
 {
 #ifdef XY_DEBUG
   if (!dish)
@@ -95,7 +95,7 @@ chef_debug_dish (Dish_t *dish)
 
 
 void
-chef_debug_contributor (Contributor_t *contributor)
+chef_debug_contributor (Contributor *contributor)
 {
 #ifdef XY_DEBUG
   if (!contributor)
@@ -125,7 +125,7 @@ chef_register_contributor (char *id, char *name, char *email, char *display_name
   if (!id || !name || !email)
     xy_unreached();
 
-  Contributor_t *contributor = xy_malloc0 (sizeof (Contributor_t));
+  Contributor *contributor = xy_malloc0 (sizeof (Contributor));
   contributor->id = xy_strdup (id);
   contributor->name = xy_strdup (name);
   contributor->email = xy_strdup (email);
@@ -145,7 +145,7 @@ chef_register_contributor (char *id, char *name, char *email, char *display_name
  * @note 这个修改的是全局 Provider 里的信息。往往用来设置 UpstreamProvider
  */
 void
-chef_set_provider_smURL (SourceProvider_t *provider, char *url)
+chef_set_provider_smURL (SourceProvider *provider, char *url)
 {
   provider->psmi.skip = NotSkip;
   provider->psmi.url = xy_strdup (url);
@@ -159,7 +159,7 @@ chef_set_provider_smURL (SourceProvider_t *provider, char *url)
  * @note 这个修改的是全局 Provider 里的信息。往往用来设置 UpstreamProvider
  */
 void
-chef_set_provider_sm_accuracy (SourceProvider_t *provider, bool accuracy)
+chef_set_provider_sm_accuracy (SourceProvider *provider, bool accuracy)
 {
   provider->psmi.accurate = accuracy;
   chsrc_debug ("chef", xy_strcat (4, "recipe 重新为 ", provider->code, "(镜像站信息本身) 设置测速精度: ", accuracy ? "精准" : "粗略"));
@@ -167,12 +167,12 @@ chef_set_provider_sm_accuracy (SourceProvider_t *provider, bool accuracy)
 
 
 /**
- * @brief 修改 或 补充 某个镜像站的换源链接，即修改 Source_t.url
+ * @brief 修改 或 补充 某个镜像站的换源链接，即修改 Source.url
  *
  * @example 见 os_ubuntu_resetsrc() 中对非 x86_64 架构源地址的修改
  */
 void
-chef_set_repoURL (Dish_t *dish, SourceProvider_t *provider, char *url)
+chef_set_repoURL (Target *dish, SourceProvider *provider, char *url)
 {
   xy_cant_be_null (dish);
   xy_cant_be_null (provider);
@@ -180,8 +180,8 @@ chef_set_repoURL (Dish_t *dish, SourceProvider_t *provider, char *url)
 
   for (int i=0; i < dish->sources_n; i++)
     {
-      Source_t *src = &dish->sources[i];
-      SourceProvider_t *p = src->provider;
+      Source *src = &dish->sources[i];
+      SourceProvider *p = src->provider;
       if (p == provider)
         {
           src->url = xy_strdup (url);
@@ -198,8 +198,8 @@ chef_set_repoURL (Dish_t *dish, SourceProvider_t *provider, char *url)
  */
 void
 chef_set_smURL_with_func (
-  Dish_t *dish,
-  SourceProvider_t *provider,
+  Target *dish,
+  SourceProvider *provider,
   char *(*func)(const char *url, const char *user_data),
   char *user_data)
 {
@@ -209,8 +209,8 @@ chef_set_smURL_with_func (
 
   for (int i=0; i < dish->sources_n; i++)
     {
-      Source_t *src = &dish->sources[i];
-      SourceProvider_t *p = src->provider;
+      Source *src = &dish->sources[i];
+      SourceProvider *p = src->provider;
       if (p == provider)
         {
           if (src->url)
@@ -233,7 +233,7 @@ chef_set_smURL_with_func (
  * @brief 给 "换源链接" 增加一个后缀来构造和填充专用测速链接
  */
 void
-chef_set_smURL_with_postfix (Dish_t *dish, SourceProvider_t *provider, char *postfix)
+chef_set_smURL_with_postfix (Target *dish, SourceProvider *provider, char *postfix)
 {
   chef_set_smURL_with_func (dish, provider, xy_2strcat, postfix);
 }
@@ -249,10 +249,10 @@ _chef_strdup_2nd_argument (const char *DUMMY, const char *str)
 }
 
 /**
- * @breif 设置 或 修改 某个镜像站的 *精准*测速链接，即修改 Source_t.speed_measure_url
+ * @breif 设置 或 修改 某个镜像站的 *精准*测速链接，即修改 Source.speed_measure_url
  */
 void
-chef_set_smURL (Dish_t *dish, SourceProvider_t *provider, char *url)
+chef_set_smURL (Target *dish, SourceProvider *provider, char *url)
 {
   chef_set_smURL_with_func (dish, provider, _chef_strdup_2nd_argument, url);
 }
@@ -263,19 +263,19 @@ chef_set_smURL (Dish_t *dish, SourceProvider_t *provider, char *url)
  */
 void
 chef_set_rest_smURL_with_func (
-  Dish_t *dish,
+  Target *dish,
   char *(*func)(const char *url, const char *user_data),
   char *user_data)
 {
   xy_cant_be_null (dish);
 
-  Source_t *sources = dish->sources;
+  Source *sources = dish->sources;
   int n = dish->sources_n;
 
   for (int i=0; i<n; i++)
     {
-      Source_t *src = &sources[i];
-      ProviderType_t type = src->provider->type;
+      Source *src = &sources[i];
+      ProviderType type = src->provider->type;
       if (src->url)
         {
           /* 为空时才修改 或者里面是脏数据 */
@@ -292,14 +292,14 @@ chef_set_rest_smURL_with_func (
  * @brief 针对每一个剩下的还未设置专用测速链接的源，对其 "换源链接" 增加一个后缀来生成专用测速链接
  */
 void
-chef_set_rest_smURL_with_postfix (Dish_t *dish, char *postfix)
+chef_set_rest_smURL_with_postfix (Target *dish, char *postfix)
 {
   chef_set_rest_smURL_with_func (dish, xy_2strcat, postfix);
 }
 
 
 void
-chef_use_other_dish_sources (Dish_t *this, Dish_t *other)
+chef_use_other_dish_sources (Target *this, Target *other)
 {
   if (!other->prepared)
     {
@@ -319,14 +319,14 @@ chef_use_other_dish_sources (Dish_t *this, Dish_t *other)
 
 
 void
-chef_allow_english (Dish_t *dish)
+chef_allow_english (Target *dish)
 {
   xy_cant_be_null (dish);
   dish->can_english = true;
 }
 
 void
-chef_deny_english (Dish_t *dish)
+chef_deny_english (Target *dish)
 {
   xy_cant_be_null (dish);
   dish->can_english = false;
@@ -337,7 +337,7 @@ chef_deny_english (Dish_t *dish)
  * @brief 设置该 dish 的作用域能力
  */
 void
-chef_set_scope_cap (Dish_t *dish, Scope_t scope, ScopeCapability_t cap)
+chef_set_scope_cap (Target *dish, Scope scope, ScopeCapability cap)
 {
   xy_cant_be_null (dish);
 
@@ -367,12 +367,12 @@ chef_set_scope_cap (Dish_t *dish, Scope_t scope, ScopeCapability_t cap)
  * @note 该函数必须在 chef_set_scope_cap() 之后调用，以确保默认作用域的能力已经被明确了
  */
 void
-chef_set_default_scope (Dish_t *dish, Scope_t scope)
+chef_set_default_scope (Target *dish, Scope scope)
 {
   xy_cant_be_null (dish);
   dish->default_scope = scope;
 
-  ScopeCapability_t cap = ScopeCap_Unknown;
+  ScopeCapability cap = ScopeCap_Unknown;
 
   if (scope == ProjectScope)
     cap = dish->scope_caps[ScopeCap_Slot_Project];
@@ -402,7 +402,7 @@ chef_set_default_scope (Dish_t *dish, Scope_t scope)
  * @brief 由于操作系统相关的 dish 换源都是系统级，所以 scope 都是固定的，我们提供此快捷函数来设置
  */
 void
-chef_set_os_scope (Dish_t *dish)
+chef_set_os_scope (Target *dish)
 {
   xy_cant_be_null (dish);
 
@@ -416,7 +416,7 @@ chef_set_os_scope (Dish_t *dish)
 
 
 void
-chef_allow_user_define (Dish_t *dish)
+chef_allow_user_define (Target *dish)
 {
   xy_cant_be_null (dish);
 
@@ -425,7 +425,7 @@ chef_allow_user_define (Dish_t *dish)
 }
 
 void
-chef_deny_user_define (Dish_t *dish)
+chef_deny_user_define (Target *dish)
 {
   xy_cant_be_null (dish);
 
@@ -436,7 +436,7 @@ chef_deny_user_define (Dish_t *dish)
 
 
 void
-chef_set_note (Dish_t *dish, const char *note_zh, const char *note_en)
+chef_set_note (Target *dish, const char *note_zh, const char *note_en)
 {
   xy_cant_be_null (dish);
 
@@ -451,12 +451,12 @@ chef_set_note (Dish_t *dish, const char *note_zh, const char *note_en)
 /**
  * @brief 验证该 `id` 所指的贡献者确有其人
  */
-Contributor_t *
+Contributor *
 chef_verify_contributor (const char *id)
 {
   xy_cant_be_null (id);
 
-  Contributor_t *c = xy_map_get (ProgStore.contributors, id);
+  Contributor *c = xy_map_get (ProgStore.contributors, id);
   if (!c)
     {
       char error[256];
@@ -472,7 +472,7 @@ chef_verify_contributor (const char *id)
  * @brief 设置 Chefs (recipe 主要作者)
  */
 void
-chef_set_chefs (Dish_t *dish, size_t count, ...)
+chef_set_chefs (Target *dish, size_t count, ...)
 {
   xy_cant_be_null (dish);
 
@@ -497,7 +497,7 @@ chef_set_chefs (Dish_t *dish, size_t count, ...)
 }
 
 void
-chef_set_sauciers (Dish_t *dish, uint32_t count, ...)
+chef_set_sauciers (Target *dish, uint32_t count, ...)
 {
   xy_cant_be_null (dish);
 
@@ -522,7 +522,7 @@ chef_set_sauciers (Dish_t *dish, uint32_t count, ...)
 
 
 void
-chef_set_sub_dishes (Dish_t *dish, uint32_t count, ...)
+chef_set_sub_dishes (Target *dish, uint32_t count, ...)
 {
   xy_cant_be_null (dish);
 
@@ -538,7 +538,7 @@ chef_set_sub_dishes (Dish_t *dish, uint32_t count, ...)
 
   for (uint32_t i = 0; i < count; i++)
     {
-      Dish_t *sub_dish = va_arg (args, Dish_t*);
+      Target *sub_dish = va_arg (args, Target*);
       xy_seq_push (dish->sub_dishes, sub_dish);
     }
   va_end (args);
@@ -547,7 +547,7 @@ chef_set_sub_dishes (Dish_t *dish, uint32_t count, ...)
 
 
 void
-chef_set_recipe_created_on (Dish_t *dish, char *date)
+chef_set_recipe_created_on (Target *dish, char *date)
 {
   xy_cant_be_null (dish);
   xy_cant_be_null (date);
@@ -557,7 +557,7 @@ chef_set_recipe_created_on (Dish_t *dish, char *date)
 
 
 void
-chef_set_recipe_last_updated (Dish_t *dish, char *date)
+chef_set_recipe_last_updated (Target *dish, char *date)
 {
   xy_cant_be_null (dish);
   xy_cant_be_null (date);
@@ -580,7 +580,7 @@ chef_set_user_agent (char *user_agent)
 
 
 void
-chef_all_sub_dishes_use_same_source_from (Dish_t *combo_dish, Dish_t *sources_dish)
+chef_all_sub_dishes_use_same_source_from (Target *combo_dish, Target *sources_dish)
 {
   xy_cant_be_null (combo_dish);
 

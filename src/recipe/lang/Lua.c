@@ -2,7 +2,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  * ------------------------------------------------------------*/
 
-static MirrorSite_t Api7 =
+static MirrorSite Api7 =
 {
   IS_DedicatedMirrorSite,
   "api7", "api7.ai", "深圳支流科技有限公司", "https://www.apiseven.com/",

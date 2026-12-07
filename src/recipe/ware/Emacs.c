@@ -2,7 +2,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  * ------------------------------------------------------------*/
 
-static MirrorSite_t EmacsChina =
+static MirrorSite EmacsChina =
 {
   IS_DedicatedMirrorSite,
   "emacschina", "EmacsChina", "Emacs China 社区", "https://elpamirror.emacs-china.org/",

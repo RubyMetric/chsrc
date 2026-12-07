@@ -54,7 +54,7 @@ void
 pl_rye_setsrc (char *option)
 {
   /* 并不在 Python combo 中，所以不考虑 dish group mode 情况，仅使用 PyPI 提供的源 */
-  Source_t source = chsrc_yield_source_and_confirm (&pl_pypi_dish, option);
+  Source source = chsrc_yield_source_and_confirm (&pl_pypi_dish, option);
 
   const char *content = RAWSTR_pl_rye_config;
 

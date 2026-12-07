@@ -132,7 +132,7 @@ main (int argc, char const *argv[])
   int cli_arg_Mirror_pos = cli_arg_Dish_pos + 1;
   const char *dish_name = NULL;
 
-  Dish_t *the_found_dish = NULL;
+  Target *the_found_dish = NULL;
 
   /**
    * (1)

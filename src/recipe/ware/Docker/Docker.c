@@ -4,7 +4,7 @@
 
 #include "rawstr4c.h"
 
-static MirrorSite_t DaoCloud =
+static MirrorSite DaoCloud =
 {
   IS_DedicatedMirrorSite,
   "daocloud", "DaoCloud","上海道客网络科技有限公司", "https://www.daocloud.io/",

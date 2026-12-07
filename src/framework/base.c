@@ -38,7 +38,7 @@ struct
 
   // 用户命令选项
   bool Ipv6Mode;
-  Scope_t Scope;
+  Scope Scope;
   bool EnglishMode;
   bool DryRunMode;
   bool NoColorMode;
@@ -98,12 +98,12 @@ struct
    *
    * 用户只给一个 code/URL，但不同 sub dish 可能使用不同的源列表
    */
-  Dish_t *ComboStack[MaxComboStackDepth];
+  Target *ComboStack[MaxComboStackDepth];
   XySeq *ComboBackedUpPaths[MaxComboStackDepth];
   int ComboStackDepth;
 
   /* 多个 sub dish 使用同一个源 */
-  Source_t SharedSource[MaxComboStackDepth];
+  Source SharedSource[MaxComboStackDepth];
 }
 ProgStatus =
 {

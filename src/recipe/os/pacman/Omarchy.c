@@ -18,7 +18,7 @@
  * ------------------------------------------------------------*/
 
 /* 测速链接固定用 stable 的 omarchy.db：同通道 cn/org 内容一致，三通道体积相当(约 55-61 KB)，不代表当前通道 */
-static MirrorSite_t OmarchyCN =
+static MirrorSite OmarchyCN =
 {
   IS_DedicatedMirrorSite,
   "omarchycn", "Omarchy Ali", "Omarchy 阿里云镜像源", "https://pkgs.omarchy.cn/",

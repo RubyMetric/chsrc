@@ -13,7 +13,7 @@
 def_dish(pl_uv_python_build, "uv-python-build");
 
 // CNB (Cloud Native Build, 腾讯) 托管的 python-build-standalone releases 镜像
-static MirrorSite_t CnbUvPython =
+static MirrorSite CnbUvPython =
 {
   IS_DedicatedMirrorSite,
   "cnb", "CNB", "Cloud Native Build (腾讯)", "https://cnb.cool/",
@@ -89,7 +89,7 @@ pl_uv_python_build_getsrc (char *option)
   else
     {
       chsrc_note2 ("uv 中未配置 python-install-mirror，显示默认上游源：");
-      Source_t default_source = chsrc_yield_source (&pl_uv_python_build_dish, "upstream");
+      Source default_source = chsrc_yield_source (&pl_uv_python_build_dish, "upstream");
       println (default_source.url);
     }
 }

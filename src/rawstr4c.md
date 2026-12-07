@@ -69,7 +69,7 @@
    -no-color                  无颜色输出
 
 维护:
-   chsrc 尊重贡献者，我们甚至拥有 贡献者(Contributor_t) 这个结构体，所有贡献者的
+   chsrc 尊重贡献者，我们甚至拥有 贡献者(Contributor) 这个结构体，所有贡献者的
    信息直接进入运行时流动，永远不会仅作为注释被编译器抹去。
 
    chsrc 的代码是有趣的，"餐厅比喻" 贯穿了整个程序，chsrc 作为服务员(waiter)接受客人
@@ -124,7 +124,7 @@ OPTIONS:
    -no-color                  Output without color
 
 MAINTAIN:
-   chsrc respects contributors. We even have the "Contributor_t" struct. All the info of
+   chsrc respects contributors. We even have the "Contributor" struct. All the info of
    them flows into runtime, and will never be erased by the compiler merely as comments.
 
    chsrc is interesting. The "restaurant metaphor" runs through the entire program. chsrc

@@ -140,7 +140,7 @@ ensure_debian_or_ubuntu_old_sourcelist (int debian_type)
  *       如果遇到无法拉取 HTTPS 源的情况，请先使用 HTTP 源并执行 apt install ca-certificates
  */
 void
-check_https_support (Source_t *source)
+check_https_support (Source *source)
 {
   bool has_ca = xy_file_exist ("/usr/share/doc/ca-certificates/copyright") || xy_file_exist ("/usr/sbin/update-ca-certificates");
   if (!has_ca && strncmp (source->url, "https://", 8) == 0)
