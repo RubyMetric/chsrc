@@ -98,7 +98,7 @@ pl_rust_cargo_getsrc (char *option)
 {
   char *cargo_config_file = pl_rust_cargo_config_file ();
 
-  enum XyStatError error;
+  XyStatError error;
   xy_stat_is_file (cargo_config_file, &error);
   if (XY_Stat_Not_Found == error)
     {
@@ -162,7 +162,7 @@ pl_rust_cargo_setsrc (char *option)
   char *default_content = RAWSTR_pl_rust_cargo_config;
   char *cargo_config_file = pl_rust_cargo_config_file ();
 
-  enum XyStatError error;
+  XyStatError error;
   xy_stat_is_file (cargo_config_file, &error);
   if (XY_Stat_Not_Found != error)
     {

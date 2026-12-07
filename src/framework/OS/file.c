@@ -577,9 +577,9 @@ chsrc_ensure_dir (const char *dir, bool log_and_respect_dry_run)
   xy_cant_be_null (dir);
 
   char *norm_dir = xy_normalize_path (dir);
-  enum XyStatError stat_err = XY_Stat_Ok;
-  enum _XyStat type = xy_stat (norm_dir, &stat_err);
-  if (_XY_Path_Dir == type)
+  XyStatError stat_err = XY_Stat_Ok;
+  XyStat type = xy_stat (norm_dir, &stat_err);
+  if (XY_Path_Dir == type)
     {
       free (norm_dir);
       return true;
@@ -587,7 +587,7 @@ chsrc_ensure_dir (const char *dir, bool log_and_respect_dry_run)
 
   bool ok = false;
   int err = 0;
-  if (_XY_Path_Missing == type)
+  if (XY_Path_Missing == type)
     {
       char *parent = xy_parent_dir (norm_dir);
       bool same_as_parent = xy_streql (parent, norm_dir);
@@ -670,7 +670,7 @@ chsrc_ensure_dir (const char *dir, bool log_and_respect_dry_run)
 #endif
         }
     }
-  else if (_XY_Path_Error != type)
+  else if (XY_Path_Error != type)
     {
       err = ENOTDIR;
     }
@@ -837,7 +837,7 @@ chsrc_prepend_to_file (const char *str, const char *filename)
   char *file_content = NULL;
   char *content = NULL;
   bool ok = false;
-  enum XyStatError error;
+  XyStatError error;
   if (xy_stat_is_file (file, &error))
     {
       file_content = xy_file_read (file);

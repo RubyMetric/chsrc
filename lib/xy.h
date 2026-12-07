@@ -33,9 +33,9 @@
 #ifndef XY_H
 #define XY_H
 
-#define _XY_Version       "v0.3.0-2026/12/07"
-#define _XY_Maintain_URL  "https://github.com/RubyMetric/chsrc/blob/dev/lib/xy.h"
-#define _XY_Maintain_URL2 "https://gitee.com/RubyMetric/chsrc/blob/dev/lib/xy.h"
+#define XY_Version       "v0.3.0-2026/12/07"
+#define XY_Maintain_URL  "https://github.com/RubyMetric/chsrc/blob/dev/lib/xy.h"
+#define XY_Maintain_URL2 "https://gitee.com/RubyMetric/chsrc/blob/dev/lib/xy.h"
 
 #if defined(__STDC__) && __STDC_VERSION__ < 201112L
 #   error "xy.h requires C11 or later, please use a new compiler which at least supports C11"
@@ -190,41 +190,41 @@ xy =
 
 
 static inline void
-_xy_internal_warn (char *str)
+xyPriv_warn (char *str)
 {
   fprintf (stderr, "[xy.h] %s\n", str);
 }
 
-static void _xy_print_int    (int n) {printf ("%d", n);}
-static void _xy_print_long   (long n) {printf ("%ld", n);}
-static void _xy_print_long_long (long long n) {printf ("%lld", n);}
-static void _xy_print_float  (float n) {printf ("%f", n);}
-static void _xy_print_double (double n) {printf ("%f", n);}
-static void _xy_print_bool   (bool b) {printf("%s", (b) ? "true" : "false");}
-static void _xy_print_str    (char *str) {printf ("%s", str);}
-static void _xy_print_const_str (const char *str) {printf ("%s", str);}
+static void xyPriv_print_int    (int n) {printf ("%d", n);}
+static void xyPriv_print_long   (long n) {printf ("%ld", n);}
+static void xyPriv_print_long_long (long long n) {printf ("%lld", n);}
+static void xyPriv_print_float  (float n) {printf ("%f", n);}
+static void xyPriv_print_double (double n) {printf ("%f", n);}
+static void xyPriv_print_bool   (bool b) {printf("%s", (b) ? "true" : "false");}
+static void xyPriv_print_str    (char *str) {printf ("%s", str);}
+static void xyPriv_print_const_str (const char *str) {printf ("%s", str);}
 
-static void _xy_println_int    (int n) {printf ("%d\n", n);}
-static void _xy_println_long   (long n) {printf ("%ld\n", n);}
-static void _xy_println_long_long (long long n) {printf ("%lld\n", n);}
-static void _xy_println_float  (float n) {printf ("%f\n", n);}
-static void _xy_println_double (double n) {printf ("%f\n", n);}
-static void _xy_println_bool   (bool b) {printf("%s\n", (b) ? "true" : "false");}
-static void _xy_println_str    (char *str) {printf ("%s\n", str);}
-static void _xy_println_const_str (const char *str) {printf ("%s\n", str);}
+static void xyPriv_println__int    (int n) {printf ("%d\n", n);}
+static void xyPriv_println__long   (long n) {printf ("%ld\n", n);}
+static void xyPriv_println__long_long (long long n) {printf ("%lld\n", n);}
+static void xyPriv_println__float  (float n) {printf ("%f\n", n);}
+static void xyPriv_println__double (double n) {printf ("%f\n", n);}
+static void xyPriv_println__bool   (bool b) {printf("%s\n", (b) ? "true" : "false");}
+static void xyPriv_println__str    (char *str) {printf ("%s\n", str);}
+static void xyPriv_println__const_str (const char *str) {printf ("%s\n", str);}
 
 /**
  * @flavor Ruby, Python
  */
 #define print(x) _Generic((x), \
-  int:       _xy_print_int,  \
-  long:      _xy_print_long, \
-  long long: _xy_print_long_long, \
-  float:     _xy_print_float,  \
-  double:    _xy_print_double, \
-  bool:      _xy_print_bool, \
-  char *:    _xy_print_str,  \
-  const char *:   _xy_print_const_str, \
+  int:       xyPriv_print_int,  \
+  long:      xyPriv_print_long, \
+  long long: xyPriv_print_long_long, \
+  float:     xyPriv_print_float,  \
+  double:    xyPriv_print_double, \
+  bool:      xyPriv_print_bool, \
+  char *:    xyPriv_print_str,  \
+  const char *:   xyPriv_print_const_str, \
   default:   xy_throw("Unsupported type for print()!") \
 )(x)
 
@@ -232,14 +232,14 @@ static void _xy_println_const_str (const char *str) {printf ("%s\n", str);}
  * @flavor JVM family, Rust
  */
 #define println(x) _Generic((x), \
-  int:       _xy_println_int,  \
-  long:      _xy_println_long, \
-  long long: _xy_println_long_long, \
-  float:     _xy_println_float,  \
-  double:    _xy_println_double, \
-  bool:      _xy_println_bool, \
-  char *:    _xy_println_str,  \
-  const char *:   _xy_println_const_str, \
+  int:       xyPriv_println__int,  \
+  long:      xyPriv_println__long, \
+  long long: xyPriv_println__long_long, \
+  float:     xyPriv_println__float,  \
+  double:    xyPriv_println__double, \
+  bool:      xyPriv_println__bool, \
+  char *:    xyPriv_println__str,  \
+  const char *:   xyPriv_println__const_str, \
   default:   xy_throw("Unsupported type for println()/say()!") \
 )(x)
 /* @flavor Raku, Perl */
@@ -461,7 +461,7 @@ xy_strdup (const char *str)
 {
   if (!str)
     {
-      _xy_internal_warn ("xy_strdup(): called with NULL!");
+      xyPriv_warn ("xy_strdup(): called with NULL!");
       return NULL;
     }
 
@@ -570,41 +570,41 @@ xy_str2float (const char *str)
 
 
 
-#define _XY_Str_Bold      1
-#define _XY_Str_Faint     2
-#define _XY_Str_Italic    3
-#define _XY_Str_Underline 4
-#define _XY_Str_Blink     5
-#define _XY_Str_Cross     9
+#define XY_Str_Bold      1
+#define XY_Str_Faint     2
+#define XY_Str_Italic    3
+#define XY_Str_Underline 4
+#define XY_Str_Blink     5
+#define XY_Str_Cross     9
 
-#define xy_str2bold(str)      _xy_str_to_terminal_style (_XY_Str_Bold, str)
-#define xy_str2faint(str)     _xy_str_to_terminal_style (_XY_Str_Faint, str)
-#define xy_str2italic(str)    _xy_str_to_terminal_style (_XY_Str_Italic, str)
-#define xy_str2underline(str) _xy_str_to_terminal_style (_XY_Str_Underline, str)
-#define xy_str2blink(str)     _xy_str_to_terminal_style (_XY_Str_Blink, str)
-#define xy_str2cross(str)     _xy_str_to_terminal_style (_XY_Str_Cross, str)
+#define xy_str2bold(str)      xyPriv_str_to_terminal_style (XY_Str_Bold, str)
+#define xy_str2faint(str)     xyPriv_str_to_terminal_style (XY_Str_Faint, str)
+#define xy_str2italic(str)    xyPriv_str_to_terminal_style (XY_Str_Italic, str)
+#define xy_str2underline(str) xyPriv_str_to_terminal_style (XY_Str_Underline, str)
+#define xy_str2blink(str)     xyPriv_str_to_terminal_style (XY_Str_Blink, str)
+#define xy_str2cross(str)     xyPriv_str_to_terminal_style (XY_Str_Cross, str)
 
-#define _XY_Str_Red     31
-#define _XY_Str_Green   32
-#define _XY_Str_Yellow  33
-#define _XY_Str_Blue    34
-#define _XY_Str_Magenta 35
-#define _XY_Str_Cyan    36
+#define XY_Str_Red     31
+#define XY_Str_Green   32
+#define XY_Str_Yellow  33
+#define XY_Str_Blue    34
+#define XY_Str_Magenta 35
+#define XY_Str_Cyan    36
 
-#define xy_str2red(str)     _xy_str_to_terminal_style (_XY_Str_Red, str)
-#define xy_str2green(str)   _xy_str_to_terminal_style (_XY_Str_Green, str)
-#define xy_str2yellow(str)  _xy_str_to_terminal_style (_XY_Str_Yellow, str)
-#define xy_str2blue(str)    _xy_str_to_terminal_style (_XY_Str_Blue, str)
-#define xy_str2magenta(str) _xy_str_to_terminal_style (_XY_Str_Magenta, str)
+#define xy_str2red(str)     xyPriv_str_to_terminal_style (XY_Str_Red, str)
+#define xy_str2green(str)   xyPriv_str_to_terminal_style (XY_Str_Green, str)
+#define xy_str2yellow(str)  xyPriv_str_to_terminal_style (XY_Str_Yellow, str)
+#define xy_str2blue(str)    xyPriv_str_to_terminal_style (XY_Str_Blue, str)
+#define xy_str2magenta(str) xyPriv_str_to_terminal_style (XY_Str_Magenta, str)
 #define xy_str2purple        xy_str2magenta
-#define xy_str2cyan(str)    _xy_str_to_terminal_style (_XY_Str_Cyan, str)
+#define xy_str2cyan(str)    xyPriv_str_to_terminal_style (XY_Str_Cyan, str)
 
 /**
  * @memory SAFE
  *   return caller-free
  */
 static char *
-_xy_str_to_terminal_style (int style, const char *str)
+xyPriv_str_to_terminal_style (int style, const char *str)
 {
   char *color_fmt_str = NULL;
 
@@ -616,29 +616,29 @@ _xy_str_to_terminal_style (int style, const char *str)
 
   switch (style)
     {
-    case _XY_Str_Red:
+    case XY_Str_Red:
       color_fmt_str = "\e[31m%s\e[0m"; break;
-    case _XY_Str_Green:
+    case XY_Str_Green:
       color_fmt_str = "\e[32m%s\e[0m"; break;
-    case _XY_Str_Yellow:
+    case XY_Str_Yellow:
       color_fmt_str = "\e[33m%s\e[0m"; break;
-    case _XY_Str_Blue:
+    case XY_Str_Blue:
       color_fmt_str = "\e[34m%s\e[0m"; break;
-    case _XY_Str_Magenta:
+    case XY_Str_Magenta:
       color_fmt_str = "\e[35m%s\e[0m"; break;
-    case _XY_Str_Cyan:
+    case XY_Str_Cyan:
       color_fmt_str = "\e[36m%s\e[0m"; break;
-    case _XY_Str_Bold:
+    case XY_Str_Bold:
       color_fmt_str = "\e[1m%s\e[0m"; break;
-    case _XY_Str_Faint:
+    case XY_Str_Faint:
       color_fmt_str = "\e[2m%s\e[0m"; break;
-    case _XY_Str_Italic:
+    case XY_Str_Italic:
       color_fmt_str = "\e[3m%s\e[0m"; break;
-    case _XY_Str_Underline:
+    case XY_Str_Underline:
       color_fmt_str = "\e[4m%s\e[0m"; break;
-    case _XY_Str_Blink:
+    case XY_Str_Blink:
       color_fmt_str = "\e[5m%s\e[0m"; break;
-    case _XY_Str_Cross:
+    case XY_Str_Cross:
       color_fmt_str = "\e[9m%s\e[0m"; break;
     }
 
@@ -1197,17 +1197,17 @@ xy_file_read (const char *path)
  *                      Logging
  ******************************************************/
 
-#define _XY_Log_Plain   000000001
-#define _XY_Log_Success 000000001 << 1
-#define _XY_Log_Info    000000001 << 2
-#define _XY_Log_Warn    000000001 << 3
-#define _XY_Log_Error   000000001 << 4
+#define XY_Log_Plain   000000001
+#define XY_Log_Success 000000001 << 1
+#define XY_Log_Info    000000001 << 2
+#define XY_Log_Warn    000000001 << 3
+#define XY_Log_Error   000000001 << 4
 
-#define xy_log(prompt, str)  _xy_log (_XY_Log_Plain,   prompt, str)
-#define xy_succ(prompt,str)  _xy_log (_XY_Log_Success, prompt, str)
-#define xy_info(prompt,str)  _xy_log (_XY_Log_Info,    prompt, str)
-#define xy_warn(prompt,str)  _xy_log (_XY_Log_Warn,    prompt, str)
-#define xy_error(prompt,str) _xy_log (_XY_Log_Error,   prompt, str)
+#define xy_log(prompt, str)  xyPriv_log (XY_Log_Plain,   prompt, str)
+#define xy_succ(prompt,str)  xyPriv_log (XY_Log_Success, prompt, str)
+#define xy_info(prompt,str)  xyPriv_log (XY_Log_Info,    prompt, str)
+#define xy_warn(prompt,str)  xyPriv_log (XY_Log_Warn,    prompt, str)
+#define xy_error(prompt,str) xyPriv_log (XY_Log_Error,   prompt, str)
 
 /**
  * @memory LEAK
@@ -1215,7 +1215,7 @@ xy_file_read (const char *path)
  *   最终的 str 本身已 free
  */
 static void
-_xy_log (int level, const char *prompt, const char *content)
+xyPriv_log (int level, const char *prompt, const char *content)
 {
   char *str = NULL;
 
@@ -1224,24 +1224,24 @@ _xy_log (int level, const char *prompt, const char *content)
   /**
    * 'app: content'
    */
-  if (level & _XY_Log_Plain)
+  if (level & XY_Log_Plain)
     {
       str = xy_strcat (3, prompt,  ": ", content);
     }
-  else if (level & _XY_Log_Success)
+  else if (level & XY_Log_Success)
     {
       str = xy_strcat (3, prompt,  ": ", xy_str2green (content));
     }
-  else if (level & _XY_Log_Info)
+  else if (level & XY_Log_Info)
     {
       str = xy_strcat (3, prompt,  ": ", xy_str2blue (content));
     }
-  else if (level & _XY_Log_Warn)
+  else if (level & XY_Log_Warn)
     {
       str = xy_strcat (3, prompt,  ": ", xy_str2yellow (content));
       to_stderr = true;
     }
-  else if (level & _XY_Log_Error)
+  else if (level & XY_Log_Error)
     {
       str = xy_strcat (3, prompt,  ": ", xy_str2red (content));
       to_stderr = true;
@@ -1290,34 +1290,34 @@ xy_log_brkt_to (const char *prompt, const char *content, FILE *stream)
   free (str);
 }
 
-#define xy_log_brkt(prompt1,prompt2,content)   _xy_log_brkt(_XY_Log_Plain,  prompt1,prompt2,content)
-#define xy_succ_brkt(prompt1,prompt2,content)  _xy_log_brkt(_XY_Log_Success,prompt1,prompt2,content)
-#define xy_info_brkt(prompt1,prompt2,content)  _xy_log_brkt(_XY_Log_Info,   prompt1,prompt2,content)
-#define xy_warn_brkt(prompt1,prompt2,content)  _xy_log_brkt(_XY_Log_Warn,   prompt1,prompt2,content)
-#define xy_error_brkt(prompt1,prompt2,content) _xy_log_brkt(_XY_Log_Error,  prompt1,prompt2,content)
+#define xy_log_brkt(prompt1,prompt2,content)   xyPriv_log_brkt(XY_Log_Plain,  prompt1,prompt2,content)
+#define xy_succ_brkt(prompt1,prompt2,content)  xyPriv_log_brkt(XY_Log_Success,prompt1,prompt2,content)
+#define xy_info_brkt(prompt1,prompt2,content)  xyPriv_log_brkt(XY_Log_Info,   prompt1,prompt2,content)
+#define xy_warn_brkt(prompt1,prompt2,content)  xyPriv_log_brkt(XY_Log_Warn,   prompt1,prompt2,content)
+#define xy_error_brkt(prompt1,prompt2,content) xyPriv_log_brkt(XY_Log_Error,  prompt1,prompt2,content)
 
 /**
  * @memory LEAK
- *   同 _xy_log，xy_str_to_*() 嵌套调用产生的中间字符串没有被释放
+ *   同 xy_log，xy_str_to_*() 嵌套调用产生的中间字符串没有被释放
  */
 static void
-_xy_log_brkt (int level, const char *prompt1, const char *prompt2, const char *content)
+xyPriv_log_brkt (int level, const char *prompt1, const char *prompt2, const char *content)
 {
   char *str = NULL;
 
   bool to_stderr = false;
 
-  if (level & _XY_Log_Plain)
+  if (level & XY_Log_Plain)
     {
       str = xy_strcat (6, "[", prompt1, " ", prompt2, "] ", content);
     }
-  else if (level & _XY_Log_Success)
+  else if (level & XY_Log_Success)
     {
       /* [app 成功]  [app success] */
       str = xy_strcat (6,
         "[", xy_str2green (prompt1), " ", xy_str2bold (xy_str2green (prompt2)), "] ", xy_str2green (content));
     }
-  else if (level & _XY_Log_Info)
+  else if (level & XY_Log_Info)
     {
       /* [app 信息]  [app info]
          [app 提示]  [app notice]
@@ -1325,14 +1325,14 @@ _xy_log_brkt (int level, const char *prompt1, const char *prompt2, const char *c
       str = xy_strcat (6,
         "[", xy_str2blue (prompt1), " ", xy_str2bold (xy_str2blue (prompt2)), "] ", xy_str2blue (content));
     }
-  else if (level & _XY_Log_Warn)
+  else if (level & XY_Log_Warn)
     {
       /* [app 警告]  [app warn] */
       str = xy_strcat (6,
         "[", xy_str2yellow (prompt1), " ", xy_str2bold (xy_str2yellow (prompt2)), "] ", xy_str2yellow (content));
       to_stderr = true;
     }
-  else if (level & _XY_Log_Error)
+  else if (level & XY_Log_Error)
     {
       /* [app 错误]  [app error] */
       str = xy_strcat (6,
@@ -1408,7 +1408,7 @@ xy_run_iter_lines (const char *cmd,  unsigned long n,  bool (*func) (const char 
   FILE *stream = xy_popen (cmd, "r");
   if (stream == NULL)
     {
-      _xy_internal_warn ("xy_run_iter_lines(): popen() failed");
+      xyPriv_warn ("xy_run_iter_lines(): popen() failed");
       free (buf);
       return NULL;
     }
@@ -1492,7 +1492,7 @@ xy_run_get_stdout (const char *cmd, char **output)
   FILE *stream = xy_popen (cmd, "r");
   if (stream == NULL)
     {
-      _xy_internal_warn ("xy_run_get_stdout(): popen() failed");
+      xyPriv_warn ("xy_run_get_stdout(): popen() failed");
       free (buf);
       return -1;
     }
@@ -1542,14 +1542,14 @@ xy_os_depend_str (const char *str_for_win, const char *str_for_unix)
  * @brief 返回当前操作系统的 HOME 目录
  *
  * @note  Windows 上返回 %USERPROFILE%，Linux 等返回 $HOME
- * @warning Windows 上要警惕 Documents 等目录被移动位置的情况，避免使用本函数的 HOME 路径直接拼接 Documents，应参考 _xy_win_documents() 的实现
+ * @warning Windows 上要警惕 Documents 等目录被移动位置的情况，避免使用本函数的 HOME 路径直接拼接 Documents，应参考 xy_Windows_get_user_documents_dir() 的实现
  *
  * @memory SAFE
  *   return caller-dont-care
  */
-#define xy_os_home _xy_os_home ()
+#define xy_os_home xyPriv_get_user_home ()
 static char *
-_xy_os_home ()
+xyPriv_get_user_home ()
 {
   /* 进程级缓存：返回值生命周期与进程相同，调用者无需释放 */
   static char *home = NULL;
@@ -1571,7 +1571,7 @@ _xy_os_home ()
  *   return caller-free
  */
 static char *
-_xy_win_documents ()
+xy_Windows_get_user_documents_dir ()
 {
 #ifdef XY_Build_For_Windows
   wchar_t documents_path[MAX_PATH];
@@ -1587,8 +1587,8 @@ _xy_win_documents ()
 #endif
 }
 
-#define xy_win_powershell_profile _xy_win_powershell_profile ()
-#define xy_win_powershellv5_profile _xy_win_powershellv5_profile ()
+#define xy_win_powershell_profile xyPriv_Windows_get_powershell_profile ()
+#define xy_win_powershellv5_profile xyPriv_Windows_get_powershellv5_profile ()
 
 /**
  * @brief 返回 Windows 上 pwsh (>=v5) 的配置文件路径
@@ -1599,11 +1599,11 @@ _xy_win_documents ()
  *   return caller-free
  */
 static char *
-_xy_win_powershell_profile ()
+xyPriv_Windows_get_powershell_profile ()
 {
   if (xy.on_windows)
     {
-      char *documents_dir = _xy_win_documents ();
+      char *documents_dir = xy_Windows_get_user_documents_dir ();
       char *profile_path = xy_2strcat (documents_dir, "\\PowerShell\\Microsoft.PowerShell_profile.ps1");
       free (documents_dir);
       return profile_path;
@@ -1622,11 +1622,11 @@ _xy_win_powershell_profile ()
  *   return caller-free
  */
 static char *
-_xy_win_powershellv5_profile ()
+xyPriv_Windows_get_powershellv5_profile ()
 {
   if (xy.on_windows)
     {
-      char *documents_dir = _xy_win_documents ();
+      char *documents_dir = xy_Windows_get_user_documents_dir ();
       char *profile_path = xy_2strcat (documents_dir, "\\WindowsPowerShell\\Microsoft.PowerShell_profile.ps1");
       free (documents_dir);
       return profile_path;
@@ -1643,17 +1643,17 @@ static char *
 xy_normalize_path (const char *path);
 
 
-enum _XyStat
+typedef enum
 {
-  _XY_Path_Error,
-  _XY_Path_Missing,
-  _XY_Path_File,
-  _XY_Path_Dir,
-  _XY_Path_Other
-};
+  XY_Path_Error,
+  XY_Path_Missing,
+  XY_Path_File,
+  XY_Path_Dir,
+  XY_Path_Other
+} XyStat;
 
 
-enum XyStatError
+typedef enum
 {
   XY_Stat_Ok,
   XY_Stat_Not_Found,
@@ -1667,7 +1667,7 @@ enum XyStatError
   XY_Stat_Busy,
   XY_Stat_Resource_Limit,
   XY_Stat_Query_Error
-};
+} XyStatError;
 
 
 /**
@@ -1677,7 +1677,7 @@ enum XyStatError
  * @return 对应的 errno 值；未归类错误返回 EIO
  */
 static int
-xy_stat_error_to_errno (enum XyStatError err)
+xy_stat_error_to_errno (XyStatError err)
 {
   switch (err)
     {
@@ -1694,8 +1694,8 @@ xy_stat_error_to_errno (enum XyStatError err)
 }
 
 
-static enum XyStatError
-_xy_stat_error (unsigned long code)
+static XyStatError
+xy_stat_error (unsigned long code)
 {
   switch (code)
     {
@@ -1743,23 +1743,23 @@ _xy_stat_error (unsigned long code)
  *
  * @memory SAFE
  */
-static enum _XyStat
-xy_stat (const char *path, enum XyStatError *error)
+static XyStat
+xy_stat (const char *path, XyStatError *error)
 {
   if (error)
     *error = XY_Stat_Invalid_Path;
   if (!path)
-    return _XY_Path_Error;
+    return XY_Path_Error;
 
   char *normalized_path = xy_normalize_path (path);
-  enum _XyStat result = _XY_Path_Error;
+  XyStat result = XY_Path_Error;
   if (!normalized_path[0])
     {
       free (normalized_path);
       return result;
     }
 
-  enum XyStatError status = XY_Stat_Ok;
+  XyStatError status = XY_Stat_Ok;
 #ifdef XY_Build_For_Windows
   wchar_t *wpath = xy_utf8_to_wstr (normalized_path);
   if (wpath)
@@ -1768,21 +1768,21 @@ xy_stat (const char *path, enum XyStatError *error)
       HANDLE handle = CreateFileW (wpath, 0, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
                                    NULL, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, NULL);
       if (INVALID_HANDLE_VALUE == handle)
-        status = _xy_stat_error (GetLastError ());
+        status = xy_stat_error (GetLastError ());
       else
         {
           BY_HANDLE_FILE_INFORMATION info;
           if (GetFileInformationByHandle (handle, &info))
-            result = (info.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) ? _XY_Path_Dir : _XY_Path_File;
+            result = (info.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) ? XY_Path_Dir : XY_Path_File;
           else
             {
-              status = _xy_stat_error (GetLastError ());
+              status = xy_stat_error (GetLastError ());
               SetLastError (ERROR_SUCCESS);
               DWORD type = GetFileType (handle);
               /* 磁盘元数据查询失败不能被后续成功的类型查询掩盖。 */
               if (FILE_TYPE_DISK != type && (FILE_TYPE_UNKNOWN != type || ERROR_SUCCESS == GetLastError ()))
                 {
-                  result = _XY_Path_Other;
+                  result = XY_Path_Other;
                   status = XY_Stat_Ok;
                 }
             }
@@ -1797,18 +1797,18 @@ xy_stat (const char *path, enum XyStatError *error)
   if (0 == stat (normalized_path, &info))
     {
       if (S_ISDIR (info.st_mode))
-        result = _XY_Path_Dir;
+        result = XY_Path_Dir;
       else if (S_ISREG (info.st_mode))
-        result = _XY_Path_File;
+        result = XY_Path_File;
       else
-        result = _XY_Path_Other;
+        result = XY_Path_Other;
     }
   else
-    status = _xy_stat_error (errno);
+    status = xy_stat_error (errno);
 #endif
 
   if (XY_Stat_Not_Found == status || XY_Stat_Not_Directory == status)
-    result = _XY_Path_Missing;
+    result = XY_Path_Missing;
   if (error)
     *error = status;
   free (normalized_path);
@@ -1829,8 +1829,8 @@ xy_stat (const char *path, enum XyStatError *error)
 static bool
 xy_path_exist (const char *path)
 {
-  enum _XyStat type = xy_stat (path, NULL);
-  return _XY_Path_Error != type && _XY_Path_Missing != type;
+  XyStat type = xy_stat (path, NULL);
+  return XY_Path_Error != type && XY_Path_Missing != type;
 }
 
 
@@ -1845,12 +1845,12 @@ xy_path_exist (const char *path)
  * @memory SAFE
  */
 static bool
-xy_stat_is_dir (const char *path, enum XyStatError *error)
+xy_stat_is_dir (const char *path, XyStatError *error)
 {
-  enum _XyStat type = xy_stat (path, error);
-  if (error && (_XY_Path_File == type || _XY_Path_Other == type))
+  XyStat type = xy_stat (path, error);
+  if (error && (XY_Path_File == type || XY_Path_Other == type))
     *error = XY_Stat_Not_Directory;
-  return _XY_Path_Dir == type;
+  return XY_Path_Dir == type;
 }
 
 
@@ -1866,12 +1866,12 @@ xy_stat_is_dir (const char *path, enum XyStatError *error)
  * @memory SAFE
  */
 static bool
-xy_stat_is_file (const char *path, enum XyStatError *error)
+xy_stat_is_file (const char *path, XyStatError *error)
 {
-  enum _XyStat type = xy_stat (path, error);
-  if (error && (_XY_Path_Dir == type || _XY_Path_Other == type))
+  XyStat type = xy_stat (path, error);
+  if (error && (XY_Path_Dir == type || XY_Path_Other == type))
     *error = XY_Stat_Not_File;
-  return _XY_Path_File == type;
+  return XY_Path_File == type;
 }
 
 
@@ -2135,7 +2135,7 @@ xy_parent_dir (const char *path)
  * @memory SAFE
  */
 void
-_xy_detect_os ()
+xyPriv_detect_os ()
 {
   /**
    * 首先要判断是否在 MSYS 环境 (原始 Cygwin 环境暂不支持)
@@ -2276,7 +2276,7 @@ xy_console_use_utf8 ()
 void
 xy_init ()
 {
-  _xy_detect_os ();
+  xyPriv_detect_os ();
 
   if (xy.on_windows)
     xy.os_devnull = "nul";
@@ -2500,18 +2500,18 @@ xy_seq_find (XySeq_t *seq, bool (*func) (void *, void *), void *user_data)
 
 
 
-#define _XY_Map_Buckets_Count 97
+#define XYPriv_Map_Buckets_Count 97
 
-struct _XyHashBucket_t
+struct XyPrivHashBucket_t
 {
-  struct _XyHashBucket_t *next;
+  struct XyPrivHashBucket_t *next;
   char *key;
   void *value;
 };
 
 typedef struct XyMap_t
 {
-  struct _XyHashBucket_t **buckets;
+  struct XyPrivHashBucket_t **buckets;
 
   uint32_t length;
 }
@@ -2526,7 +2526,7 @@ XyMap_t *
 xy_map_new ()
 {
   XyMap_t *map = xy_malloc0 (sizeof (XyMap_t));
-  map->buckets = xy_malloc0 (sizeof (struct _XyHashBucket_t *) * _XY_Map_Buckets_Count);
+  map->buckets = xy_malloc0 (sizeof (struct XyPrivHashBucket_t *) * XYPriv_Map_Buckets_Count);
 
   map->length = 0;
 
@@ -2571,10 +2571,10 @@ xy_map_set (XyMap_t *map, const char *key, void *value)
   xy_cant_be_null (key);
 
   unsigned long hash = xy_hash (key);
-  uint32_t index = hash % _XY_Map_Buckets_Count;
+  uint32_t index = hash % XYPriv_Map_Buckets_Count;
 
   // 若 key 已经存在
-  struct _XyHashBucket_t *maybe = map->buckets[index];
+  struct XyPrivHashBucket_t *maybe = map->buckets[index];
   while (maybe)
     {
       if (xy_streql (maybe->key, key))
@@ -2586,7 +2586,7 @@ xy_map_set (XyMap_t *map, const char *key, void *value)
     }
 
   // 若 key 不存在
-  struct _XyHashBucket_t *bucket = xy_malloc0 (sizeof (struct _XyHashBucket_t));
+  struct XyPrivHashBucket_t *bucket = xy_malloc0 (sizeof (struct XyPrivHashBucket_t));
 
   bucket->key = xy_strdup (key);
   bucket->value = value;
@@ -2610,9 +2610,9 @@ xy_map_get (XyMap_t *map, const char *key)
   xy_cant_be_null (key);
 
   unsigned long hash = xy_hash (key);
-  uint32_t index = hash % _XY_Map_Buckets_Count;
+  uint32_t index = hash % XYPriv_Map_Buckets_Count;
 
-  struct _XyHashBucket_t *maybe = map->buckets[index];
+  struct XyPrivHashBucket_t *maybe = map->buckets[index];
   while (maybe)
     {
       if (xy_streql (maybe->key, key))
@@ -2639,9 +2639,9 @@ xy_map_each (
   xy_cant_be_null (map);
   xy_cant_be_null (func);
 
-  for (uint32_t i = 0; i < _XY_Map_Buckets_Count; i++)
+  for (uint32_t i = 0; i < XYPriv_Map_Buckets_Count; i++)
     {
-      struct _XyHashBucket_t *bucket = map->buckets[i];
+      struct XyPrivHashBucket_t *bucket = map->buckets[i];
       while (bucket)
         {
           func (bucket->key, bucket->value, user_data);

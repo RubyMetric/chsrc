@@ -79,7 +79,7 @@ pl_uv_pypi_index_setsrc (char *option)
       return;
     }
 
-  enum XyStatError error;
+  XyStatError error;
   xy_stat_is_file (uv_config, &error);
   char *content = XY_Stat_Not_Found == error ? xy_strdup ("") : chsrc_MUST_read_file (uv_config);
 
