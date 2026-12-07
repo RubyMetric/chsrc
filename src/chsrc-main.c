@@ -288,9 +288,9 @@ main (int argc, char const *argv[])
           return Exit_Unknown;
         }
       char *dry_msg = ENGLISH ? "Enable [Dry Run] mode. "
-                                "No files or settings will be changed; only the commands that would run are printed "
+                                "No files or settings will be changed; only planned operations are printed "
                                 "(speed measurement is skipped)\n"
-                              : "开启Dry Run模式，不会修改任何文件或配置；仅打印将要执行的变更命令(跳过测速)\n";
+                              : "开启Dry Run模式，不会修改任何文件或配置；仅打印将要执行的变更操作(跳过测速)\n";
       chsrc_log (bdyellow(dry_msg));
     }
 
