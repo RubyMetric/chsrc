@@ -820,7 +820,9 @@ test_readonly_target_rejected (void)
 
 
 /**
- * @brief Windows 下直接传普通路径，不做长路径扩展；文件名超长时按正常失败返回，整批目标保持原样
+ * @brief Windows 下文件名超长时事务失败，整批目标保持原样，暂存文件被清理。
+ *
+ * 不同长路径配置下，失败可能发生在暂存或提交阶段；提交前生成的用户备份允许保留。
  */
 static void
 test_path_limit_error (void)
@@ -834,7 +836,9 @@ test_path_limit_error (void)
   name[sizeof (name) - 1] = '\0';
   char *first = new_path ("before-path-error");
   char *too_long = new_path (name);
+  char *backup = xy_2strcat (first, ".bak");
   overwrite_file_with_bytes (first, "old", 3);
+  assert (!xy_path_exist (backup));
   FileUpdate_Plan_t ops[] = {
     plan_file_update (first, "new", 3),
     { .display_path = too_long, .norm_path = too_long,
@@ -845,9 +849,14 @@ test_path_limit_error (void)
   assert (TxFilesUpdate_Failed == chsrc_update_files_transactionally (ops, 2, &err));
   assert (NULL != err && NULL != strstr (err, too_long));
   assert_file_with_bytes (first, "old", 3);
-  assert (entries == get_TestRootDir_entries_count ());
+  assert (!xy_path_exist (too_long));
+  bool has_backup = xy_file_exist (backup);
+  if (has_backup) assert_file_with_bytes (backup, "old", 3);
+  /* 只允许新增该持久备份；计数函数还会检查没有 .chsrc- 临时文件残留。 */
+  assert (entries + (has_backup ? 1 : 0) == get_TestRootDir_entries_count ());
   free (err);
   free (ops[0].old_content);
+  free (backup);
   free (first);
   free (too_long);
 }
