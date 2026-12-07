@@ -139,7 +139,8 @@ xy =
   #endif
 
 #elif defined(__linux__) || defined(__linux)
-  #define XY_Build_On_Linux 1
+  #define XY_Build_For_Linux 1
+  #define XY_Build_On_Linux XY_Build_For_Linux
   #define XY_Build_On_Unix  1
 
 #elif defined(__APPLE__)
@@ -1154,7 +1155,12 @@ xy_file_read_bytes (const char *path, char **out_buf, size_t *out_len)
 /**
  * @brief 读取普通文件内容并返回字符串，失败时返回 NULL
  *
- * @note 已处理 `\r\n` 和 `\r`，返回的字符串均为 `\n` 换行
+ * @note
+ *   已处理 `\r\n` 和 `\r`，返回的字符串均为 `\n` 换行
+ *
+ *   Windows：文本模式下 `fread()` 会将文件中的 `\r\n` 转换为程序读取时的 `\n`；
+ *   POSIX：文本模式和二进制模式没有区别，不会进行换行符转换；
+ *   因此统一使用 `xy_file_read_bytes()` 读取原始字节，再将 `\r\n` 和单独的 `\r` 转为 `\n`。
  *
  * @flavor Ruby: IO::read
  *
@@ -1659,6 +1665,30 @@ enum XyStatError
 };
 
 
+/**
+ * 将文件状态查询错误映射为 errno。
+ *
+ * @param err 文件状态查询失败时返回的错误
+ * @return 对应的 errno 值
+ */
+static int
+xy_stat_error_to_errno (enum XyStatError err)
+{
+  switch (err)
+    {
+    case XY_Stat_Not_Found:      return ENOENT;
+    case XY_Stat_Not_Directory:  return ENOTDIR;
+    case XY_Stat_Invalid_Path:   return EINVAL;
+    case XY_Stat_Access_Denied:  return EACCES;
+    case XY_Stat_Link_Loop:      return ELOOP;
+    case XY_Stat_Name_Too_Long:  return ENAMETOOLONG;
+    case XY_Stat_Busy:           return EBUSY;
+    case XY_Stat_Resource_Limit: return EMFILE;
+    default:                     return EIO;
+    }
+}
+
+
 static enum XyStatError
 _xy_stat_error (unsigned long code)
 {
@@ -1870,12 +1900,52 @@ xy_dir_exist (const char *path)
 
 #ifdef XY_Build_On_Windows
 /**
- * @brief 将宽字符路径展开为绝对路径，并消除其中的 . 与 ..
+ * 将 Windows 文件系统错误映射为 errno。
+ *
+ * @param error 紧接失败的系统调用取得的 GetLastError() 值
+ * @return 对应的 errno 值
+ */
+static int
+xy_win_error_to_errno (DWORD error)
+{
+  switch (error)
+    {
+    case ERROR_FILE_NOT_FOUND:
+    case ERROR_PATH_NOT_FOUND:
+    case ERROR_INVALID_DRIVE:        return ENOENT;
+    case ERROR_ACCESS_DENIED:
+    case ERROR_PRIVILEGE_NOT_HELD:
+    case ERROR_CANT_ACCESS_FILE:     return EACCES;
+    case ERROR_ALREADY_EXISTS:
+    case ERROR_FILE_EXISTS:          return EEXIST;
+    case ERROR_SHARING_VIOLATION:
+    case ERROR_LOCK_VIOLATION:       return EBUSY;
+    case ERROR_DISK_FULL:
+    case ERROR_HANDLE_DISK_FULL:     return ENOSPC;
+    case ERROR_WRITE_PROTECT:        return EROFS;
+    case ERROR_NOT_SAME_DEVICE:      return EXDEV;
+    case ERROR_INVALID_NAME:
+    case ERROR_INVALID_PARAMETER:    return EINVAL;
+    case ERROR_DIRECTORY:            return ENOTDIR;
+    case ERROR_OUTOFMEMORY:
+    case ERROR_NOT_ENOUGH_MEMORY:    return ENOMEM;
+    case ERROR_TOO_MANY_OPEN_FILES:  return EMFILE;
+    case ERROR_FILENAME_EXCED_RANGE:
+    case ERROR_BUFFER_OVERFLOW:      return ENAMETOOLONG;
+    default:                         return EIO;
+    }
+}
+
+
+/**
+ * @brief 展开为绝对路径
  *
  * @param path 待展开的宽字符路径
  * @return 调用方负责 free 的绝对路径；失败返回 NULL
  *
- * @note 失败时返回 NULL，同时保留 GetLastError() 供调用方映射为 errno
+ * @note 失败时返回 `NULL`，同时保留 `GetLastError()` 供调用方映射为 `errno`
+ *
+ * @cite 函数名不叫 `to_absolute_path()` 是因为遵循 Windows 自己的命名。这个函数是只给 Windows 实现调用的，所以维护者必定对 Windows API 比较熟悉，改名反而不容易知道对应函数是什么。
  *
  * @memory SAFE
  *   return caller-free
@@ -2007,16 +2077,15 @@ xy_parent_dir (const char *path)
   /* 不管是否为Windows，全部统一使用 / 作为路径分隔符，方便后续处理 */
   xy_ptr_replace (&dir, xy_str_gsub (dir, "\\", "/"));
 
-  if (xy_str_end_with (dir, "/") && !xy_streql (dir, "/")
-      && !(xy.on_windows && 3 == strlen (dir) && ':' == dir[1]))
-    xy_ptr_replace (&dir, xy_str_delete_suffix (dir, "/"));
-
   if (xy_streql (dir, "/") || (xy.on_windows && 3 == strlen (dir) && ':' == dir[1]))
     {
       if (xy.on_windows)
         xy_ptr_replace (&dir, xy_str_gsub (dir, "/", "\\"));
       return dir;
     }
+
+  if (xy_str_end_with (dir, "/"))
+    xy_ptr_replace (&dir, xy_str_delete_suffix (dir, "/"));
 
   char *last = strrchr (dir, '/');
   if (!last)
@@ -2025,6 +2094,7 @@ xy_parent_dir (const char *path)
       free (dir);
       return xy_strdup (".");
     }
+  /* 注意：根目录后紧跟的一级目录需要特殊对待 */
   if (last == dir)
     {
       /* POSIX 根目录 /foo 的父目录为 / */

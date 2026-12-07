@@ -184,7 +184,7 @@ test_file_operation_logs (void)
       free (logs);
 
       capture = capture_file_logs (&saved_stdout);
-      assert (chsrc_ensure_dir (dir));
+      assert (chsrc_ensure_dir (dir, true));
       logs = finish_file_logs (capture, saved_stdout);
       assert_str (logs, "");
       free (logs);
@@ -211,7 +211,7 @@ test_file_io (void)
   char *path = xy_path_join (dir, "nested/config");
   assert (NULL == xy_file_read (path));
   ProgMode.DryRunMode = true;
-  assert (chsrc_ensure_dir (dir));
+  assert (chsrc_ensure_dir (dir, true));
   assert (chsrc_overwrite_file ("dry", path));
   assert (chsrc_append_to_file ("dry", path));
   assert (chsrc_prepend_to_file ("dry", path));
@@ -228,10 +228,10 @@ test_file_io (void)
   ProgMode.DryRunMode = false;
   assert_str (xy_file_read (path), "text");
 
-  assert (chsrc_ensure_dir (dir));
-  assert (!chsrc_ensure_dir (path));
+  assert (chsrc_ensure_dir (dir, false));
+  assert (!chsrc_ensure_dir (path, false));
   char *blocked = xy_path_join (path, "child");
-  assert (!chsrc_ensure_dir (blocked));
+  assert (!chsrc_ensure_dir (blocked, false));
   assert (!chsrc_overwrite_file ("new", blocked));
   assert (!chsrc_append_to_file ("new", blocked));
   assert (!chsrc_prepend_to_file ("new", blocked));
@@ -310,7 +310,7 @@ test_file_io (void)
 static void
 test_file_helpers (void)
 {
-  assert (chsrc_ensure_dir ("test"));
+  assert (chsrc_ensure_dir ("test", false));
 
   char *tmpfile_content = "Line2\n\nLine3\n";
   char *tmpfile_name = "test";

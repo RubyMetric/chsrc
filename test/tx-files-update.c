@@ -1,7 +1,7 @@
 /** ------------------------------------------------------------
  * SPDX-License-Identifier: GPL-3.0-or-later
  * -------------------------------------------------------------
- * File Name     : file-update.c
+ * File Name     : tx-files-update.c
  * File Authors  : @Mikachu2333
  * Contributors  : @ccmywish
  *               |
@@ -11,12 +11,12 @@
  * 通用文件更新测试：刻意不引入 env.c 或任何配置格式解析器。
  * ------------------------------------------------------------*/
 
-#define Chsrc_Version "chsrc-file-update-tester"
+#define Chsrc_Version "chsrc-tx-files-update-tester"
 #define CHSRC_TESTING
 
 #include "../src/framework/base.c"
 #include "../src/framework/OS.c"
-#include "../src/framework/file-update.c"
+#include "../src/framework/tx-files-update.c"
 
 static char *Test_Root = NULL;
 
@@ -534,9 +534,9 @@ test_create_parent_dirs_result (void)
 {
   char *dir = new_path ("created-parent");
   char *path = xy_path_join (dir, "config");
-  assert (_chsrc_ensure_dir (dir, false));
+  assert (chsrc_ensure_dir (dir, false));
   assert (xy_dir_exist (dir));
-  assert (_chsrc_ensure_dir (dir, false));
+  assert (chsrc_ensure_dir (dir, false));
   assert (!xy_path_exist (path));
   free (path);
   free (dir);
@@ -544,7 +544,7 @@ test_create_parent_dirs_result (void)
   char *file = new_path ("occupied-parent");
   overwrite_file_with_bytes (file, "keep", 4);
   errno = 0;
-  assert (!_chsrc_ensure_dir (file, false));
+  assert (!chsrc_ensure_dir (file, false));
   assert (ENOTDIR == errno);
 
   path = xy_path_join (file, "config");
@@ -626,13 +626,13 @@ static void
 test_drive_root_resolution (void)
 {
   wchar_t *test_root = xy_utf8_to_wstr (Test_Root);
-  wchar_t *full = txfu_full_path (test_root);
+  wchar_t *full = txfu_to_full_path (test_root);
   free (test_root);
   assert (NULL != full);
   if (L':' == full[1])
     {
       wchar_t root[] = { full[0], L':', L'\\', L'\0' };
-      wchar_t *resolved = txfu_final_path (root, NULL);
+      wchar_t *resolved = txfu_to_final_path (root, NULL);
       assert (NULL != resolved && 0 == _wcsicmp (root, resolved));
       free (resolved);
     }
@@ -663,7 +663,7 @@ int
 main (void)
 {
   char *tmp_err = NULL;
-  Test_Root = chsrc_make_tmpdir ("chsrc_file_update", &tmp_err);
+  Test_Root = chsrc_make_tmpdir ("chsrc_tx_files_update", &tmp_err);
   assert (NULL != Test_Root && NULL == tmp_err);
 #ifndef XY_Build_On_Windows
   assert (0 == setenv ("HOME", Test_Root, 1));
@@ -696,6 +696,6 @@ main (void)
   get_TestRootDir_entries_count ();
   cleanup_test_root ();
   free (Test_Root);
-  puts ("file-update: all test groups passed");
+  puts ("tx-files-update: all test groups passed");
   return 0;
 }

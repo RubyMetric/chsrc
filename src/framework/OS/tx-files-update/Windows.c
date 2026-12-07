@@ -21,9 +21,9 @@
  * @param error 紧接失败的系统调用取得的 GetLastError() 值
  */
 static void
-txfu_seterrno (DWORD error)
+txfu_set_errno (DWORD error)
 {
-  errno = _chsrc_win_err_to_errno (error);
+  errno = xy_win_error_to_errno (error);
 }
 
 
@@ -36,14 +36,15 @@ txfu_seterrno (DWORD error)
  * @return 调用方负责 free 的宽字符路径；失败返回 NULL 并设置 errno
  */
 static wchar_t *
-txfu_final_path (const wchar_t *path, BY_HANDLE_FILE_INFORMATION *out_info)
+txfu_to_final_path (const wchar_t *path, BY_HANDLE_FILE_INFORMATION *out_info)
 {
+  // 注，`CreateFileW()` 本身就会跟随链接因此无需更多的处理
   HANDLE handle = CreateFileW (path, 0,
                                FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
                                NULL, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, NULL);
   if (INVALID_HANDLE_VALUE == handle)
     {
-      txfu_seterrno (GetLastError ());
+      txfu_set_errno (GetLastError ());
       return NULL;
     }
 
@@ -52,7 +53,7 @@ txfu_final_path (const wchar_t *path, BY_HANDLE_FILE_INFORMATION *out_info)
     {
       DWORD error = GetLastError ();
       CloseHandle (handle);
-      txfu_seterrno (error);
+      txfu_set_errno (error);
       return NULL;
     }
   if (out_info) *out_info = info;
@@ -71,7 +72,7 @@ txfu_final_path (const wchar_t *path, BY_HANDLE_FILE_INFORMATION *out_info)
           DWORD error = GetLastError ();
           free (buf);
           CloseHandle (handle);
-          txfu_seterrno (error);
+          txfu_set_errno (error);
           return NULL;
         }
       if (len < cap) break;
@@ -95,11 +96,11 @@ txfu_final_path (const wchar_t *path, BY_HANDLE_FILE_INFORMATION *out_info)
  * @return 调用方负责 free 的绝对路径；失败返回 NULL 并设置 errno
  */
 static wchar_t *
-txfu_full_path (const wchar_t *path)
+txfu_to_full_path (const wchar_t *path)
 {
   wchar_t *ret = xy_win_to_full_path (path);
   if (!ret)
-    txfu_seterrno (GetLastError ());
+    txfu_set_errno (GetLastError ());
   return ret;
 }
 
@@ -108,23 +109,24 @@ txfu_full_path (const wchar_t *path)
  * 在目标文件同目录创建 .chsrc-XXXXXX 临时文件。
  * 文件名开头的点号与 POSIX 后端一致，便于识别并清理临时文件。
  *
- * @param target_file 目标文件的绝对路径
- * @param out_handle 成功时接收可写句柄，调用方负责 CloseHandle
- * @param out_path 成功时接收临时文件路径，调用方负责 free 及删除文件
+ * @param target_file_path 目标文件的绝对路径
+ * @param out_tmpfile_handle 成功时接收临时文件的可写句柄，调用方负责 CloseHandle
+ * @param out_tmpfile_path 成功时接收临时文件路径，调用方负责 free 及删除文件
  * @return 成功返回 true；失败返回 false 并设置 errno，输出参数不变
  */
 static bool
-txfu_make_tmpfile_in_same_dir (const wchar_t *target_file, HANDLE *out_handle, wchar_t **out_path)
+txfu_create_temp_file_in_same_dir (const wchar_t *target_file_path,
+                                  HANDLE *out_tmpfile_handle, wchar_t **out_tmpfile_path)
 {
-  const wchar_t *slash = wcsrchr (target_file, L'\\');
+  const wchar_t *slash = wcsrchr (target_file_path, L'\\');
   if (!slash) { errno = EINVAL; return false; }
-  size_t dir_len = (size_t) (slash - target_file) + 1;
+  size_t dir_len = (size_t) (slash - target_file_path) + 1;
   const wchar_t suffix[] = L".chsrc-XXXXXX";
   /**
    * 目录部分加完整后缀，sizeof suffix 已包含结尾 NUL。
    */
   wchar_t *pattern = xy_malloc0 (dir_len * sizeof (wchar_t) + sizeof suffix);
-  memcpy (pattern, target_file, dir_len * sizeof (wchar_t));
+  memcpy (pattern, target_file_path, dir_len * sizeof (wchar_t));
   memcpy (pattern + dir_len, suffix, sizeof suffix);
 
   /**
@@ -132,6 +134,10 @@ txfu_make_tmpfile_in_same_dir (const wchar_t *target_file, HANDLE *out_handle, w
    */
   for (int i = 0; i < 16; i++)
     {
+      /**
+       * _wmktemp_s 生成宽字符临时文件名，CreateFileW 创建实际文件，
+       * 使临时文件名与 POSIX 后端一致，不受 GetTempFileNameW 的命名限制。
+       */
       wchar_t *candidate = _wcsdup (pattern);
       errno_t retcode = _wmktemp_s (candidate, wcslen (candidate) + 1);
       if (0 != retcode)
@@ -148,8 +154,8 @@ txfu_make_tmpfile_in_same_dir (const wchar_t *target_file, HANDLE *out_handle, w
                                    FILE_ATTRIBUTE_NORMAL, NULL);
       if (INVALID_HANDLE_VALUE != handle)
         {
-          *out_handle = handle;
-          *out_path = candidate;
+          *out_tmpfile_handle = handle;
+          *out_tmpfile_path = candidate;
           free (pattern);
           return true;
         }
@@ -158,7 +164,7 @@ txfu_make_tmpfile_in_same_dir (const wchar_t *target_file, HANDLE *out_handle, w
       if (ERROR_FILE_EXISTS != error && ERROR_ALREADY_EXISTS != error)
         {
           free (pattern);
-          txfu_seterrno (error);
+          txfu_set_errno (error);
           return false;
         }
     }
@@ -172,23 +178,23 @@ txfu_make_tmpfile_in_same_dir (const wchar_t *target_file, HANDLE *out_handle, w
  * 将指定字节写入目标同目录的临时文件，刷新并关闭句柄，再复制所需属性。
  * 新内容和回滚快照共用此写入过程，ACL 在后续替换目标时保留。
  *
- * @param target_file 目标文件的绝对路径，用于确定暂存目录
- * @param bytes 待写入字节；len 为零时可为 NULL
- * @param len 字节数，不包含额外的字符串结束符
- * @param preserve_attrs 是否复制已有目标的普通文件属性
- * @param attrs 已有目标的属性；preserve_attrs 为 false 时忽略
- * @param out_path 成功时接收调用方负责 free 的路径，失败时为 NULL
+ * @param target_file_path 目标文件的绝对路径，用于确定暂存目录
+ * @param preserve_target_attrs 是否复制已有目标的普通文件属性
+ * @param target_file_attrs 已有目标的属性；preserve_target_attrs 为 false 时忽略
+ * @param content_bytes 待写入字节；content_len 为零时可为 NULL
+ * @param content_len 字节数，不包含额外的字符串结束符
+ * @param out_pending_file_path 成功时接收调用方负责 free 的暂存文件路径，失败时为 NULL
  * @return 成功返回 true；失败删除临时文件、返回 false 并设置 errno
  */
 static bool
-txfu_write_temp_file (const wchar_t *target_file, const char *bytes, size_t len,
-                                   bool preserve_attrs, DWORD attrs, wchar_t **out_path)
+txfu_create_pending_file (const wchar_t *target_file_path, bool preserve_target_attrs, DWORD target_file_attrs,
+                          const char *content_bytes, size_t content_len, wchar_t **out_pending_file_path)
 {
-  *out_path = NULL;
+  *out_pending_file_path = NULL;
 
   HANDLE handle;
-  wchar_t *path;
-  if (!txfu_make_tmpfile_in_same_dir (target_file, &handle, &path)) return false;
+  wchar_t *tmpfile_path;
+  if (!txfu_create_temp_file_in_same_dir (target_file_path, &handle, &tmpfile_path)) return false;
 
   bool ok = true;
   DWORD error = 0;
@@ -198,11 +204,11 @@ txfu_write_temp_file (const wchar_t *target_file, const char *bytes, size_t len,
    * 该值只决定分块大小，文件总长度和内容不受限制。
    */
   const DWORD write_chunk_size = 64 * 1024;
-  while (written < len)
+  while (written < content_len)
     {
-      DWORD chunk = (DWORD) ((len - written) > write_chunk_size ? write_chunk_size : (len - written));
+      DWORD chunk = (DWORD) ((content_len - written) > write_chunk_size ? write_chunk_size : (content_len - written));
       DWORD n = 0;
-      if (!WriteFile (handle, bytes + written, chunk, &n, NULL))
+      if (!WriteFile (handle, content_bytes + written, chunk, &n, NULL))
         {
           ok = false;
           error = GetLastError ();
@@ -220,27 +226,27 @@ txfu_write_temp_file (const wchar_t *target_file, const char *bytes, size_t len,
   if (!CloseHandle (handle) && ok) { ok = false; error = GetLastError (); }
   if (!ok)
     {
-      DeleteFileW (path);
-      free (path);
-      txfu_seterrno (error ? error : ERROR_WRITE_FAULT);
+      DeleteFileW (tmpfile_path);
+      free (tmpfile_path);
+      txfu_set_errno (error ? error : ERROR_WRITE_FAULT);
       return false;
     }
 
-  if (preserve_attrs)
+  if (preserve_target_attrs)
     {
-      DWORD keep = attrs & (FILE_ATTRIBUTE_ARCHIVE | FILE_ATTRIBUTE_HIDDEN
-                            | FILE_ATTRIBUTE_SYSTEM | FILE_ATTRIBUTE_NOT_CONTENT_INDEXED);
-      if (0 != keep && !SetFileAttributesW (path, keep))
+      DWORD keep = target_file_attrs & (FILE_ATTRIBUTE_ARCHIVE | FILE_ATTRIBUTE_HIDDEN
+                                        | FILE_ATTRIBUTE_SYSTEM | FILE_ATTRIBUTE_NOT_CONTENT_INDEXED);
+      if (0 != keep && !SetFileAttributesW (tmpfile_path, keep))
         {
           error = GetLastError ();
-          DeleteFileW (path);
-          free (path);
-          txfu_seterrno (error);
+          DeleteFileW (tmpfile_path);
+          free (tmpfile_path);
+          txfu_set_errno (error);
           return false;
         }
     }
 
-  *out_path = path;
+  *out_pending_file_path = tmpfile_path;
   return true;
 }
 
@@ -249,17 +255,18 @@ txfu_write_temp_file (const wchar_t *target_file, const char *bytes, size_t len,
  * 将计划中的旧字节快照写成目标同目录的回滚备份。
  * 快照已在暂存阶段与磁盘内容复核；此备份供失败回滚使用，与 .bak 备份独立。
  *
- * @param target_file 已解析链接的目标文件绝对路径
- * @param op 已有文件的更新计划，提供旧快照及长度
- * @param attrs 当前目标的文件属性
- * @param out_path 成功时接收调用方负责 free 的备份路径，失败时为 NULL
+ * @param target_file_path 已解析链接的目标文件绝对路径
+ * @param target_file_attrs 当前目标的文件属性
+ * @param update_plan 已有文件的更新计划，提供旧快照及长度
+ * @param out_backup_file_path 成功时接收调用方负责 free 的回滚备份路径，失败时为 NULL
  * @return 成功返回 true；失败返回 false 并设置 errno
  */
 static bool
-txfu_backup_target_file_in_same_dir (const wchar_t *target_file, const FileUpdate_Plan_t *op,
-                                    DWORD attrs, wchar_t **out_path)
+txfu_backup_target_file_in_same_dir (const wchar_t *target_file_path, DWORD target_file_attrs,
+                                    const FileUpdate_Plan_t *update_plan, wchar_t **out_backup_file_path)
 {
-  return txfu_write_temp_file (target_file, op->old_content, op->old_len, true, attrs, out_path);
+  return txfu_create_pending_file (target_file_path, true, target_file_attrs,
+                                   update_plan->old_content, update_plan->old_len, out_backup_file_path);
 }
 
 
@@ -284,7 +291,7 @@ txfu_stage (const FileUpdate_Plan_t *op, StagedFileUpdate_t *stage)
   if (op->existed)
     {
       BY_HANDLE_FILE_INFORMATION info;
-      wchar_t *target_file = txfu_final_path (wnorm, &info);
+      wchar_t *target_file = txfu_to_final_path (wnorm, &info);
       if (!target_file) goto done;
       if (info.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)
         {
@@ -298,7 +305,7 @@ txfu_stage (const FileUpdate_Plan_t *op, StagedFileUpdate_t *stage)
                                    NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
       if (INVALID_HANDLE_VALUE == access)
         {
-          txfu_seterrno (GetLastError ());
+          txfu_set_errno (GetLastError ());
           free (target_file);
           goto done;
         }
@@ -312,17 +319,17 @@ txfu_stage (const FileUpdate_Plan_t *op, StagedFileUpdate_t *stage)
       stage->id.index_low = info.nFileIndexLow;
 
       char *target_utf8 = xy_wstr_to_utf8 (target_file);
-      bool snap_ok = target_utf8 && txfu_verify_snapshot (target_utf8, op);
+      bool snap_ok = target_utf8 && txfu_verify_content_snapshot (target_utf8, op);
       int snap_err = target_utf8 ? errno : EINVAL;
       free (target_utf8);
       if (!snap_ok) { errno = snap_err; goto done; }
 
-      if (!txfu_write_temp_file (target_file, op->new_content, op->new_len,
-                                              true, info.dwFileAttributes,
-                                              &stage->tmp_file_to_replace_target_later)) goto done;
+      if (!txfu_create_pending_file (target_file, true, info.dwFileAttributes,
+                                     op->new_content, op->new_len,
+                                     &stage->tmp_file_to_replace_target_later)) goto done;
 
-      if (!txfu_backup_target_file_in_same_dir (target_file, op, info.dwFileAttributes,
-                                                &stage->target_backup_file)) goto done;
+      if (!txfu_backup_target_file_in_same_dir (target_file, info.dwFileAttributes, op,
+                                               &stage->target_backup_file)) goto done;
     }
   else
     {
@@ -331,7 +338,7 @@ txfu_stage (const FileUpdate_Plan_t *op, StagedFileUpdate_t *stage)
       DWORD error = GetLastError ();
       if (ERROR_FILE_NOT_FOUND != error && ERROR_PATH_NOT_FOUND != error)
         {
-          txfu_seterrno (error);
+          txfu_set_errno (error);
           goto done;
         }
 
@@ -351,11 +358,11 @@ txfu_stage (const FileUpdate_Plan_t *op, StagedFileUpdate_t *stage)
       error = GetLastError ();
       if (ERROR_FILE_NOT_FOUND != error && ERROR_PATH_NOT_FOUND != error)
         {
-          txfu_seterrno (error);
+          txfu_set_errno (error);
           goto done;
         }
 
-      wchar_t *full = txfu_full_path (wnorm);
+      wchar_t *full = txfu_to_full_path (wnorm);
       if (!full) goto done;
 
       wchar_t *parent = _wcsdup (full);
@@ -382,7 +389,7 @@ txfu_stage (const FileUpdate_Plan_t *op, StagedFileUpdate_t *stage)
        * 先校验最终组件，再创建父目录，避免非法计划留下空目录。
        */
       char *parent_utf8 = xy_wstr_to_utf8 (parent);
-      bool dir_ok = parent_utf8 && _chsrc_ensure_dir (parent_utf8, false);
+      bool dir_ok = parent_utf8 && chsrc_ensure_dir (parent_utf8, false);
       int dir_err = parent_utf8 ? errno : EINVAL;
       free (parent_utf8);
       if (!dir_ok)
@@ -393,7 +400,7 @@ txfu_stage (const FileUpdate_Plan_t *op, StagedFileUpdate_t *stage)
           goto done;
         }
 
-      wchar_t *parent_final = txfu_final_path (parent, NULL);
+      wchar_t *parent_final = txfu_to_final_path (parent, NULL);
       free (parent);
       if (!parent_final) { free (full); goto done; }
 
@@ -410,8 +417,8 @@ txfu_stage (const FileUpdate_Plan_t *op, StagedFileUpdate_t *stage)
 
       stage->target_file = target_file;
 
-      if (!txfu_write_temp_file (target_file, op->new_content, op->new_len,
-                                              false, 0, &stage->tmp_file_to_replace_target_later)) goto done;
+      if (!txfu_create_pending_file (target_file, false, 0, op->new_content, op->new_len,
+                                     &stage->tmp_file_to_replace_target_later)) goto done;
     }
   ok = true;
 
@@ -424,14 +431,14 @@ done:
 /**
  * 替换已有文件并保留目标 ACL；无法合并权限时让系统调用失败。
  *
- * @param target_file 已有目标文件
- * @param tmp_file_to_replace_target_later 已写入并关闭的同目录临时文件
+ * @param target_file_path 被替换的已有目标文件路径
+ * @param replacement_file_path 已写入并关闭的同目录临时文件路径；提交时为新内容，回滚时为旧内容备份
  * @return 成功返回非零；失败返回零，调用方通过 GetLastError() 取得错误
  */
 static BOOL
-txfu_replace (const wchar_t *target_file, const wchar_t *tmp_file_to_replace_target_later)
+txfu_replace_file (const wchar_t *target_file_path, const wchar_t *replacement_file_path)
 {
-  return ReplaceFileW (target_file, tmp_file_to_replace_target_later, NULL, 0, NULL, NULL);
+  return ReplaceFileW (target_file_path, replacement_file_path, NULL, 0, NULL, NULL);
 }
 
 
@@ -446,11 +453,11 @@ static bool
 txfu_commit (StagedFileUpdate_t *stage, const FileUpdate_Plan_t *op)
 {
   BOOL ok = op->existed
-    ? txfu_replace (stage->target_file, stage->tmp_file_to_replace_target_later)
+    ? txfu_replace_file (stage->target_file, stage->tmp_file_to_replace_target_later)
     : MoveFileExW (stage->tmp_file_to_replace_target_later, stage->target_file, MOVEFILE_WRITE_THROUGH);
   if (!ok)
     {
-      txfu_seterrno (GetLastError ());
+      txfu_set_errno (GetLastError ());
       return false;
     }
   free (stage->tmp_file_to_replace_target_later);
@@ -470,11 +477,11 @@ static bool
 txfu_rollback (StagedFileUpdate_t *stage, const FileUpdate_Plan_t *op)
 {
   BOOL ok = op->existed
-    ? txfu_replace (stage->target_file, stage->target_backup_file)
+    ? txfu_replace_file (stage->target_file, stage->target_backup_file)
     : DeleteFileW (stage->target_file);
   if (!ok)
     {
-      txfu_seterrno (GetLastError ());
+      txfu_set_errno (GetLastError ());
       return false;
     }
   if (op->existed)

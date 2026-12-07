@@ -1,7 +1,7 @@
 /** ------------------------------------------------------------
  * SPDX-License-Identifier: GPL-3.0-or-later
  * -------------------------------------------------------------
- * File Name     : file-update.c
+ * File Name     : tx-files-update.c
  * File Authors  : @Mikachu2333
  * Contributors  : @ccmywish
  *               |
@@ -136,15 +136,15 @@ txfu_is_content_changed (const FileUpdate_Plan_t *op)
 }
 
 /**
- * 复核磁盘当前字节与更新计划中的旧快照是否一致。
+ * 复核磁盘当前字节与更新计划中的旧文件内容快照是否一致。
  * 读取失败时保留 errno；内容已被外部修改时设置 errno = EAGAIN。
  *
  * @param target_path 已解析链接的目标路径（UTF-8）
  * @param op          已有目标的更新计划
- * @return 与旧快照一致返回 true；否则返回 false 并设置 errno
+ * @return 与旧文件内容快照一致返回 true；否则返回 false 并设置 errno
  */
 static bool
-txfu_verify_snapshot (const char *target_path, const FileUpdate_Plan_t *op)
+txfu_verify_content_snapshot (const char *target_path, const FileUpdate_Plan_t *op)
 {
   char *current = NULL;
   size_t len = 0;
@@ -161,9 +161,9 @@ txfu_verify_snapshot (const char *target_path, const FileUpdate_Plan_t *op)
 }
 
 #ifdef XY_Build_On_Windows
-#include "OS/transactional-files-update/Windows.c"
+#include "OS/tx-files-update/Windows.c"
 #else
-#include "OS/transactional-files-update/POSIX.c"
+#include "OS/tx-files-update/POSIX.c"
 #endif
 
 /**
