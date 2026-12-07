@@ -13,7 +13,7 @@
  * 直接使用标准 Win32 路径，不做 \\?\ 长路径扩展，路径超限按普通文件系统错误返回。
  * ------------------------------------------------------------*/
 
-#ifdef XY_Build_On_Windows
+#ifdef XY_Build_For_Windows
 
 /**
  * @brief 将 Win32 错误码映射后写入 errno，供公共入口统一报错
@@ -544,4 +544,4 @@ txfu_identity (const StagedFileUpdate_t *a, const StagedFileUpdate_t *b)
   return FileUpdate_Different;
 }
 
-#endif /* XY_Build_On_Windows */
+#endif /* XY_Build_For_Windows */

@@ -15,7 +15,7 @@
  * chsrc file and directory operations
  * ------------------------------------------------------------*/
 
-#ifdef XY_Build_On_Windows
+#ifdef XY_Build_For_Windows
 #include <ntsecapi.h>
 #include <fcntl.h>
 #include <io.h>
@@ -97,7 +97,7 @@ chsrc_run_as_a_service (const char *cmd)
 }
 
 
-#ifdef XY_Build_On_Windows
+#ifdef XY_Build_For_Windows
 /**
  * @brief 使用加密安全随机源生成十六进制字符串
  *
@@ -154,7 +154,7 @@ chsrc_make_tmpfile (const char *filename, const char *postfix, bool loud, char *
   char *tmpfile = NULL;
   FILE *f = NULL;
 
-#ifdef XY_Build_On_Windows
+#ifdef XY_Build_For_Windows
   /**
    * Windows 上自行生成不可预测的临时文件名，并通过 CREATE_NEW 原子创建。
    *
@@ -368,7 +368,7 @@ chsrc_make_tmpfile (const char *filename, const char *postfix, bool loud, char *
 char *
 chsrc_make_tmpdir (const char *prefix, char **out_err)
 {
-#ifdef XY_Build_On_Windows
+#ifdef XY_Build_For_Windows
   /*
    * GetTempPathW() 成功时返回不含结尾 NUL 的长度；缓冲区不足时返回所需长度（含 NUL），
    * 最大为 MAX_PATH + 1。故返回值等于 MAX_PATH + 1 一定是失败而非有效长度：若接受它，
@@ -619,7 +619,7 @@ chsrc_ensure_dir (const char *dir, bool log_and_respect_dry_run)
             }
 
           ok = false;
-#ifdef XY_Build_On_Windows
+#ifdef XY_Build_For_Windows
           wchar_t *wide = xy_utf8_to_wstr (norm_dir);
           if (!wide)
             {
@@ -979,7 +979,7 @@ chsrc_backup (const char *path)
     }
   else if (xy.on_windows)
     {
-#ifdef XY_Build_On_Windows
+#ifdef XY_Build_For_Windows
       /* 原先调 cmd 的 copy 备份（/Y 表示覆盖，1>nul 隐藏"已复制 1 个文件"），保留作参考。
        * 现在改用 CopyFileW，避免路径里的 &、% 等字符被 cmd 误解析。 */
       // cmd = xy_strcat (5, "copy /Y ", path, " ", path, ".bak 1>nul");

@@ -13,7 +13,7 @@
  * Linux 下额外尽力复制 ACL 等扩展属性（macOS / BSD 暂未支持）。
  * ------------------------------------------------------------*/
 
-#ifndef XY_Build_On_Windows
+#ifndef XY_Build_For_Windows
 
 #include <fcntl.h>
 #include <stdlib.h>
@@ -381,4 +381,4 @@ txfu_identity (const StagedFileUpdate_t *a, const StagedFileUpdate_t *b)
   return FileUpdate_Different;
 }
 
-#endif /* !XY_Build_On_Windows */
+#endif /* !XY_Build_For_Windows */

@@ -14,7 +14,7 @@
 
 #include <errno.h>
 
-#ifndef XY_Build_On_Windows
+#ifndef XY_Build_For_Windows
 #include <sys/types.h>
 #endif
 
@@ -64,7 +64,7 @@ FileUpdate_Plan_t;
 static int FileUpdate_Test_Fail_Commit = -1;
 #endif
 
-#ifdef XY_Build_On_Windows
+#ifdef XY_Build_For_Windows
 typedef struct FileID_Windows_t
 {
   DWORD volume;
@@ -83,7 +83,7 @@ FileID_POSIX_t;
 
 typedef struct StagedFileUpdate_t
 {
-#ifdef XY_Build_On_Windows
+#ifdef XY_Build_For_Windows
   wchar_t *target_file;
   wchar_t *tmp_file_to_replace_target_later;
   wchar_t *target_backup_file;
@@ -98,7 +98,7 @@ typedef struct StagedFileUpdate_t
   /* 文件系统唯一标识（POSIX 为 dev+ino，Windows 为卷序列号+文件索引），用来识别硬链接；
    * 新建文件在暂存时还不存在，has_id 为 false */
   bool  has_id;
-#ifdef XY_Build_On_Windows
+#ifdef XY_Build_For_Windows
   FileID_Windows_t id;
 #else
   FileID_POSIX_t id;
@@ -158,7 +158,7 @@ txfu_verify_content_snapshot (const char *target_path, const FileUpdate_Plan_t *
   return true;
 }
 
-#ifdef XY_Build_On_Windows
+#ifdef XY_Build_For_Windows
 #include "OS/tx-files-update/Windows.c"
 #else
 #include "OS/tx-files-update/POSIX.c"

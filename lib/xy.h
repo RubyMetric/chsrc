@@ -10,7 +10,7 @@
  *               | AnonTokio    <anontokio@163.com>
  *               |
  * Created On    : <2023-08-28>
- * Last Modified : <2026-11-13>
+ * Last Modified : <2026-12-07>
  *
  *
  *                     xy: 襄阳、咸阳
@@ -33,7 +33,7 @@
 #ifndef XY_H
 #define XY_H
 
-#define _XY_Version       "v0.2.5-2026/11/13"
+#define _XY_Version       "v0.3.0-2026/12/07"
 #define _XY_Maintain_URL  "https://github.com/RubyMetric/chsrc/blob/dev/lib/xy.h"
 #define _XY_Maintain_URL2 "https://gitee.com/RubyMetric/chsrc/blob/dev/lib/xy.h"
 
@@ -121,8 +121,8 @@ xy =
 
 
 
-#ifdef _WIN32
-  #define XY_Build_On_Windows 1
+#if defined(_WIN32) || defined(_WIN64)
+  #define XY_Build_For_Windows 1
 
   // #pragma message("Build for _WIN32")
   #include <windows.h>
@@ -140,16 +140,18 @@ xy =
 
 #elif defined(__linux__) || defined(__linux)
   #define XY_Build_For_Linux 1
-  #define XY_Build_On_Linux XY_Build_For_Linux
-  #define XY_Build_On_Unix  1
+  #define XY_Build_For_Unix  1
+  #define XY_Build_For_POSIX 1
 
 #elif defined(__APPLE__)
-  #define XY_Build_On_macOS 1
-  #define XY_Build_On_Unix  1
+  #define XY_Build_For_macOS 1
+  #define XY_Build_For_Unix  1
+  #define XY_Build_For_POSIX 1
 
 #elif defined(__OpenBSD__) || defined(__NetBSD__) || defined(__FreeBSD__)
-  #define XY_Build_On_BSD  1
-  #define XY_Build_On_Unix 1
+  #define XY_Build_For_BSD  1
+  #define XY_Build_For_Unix 1
+  #define XY_Build_For_POSIX 1
 
 #endif
 
@@ -918,7 +920,7 @@ xy_str_next_nonempty_line (const char *str)
  *  环境变量接口都按 ANSI 代码页解释 char*，非 ASCII 路径会
  *  失败或乱码，因此字符串在跨出 C 运行时的每一处都先转为宽字符。
  ******************************************************/
-#ifdef XY_Build_On_Windows
+#ifdef XY_Build_For_Windows
 /**
  * @brief UTF-8 -> Windows 宽字符
  *
@@ -980,7 +982,7 @@ xy_wstr_to_utf8 (const wchar_t *wstr)
 static FILE *
 xy_fopen (const char *path, const char *mode)
 {
-#ifdef XY_Build_On_Windows
+#ifdef XY_Build_For_Windows
   wchar_t *wpath = xy_utf8_to_wstr (path);
   wchar_t *wmode = xy_utf8_to_wstr (mode);
   FILE    *f     = (wpath && wmode) ? _wfopen (wpath, wmode) : NULL;
@@ -1001,7 +1003,7 @@ xy_fopen (const char *path, const char *mode)
 static int
 xy_file_remove (const char *path)
 {
-#ifdef XY_Build_On_Windows
+#ifdef XY_Build_For_Windows
   wchar_t *wpath = xy_utf8_to_wstr (path);
   int ret = wpath ? _wremove (wpath) : -1;
   free (wpath);
@@ -1020,7 +1022,7 @@ xy_file_remove (const char *path)
 static int
 xy_system (const char *cmd)
 {
-#ifdef XY_Build_On_Windows
+#ifdef XY_Build_For_Windows
   wchar_t *wcmd = xy_utf8_to_wstr (cmd);
   int status = wcmd ? _wsystem (wcmd) : -1;
   free (wcmd);
@@ -1039,7 +1041,7 @@ xy_system (const char *cmd)
 static FILE *
 xy_popen (const char *cmd, const char *mode)
 {
-#ifdef XY_Build_On_Windows
+#ifdef XY_Build_For_Windows
   wchar_t *wcmd  = xy_utf8_to_wstr (cmd);
   wchar_t *wmode = xy_utf8_to_wstr (mode);
   FILE    *f     = (wcmd && wmode) ? _wpopen (wcmd, wmode) : NULL;
@@ -1055,7 +1057,7 @@ xy_popen (const char *cmd, const char *mode)
 static int
 xy_pclose (FILE *stream)
 {
-#ifdef XY_Build_On_Windows
+#ifdef XY_Build_For_Windows
   return _pclose (stream);
 #else
   return pclose (stream);
@@ -1075,7 +1077,7 @@ xy_pclose (FILE *stream)
 static char *
 xy_env_get (const char *name)
 {
-#ifdef XY_Build_On_Windows
+#ifdef XY_Build_For_Windows
   wchar_t *wname = xy_utf8_to_wstr (name);
   if (!wname)
     return NULL;
@@ -1568,7 +1570,7 @@ _xy_os_home ()
 static char *
 _xy_win_documents ()
 {
-#ifdef XY_Build_On_Windows
+#ifdef XY_Build_For_Windows
   wchar_t documents_path[MAX_PATH];
   HRESULT result = SHGetFolderPathW (NULL, CSIDL_MYDOCUMENTS, NULL,
                                      SHGFP_TYPE_CURRENT, documents_path);
@@ -1694,7 +1696,7 @@ _xy_stat_error (unsigned long code)
 {
   switch (code)
     {
-#ifdef XY_Build_On_Windows
+#ifdef XY_Build_For_Windows
     case ERROR_FILE_NOT_FOUND:
     case ERROR_PATH_NOT_FOUND:       return XY_Stat_Not_Found;
     case ERROR_DIRECTORY:           return XY_Stat_Not_Directory;
@@ -1755,7 +1757,7 @@ xy_stat (const char *path, enum XyStatError *error)
     }
 
   enum XyStatError status = XY_Stat_Ok;
-#ifdef XY_Build_On_Windows
+#ifdef XY_Build_For_Windows
   wchar_t *wpath = xy_utf8_to_wstr (normalized_path);
   if (wpath)
     {
@@ -1898,7 +1900,7 @@ xy_dir_exist (const char *path)
   return xy_stat_is_dir (path, NULL);
 }
 
-#ifdef XY_Build_On_Windows
+#ifdef XY_Build_For_Windows
 /**
  * @brief 将 Win32 错误码转为对应的 errno
  *
@@ -1997,7 +1999,7 @@ xy_normalize_path (const char *path)
         xy_ptr_replace (&new, xy_2strcat (home, new + 1));
     }
 
-#ifdef XY_Build_On_Windows
+#ifdef XY_Build_For_Windows
   /* '%' 是 ASCII 字符，可直接在 UTF-8 中检查；普通路径无需进行编码转换。 */
   if (strchr (new, '%'))
     {
@@ -2257,7 +2259,7 @@ _xy_detect_os ()
 void
 xy_console_use_utf8 ()
 {
-#ifdef XY_Build_On_Windows
+#ifdef XY_Build_For_Windows
   SetConsoleOutputCP (CP_UTF8); /* 即著名的 65001 */
 #endif
 }

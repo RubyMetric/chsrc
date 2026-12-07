@@ -10,7 +10,7 @@
  * File operation tests, included by ../fw.c
  * ------------------------------------------------------------*/
 
-#ifdef XY_Build_On_Windows
+#ifdef XY_Build_For_Windows
 #include <process.h>
 #else
 #include <sys/wait.h>
@@ -51,7 +51,7 @@ test_must_file_exit (void)
   for (size_t i = 0; i < sizeof (operations) / sizeof (*operations); i++)
     {
       assert (0 == fflush (NULL));
-#ifdef XY_Build_On_Windows
+#ifdef XY_Build_For_Windows
       wchar_t program[32768];
       DWORD len = GetModuleFileNameW (NULL, program, 32768);
       assert (len > 0 && len < 32768);
@@ -82,7 +82,7 @@ capture_file_logs (int *saved_stdout)
   FILE *capture = tmpfile ();
   assert (capture);
   assert (0 == fflush (stdout));
-#ifdef XY_Build_On_Windows
+#ifdef XY_Build_For_Windows
   *saved_stdout = _dup (_fileno (stdout));
   assert (*saved_stdout >= 0);
   assert (0 == _dup2 (_fileno (capture), _fileno (stdout)));
@@ -98,7 +98,7 @@ static char *
 finish_file_logs (FILE *capture, int saved_stdout)
 {
   assert (0 == fflush (stdout));
-#ifdef XY_Build_On_Windows
+#ifdef XY_Build_For_Windows
   assert (0 == _dup2 (saved_stdout, _fileno (stdout)));
   assert (0 == _close (saved_stdout));
 #else
@@ -207,7 +207,7 @@ test_file_io (void)
   char *err = NULL;
   char *root = chsrc_make_tmpdir ("file-io", &err);
   assert (root && !err);
-#ifdef XY_Build_On_Windows
+#ifdef XY_Build_For_Windows
   char *dir = xy_path_join (root, "quoted ' & directory");
 #else
   char *dir = xy_path_join (root, "quoted ' \" $HOME `printf wrong` $(printf wrong)");
@@ -275,7 +275,7 @@ test_file_io (void)
   assert (chsrc_prepend_to_file ("first", prepend_path));
   assert_str (xy_file_read (prepend_path), "first");
 
-#ifndef XY_Build_On_Windows
+#ifndef XY_Build_For_Windows
   /* 只写文件不能被 prepend 当成空文件覆盖。 */
   char *write_only = xy_path_join (dir, "write-only");
   assert (chsrc_overwrite_file ("original", write_only));

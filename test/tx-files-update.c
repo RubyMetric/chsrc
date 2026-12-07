@@ -29,7 +29,7 @@ capture_transaction_error (const char *message)
   chsrc_error2 (message);
 }
 
-#ifdef XY_Build_On_Windows
+#ifdef XY_Build_For_Windows
 static BOOL
 test_DeleteFileW (LPCWSTR path)
 {
@@ -62,7 +62,7 @@ test_unlink (const char *path)
 #include "../src/framework/tx-files-update.c"
 #undef chsrc_error2
 #define chsrc_error2(str) xy_error_brkt (App_Name, ENGLISH ? "ERROR" : "错误", str)
-#ifdef XY_Build_On_Windows
+#ifdef XY_Build_For_Windows
 #undef DeleteFileW
 #else
 #undef unlink
@@ -115,7 +115,7 @@ remove_file (const char *path)
   assert (0 == xy_file_remove (path));
 }
 
-#ifdef XY_Build_On_Windows
+#ifdef XY_Build_For_Windows
 
 static void
 remove_tree_w (const wchar_t *dir)
@@ -248,7 +248,7 @@ test_binary_update_and_noop (void)
   free (op.old_content);
 
   op = plan_file_update (path, desired, sizeof (desired));
-#ifndef XY_Build_On_Windows
+#ifndef XY_Build_For_Windows
   struct stat before, after;
   assert (0 == stat (path, &before));
 #endif
@@ -256,7 +256,7 @@ test_binary_update_and_noop (void)
   assert (TxFilesUpdate_Unchanged == chsrc_update_files_transactionally (&op, 1, &err));
   assert (NULL == err);
   assert (entries == get_TestRootDir_entries_count ());
-#ifndef XY_Build_On_Windows
+#ifndef XY_Build_For_Windows
   assert (0 == stat (path, &after));
   assert (before.st_ino == after.st_ino && before.st_mtime == after.st_mtime);
 #endif
@@ -295,7 +295,7 @@ test_dry_run_has_no_side_effects (void)
 static void
 test_backup_uses_literal_path (void)
 {
-#ifdef XY_Build_On_Windows
+#ifdef XY_Build_For_Windows
   char *path = new_path ("config & quoted ' name");
 #else
   char *path = new_path ("config $HOME ' \" `printf injected` $(printf injected)");
@@ -320,7 +320,7 @@ test_commit_rollback (void)
   char *second = new_path ("commit-second");
   overwrite_file_with_bytes (first, "first original\n", 15);
   overwrite_file_with_bytes (second, "second original\n", 16);
-#ifndef XY_Build_On_Windows
+#ifndef XY_Build_For_Windows
   assert (0 == chmod (first, 0640));
   struct stat st;
 #endif
@@ -332,7 +332,7 @@ test_commit_rollback (void)
   free (err);
   assert_file_with_bytes (first, "first original\n", 15);
   assert_file_with_bytes (second, "second original\n", 16);
-#ifndef XY_Build_On_Windows
+#ifndef XY_Build_For_Windows
   assert (0 == stat (first, &st));
   assert (0640 == (st.st_mode & 0777));
 #endif
@@ -348,11 +348,11 @@ test_commit_rollback (void)
   assert_file_with_bytes (second, "second original\n", 16);
   get_TestRootDir_entries_count ();
   FileUpdate_Test_Fail_Commit = -1;
-#ifndef XY_Build_On_Windows
+#ifndef XY_Build_For_Windows
   mode_t old_mask = umask (0022);
 #endif
   assert (TxFilesUpdate_OK == chsrc_update_files_transactionally (ops, 2, &err));
-#ifndef XY_Build_On_Windows
+#ifndef XY_Build_For_Windows
   umask (old_mask);
   assert (0 == stat (first, &st));
   assert (0644 == (st.st_mode & 0777));
@@ -469,7 +469,7 @@ test_duplicate_hardlink_targets (bool through_symlink)
   char *second = new_path (through_symlink ? "dedup-symlink-second" : "dedup-hardlink-second");
   char *alias = NULL;
   overwrite_file_with_bytes (first, "old", 3);
-#ifdef XY_Build_On_Windows
+#ifdef XY_Build_For_Windows
   wchar_t *wfirst = xy_utf8_to_wstr (first);
   wchar_t *wsecond = xy_utf8_to_wstr (second);
   bool linked = CreateHardLinkW (wsecond, wfirst, NULL);
@@ -485,7 +485,7 @@ test_duplicate_hardlink_targets (bool through_symlink)
       free (second);
       return;
     }
-#ifndef XY_Build_On_Windows
+#ifndef XY_Build_For_Windows
   if (through_symlink)
     {
       alias = new_path ("dedup-symlink-alias");
@@ -505,7 +505,7 @@ test_duplicate_hardlink_targets (bool through_symlink)
   assert (NULL == err);
   assert_file_with_bytes (first, "new", 3);
   assert_file_with_bytes (second, "new", 3);
-#ifndef XY_Build_On_Windows
+#ifndef XY_Build_For_Windows
   if (alias)
     {
       struct stat st;
@@ -519,7 +519,7 @@ test_duplicate_hardlink_targets (bool through_symlink)
   free (second);
 }
 
-#ifndef XY_Build_On_Windows
+#ifndef XY_Build_For_Windows
 
 static void
 test_symlink_and_duplicate_targets (void)
@@ -594,7 +594,7 @@ test_empty_content (void)
   free (path);
 }
 
-#ifndef XY_Build_On_Windows
+#ifndef XY_Build_For_Windows
 
 /**
  * @brief 悬空符号链接不能被跟随，也不能顺带创建其目标
@@ -746,7 +746,7 @@ test_create_parent_dirs_result (void)
   free (file);
 }
 
-#ifdef XY_Build_On_Windows
+#ifdef XY_Build_For_Windows
 
 /**
  * @brief 同目录超过 13 个已有文件时，暂存、回滚及再次提交都应成功。
@@ -909,7 +909,7 @@ main (void)
   char *tmp_err = NULL;
   Test_Root = chsrc_make_tmpdir ("chsrc_tx_files_update", &tmp_err);
   assert (NULL != Test_Root && NULL == tmp_err);
-#ifndef XY_Build_On_Windows
+#ifndef XY_Build_For_Windows
   assert (0 == setenv ("HOME", Test_Root, 1));
 #endif
   xy_init ();
@@ -922,20 +922,20 @@ main (void)
   test_stale_snapshot_rejects_batch ();
   test_duplicate_existing_targets ();
   test_duplicate_hardlink_targets (false);
-#ifndef XY_Build_On_Windows
+#ifndef XY_Build_For_Windows
   test_symlink_and_duplicate_targets ();
   test_duplicate_hardlink_targets (true);
 #endif
   test_duplicate_new_paths ();
   test_empty_content ();
   test_create_parent_dirs_result ();
-#ifndef XY_Build_On_Windows
+#ifndef XY_Build_For_Windows
   test_dangling_symlink_target ();
   test_hardlink_targets ();
   test_long_basename_target ();
   test_invalid_new_basename ();
 #endif
-#ifdef XY_Build_On_Windows
+#ifdef XY_Build_For_Windows
   test_path_limit_error ();
   test_drive_root_resolution ();
   test_readonly_target_rejected ();

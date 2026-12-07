@@ -261,7 +261,7 @@ chsrc_ensure_program (char *prog_name)
 bool
 chsrc_is_root (void)
 {
-#ifdef XY_Build_On_Windows
+#ifdef XY_Build_For_Windows
   BOOL is_admin = FALSE;
   SID_IDENTIFIER_AUTHORITY nt_authority = SECURITY_NT_AUTHORITY;
   PSID admin_group = NULL;
@@ -538,7 +538,7 @@ chsrc_get_cpuarch ()
   char *ret;
   char *msg;
 
-#ifdef XY_Build_On_Windows
+#ifdef XY_Build_For_Windows
   SYSTEM_INFO info;
   GetNativeSystemInfo (&info);
   WORD num = info.wProcessorArchitecture;
@@ -593,7 +593,7 @@ chsrc_get_cpucore ()
 {
   int cores = 2;
 
-#ifdef XY_Build_On_Windows
+#ifdef XY_Build_For_Windows
   SYSTEM_INFO info;
   GetSystemInfo (&info);
   DWORD num = info.dwNumberOfProcessors;

@@ -179,7 +179,7 @@ main (int argc, char const *argv[])
   assert (!xy_stat_is_file ("./doc/image/xy-stat-nonexistent", &error) && XY_Stat_Not_Found == error);
   assert (!xy_stat_is_dir ("./doc/image/xy-stat-nonexistent", &error) && XY_Stat_Not_Found == error);
   assert (!xy_stat_is_file ("./doc/image/chsrc.png/missing", &error));
-#ifdef XY_Build_On_Windows
+#ifdef XY_Build_For_Windows
   assert (XY_Stat_Not_Found == error || XY_Stat_Not_Directory == error);
 #else
   assert (XY_Stat_Not_Directory == error);
@@ -187,7 +187,7 @@ main (int argc, char const *argv[])
   enum XyStatError component_error = error;
   assert (!xy_stat_is_dir ("./doc/image/chsrc.png/missing", &error) && component_error == error);
 
-#ifdef XY_Build_On_Windows
+#ifdef XY_Build_For_Windows
   assert (xy_path_exist ("NUL"));
   assert (!xy_stat_is_file ("NUL", &error) && XY_Stat_Not_File == error);
   assert (!xy_stat_is_dir ("NUL", &error) && XY_Stat_Not_Directory == error);
@@ -216,7 +216,7 @@ main (int argc, char const *argv[])
   assert_str (home_path, xy_os_home);
   free (home_path);
 
-#ifdef XY_Build_On_Windows
+#ifdef XY_Build_For_Windows
   char *appdata = xy_env_get ("APPDATA");
   if (appdata)
     {
