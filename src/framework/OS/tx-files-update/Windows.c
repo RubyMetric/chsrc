@@ -474,7 +474,11 @@ txfu_rollback (StagedFileUpdate_t *stage, const FileUpdate_Plan_t *op)
     : DeleteFileW (stage->target_file);
   if (!ok)
     {
-      txfu_set_errno (GetLastError ());
+      DWORD error = GetLastError ();
+#ifdef XY_DEBUG
+      chsrc_debug2 ("tx-files-update", xy_2strcat ("rollback GetLastError=", xy_int2str ((int) error)));
+#endif
+      txfu_set_errno (error);
       return false;
     }
   if (op->existed)
