@@ -7,7 +7,7 @@
  ! Contributors  : @Mikachu2333
  !               |
  ! Created On    : <2024-08-19>
- ! Last Modified : <2026-12-06>
+ ! Last Modified : <2026-12-07>
  ! ---------------------------------------------------------- -->
 
 # Write A Recipe Even If You Don't Know C
@@ -109,15 +109,15 @@
 
 4. 所有修改系统状态的操作都必须经过 framework
 
-   `chsrc -dry` 依赖这一点。写 `recipe` 时（详见 [API 文档](./12-API.md)）：
+    `-dry` 依赖这一点。写 `recipe` 时（详见 [API 文档](./12-API.md)）：
 
-   - 执行命令用 `chsrc_run()`，不要直接 `system()`/`popen()`
-   - 写文件用 `chsrc_MUST_overwrite_file()`/`chsrc_MUST_append_to_file()`/`chsrc_MUST_prepend_to_file()`
-   - 备份文件用 `chsrc_backup()`
-   - 删除文件用 `chsrc_MUST_delete_file()`
-   - 创建目录用 `chsrc_MUST_ensure_dir()`
+    - 执行命令用 `chsrc_run()`，不要直接 `system()`/`popen()`
+    - 写文件用 `chsrc_MUST_overwrite_file()`/`chsrc_MUST_append_to_file()`/`chsrc_MUST_prepend_to_file()`，多文件事务更新用 `chsrc_update_files_transactionally()`
+    - 备份文件用 `chsrc_backup()`
+    - 删除文件用 `chsrc_MUST_delete_file()`
+    - 创建目录用 `chsrc_MUST_ensure_dir()`
 
-   `xy_run()` 只能用于**只读查询**（例如读取版本号、解析配置文件）。直接 `fopen()`/`remove()` 会绕过 Dry Run，导致 `chsrc -dry set` 真实修改系统。确实需要根据 Dry Run 调整提示文案时，使用 `chsrc_in_dry_run_mode()`。
+    `xy_run()`/`xy_run_get_status()` 只能用于**只读查询**（例如读取版本号、解析配置文件）。直接调用 `fopen()`/`remove()`/`xy_file_remove()` 会绕过 Dry Run，导致 `chsrc set -dry` 真实修改系统。需要根据 Dry Run 调整提示文案或跳过写后校验时，使用 `chsrc_in_dry_run_mode()`。
 
 ## 其它
 

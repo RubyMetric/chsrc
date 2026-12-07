@@ -844,18 +844,17 @@ chsrc_overwrite_file (const char *str, const char *filename)
 }
 
 /**
- * @brief 删除文件
+ * @brief 删除文件（Dry Run 下仅打印，不真正删除）
  *
- * @note Dry Run 下仅打印，不真正删除
- *
- * @return 成功或 Dry Run 时返回 true，失败时报告错误并返回 false，由调用方决定是否退出
+ * @param[in] filename 目标文件路径
+ * @return 成功或 Dry Run 时返回 true；失败时报告错误并返回 false，由调用方决定是否退出
  */
 static bool
-chsrc_delete_file (const char *path)
+chsrc_delete_file (const char *filename)
 {
-  xy_cant_be_null (path);
+  xy_cant_be_null (filename);
 
-  char *file = xy_normalize_path (path);
+  char *file = xy_normalize_path (filename);
   log_for_os_operation (CHINESE ? "删除" : "DELETE", file);
   if (chsrc_in_dry_run_mode ())
     {
@@ -904,9 +903,9 @@ chsrc_MUST_overwrite_file (const char *str, const char *filename)
 }
 
 static void
-chsrc_MUST_delete_file (const char *path)
+chsrc_MUST_delete_file (const char *filename)
 {
-  if (!chsrc_delete_file (path)) exit (Exit_UserCause);
+  if (!chsrc_delete_file (filename)) exit (Exit_UserCause);
 }
 
 
