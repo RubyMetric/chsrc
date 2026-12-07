@@ -148,6 +148,9 @@ xy =
   #define XY_Build_For_Unix  1
   #define XY_Build_For_POSIX 1
 
+#elif defined(__ANDROID__)
+  #define XY_Build_For_Android 1
+
 #elif defined(__OpenBSD__) || defined(__NetBSD__) || defined(__FreeBSD__)
   #define XY_Build_For_BSD  1
   #define XY_Build_For_Unix 1
