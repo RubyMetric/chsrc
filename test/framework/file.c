@@ -154,11 +154,20 @@ test_file_operation_logs (void)
       free (logs);
 
       capture = capture_file_logs (&saved_stdout);
+      ProgStatus.ComboBackedUpPaths[0] = xy_seq_new ();
+      ProgStatus.ComboStackDepth = 1;
       ProgMode.DryRunMode = true;
       chsrc_backup (path);
+      chsrc_backup (path);
       ProgMode.DryRunMode = false;
+      ProgStatus.ComboStackDepth = 0;
+      ProgStatus.ComboBackedUpPaths[0] = NULL;
       logs = finish_file_logs (capture, saved_stdout);
-      assert (strstr (logs, english ? "[chsrc Planned BACKUP] " : "[chsrc 计划备份] "));
+      const char *planned_backup = english ? "[chsrc Planned BACKUP] " : "[chsrc 计划备份] ";
+      char *first_backup = strstr (logs, planned_backup);
+      assert (first_backup && !strstr (first_backup + 1, planned_backup));
+      assert (strstr (logs, english ? "Dry Run: backup already planned, skip duplicate backup: "
+                                    : "Dry Run: 已计划备份，跳过重复备份: "));
       assert (strstr (logs, path) && strstr (logs, backup));
       assert (!xy_path_exist (backup));
       assert_str (xy_file_read (path), "prefix original suffix");

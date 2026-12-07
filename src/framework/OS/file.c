@@ -953,14 +953,19 @@ chsrc_backup (const char *path)
           if (xy_streql (xy_seq_at (backed_up_paths, i), norm_path))
             {
               free (norm_path);
-              char *msg = ENGLISH ? "Original backup already preserved, skip backup: " : "已保留原始备份，跳过备份: ";
-              chsrc_alert2 (xy_2strcat (msg, path));
+              char *msg = chsrc_in_dry_run_mode ()
+                ? (ENGLISH ? "Dry Run: backup already planned, skip duplicate backup: "
+                           : "Dry Run: 已计划备份，跳过重复备份: ")
+                : (ENGLISH ? "Original backup already preserved, skip backup: "
+                           : "已保留原始备份，跳过备份: ");
+              char *full_msg = xy_2strcat (msg, path);
+              chsrc_alert2 (full_msg);
+              free (full_msg);
               return;
             }
         }
 
-      if (!chsrc_in_dry_run_mode ())
-        xy_seq_push (backed_up_paths, xy_strdup (norm_path));
+      xy_seq_push (backed_up_paths, xy_strdup (norm_path));
     }
 
   log_for_file_backup_op (path);
