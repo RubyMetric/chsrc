@@ -136,7 +136,7 @@ wr_docker_setsrc (char *option)
       if (xy.on_linux)
         {
           /* 由于 systemctl restart docker 会导致所有容器停止，所以不自动重启 */
-          chsrc_alert2 ("请自行运行: sudo systemctl restart docker");
+          chsrc_alert2 ("请手动执行: sudo systemctl restart docker");
           chsrc_alert2 ("该命令会重启所有容器, 请在合适的时机执行");
         }
       else

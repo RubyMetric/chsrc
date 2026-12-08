@@ -13,7 +13,7 @@ name: 测试PR
 
 on:
   pull_request:
-    # 仅在开 pr、草稿转正式、手动要求 review、reopen的时候运行测试
+    # 仅在开 pr、草稿转正式、手动要求 review、reopen的时候执行测试
     types: [
         opened,
         # 因 synchronize 将导致 pr 的构建过于频繁而禁用

@@ -106,7 +106,7 @@ wr_nix_setsrc (char *option)
 
   chsrc_run ("nix-channel --update", RunOpt_Default);
 
-  chsrc_note2 ("若你使用的是NixOS，请确认你的系统版本<version>（如22.11），并手动运行:");
+  chsrc_note2 ("若你使用的是NixOS，请确认你的系统版本<version>（如22.11），并手动执行:");
   cmd = xy_strcat (3, "nix-channel --add ", source.url, "nixpkgs-<version> nixpkgs");
   p(cmd);
 

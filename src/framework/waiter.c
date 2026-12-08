@@ -571,7 +571,7 @@ callback_perform_all_prepare_for_menu (void *data, void *DUMMY)
  * @brief 用于检查所有 _prepare() 是否能正常工作
  *
  * 为了防止 DEBUG 模式下运行流程和普通模式下运行流程不一样，我们只在 Get, Set, Reset
- * 之后才运行该函数
+ * 之后才调用该函数
  */
 void
 chsrc_perform_all_prepare ()

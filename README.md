@@ -277,7 +277,7 @@ curl -L https://gitee.com/RubyMetric/chsrc/releases/download/pre/chsrc-x64-macos
 <details>
 <summary>BSD</summary>
 
-如果已安装好了编译 `chsrc` 所需要的依赖，可直接运行:
+如果已安装好了编译 `chsrc` 所需要的依赖，可直接执行:
 
 ```bash
 git clone https://gitee.com/RubyMetric/chsrc.git; cd chsrc
@@ -317,7 +317,7 @@ curl -L https://gitee.com/RubyMetric/chsrc/raw/main/bootstrap/Termux.bash | bash
 <details>
 <summary>其他平台</summary>
 
-若你所在的平台不存在预编译好的 `chsrc`，你需要手动编译。如果已安装好了编译 `chsrc` 所需要的依赖，可直接运行:
+若你所在的平台不存在预编译好的 `chsrc`，你需要手动编译。如果已安装好了编译 `chsrc` 所需要的依赖，可直接执行:
 
 ```bash
 git clone https://gitee.com/RubyMetric/chsrc.git; cd chsrc; make

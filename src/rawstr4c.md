@@ -63,7 +63,7 @@
    reset  <target>            重置，使用上游默认使用的源
 
 选项:
-   -dry                       Dry Run，模拟换源过程，命令仅打印并不运行
+   -dry                       Dry Run，模拟换源过程，命令仅打印并不执行
    -scope=project|user|system 仅对本项目换源 / 用户级换源 / 系统级换源 (通过ls <target>查看)
    -ipv6                      使用IPv6测速
    -en(glish)                 使用英文输出

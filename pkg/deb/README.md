@@ -34,7 +34,7 @@
 
 ## 安装
 
-如果你是普通用户，你应该从 [GitHub Releases](https://github.com/RubyMetric/chsrc/releases) 下载合适的 deb 包，然后运行以下命令安装：
+如果你是普通用户，你应该从 [GitHub Releases](https://github.com/RubyMetric/chsrc/releases) 下载合适的 deb 包，然后执行以下命令安装：
 
 ```bash
 sudo dpkg -i chsrc_*.deb

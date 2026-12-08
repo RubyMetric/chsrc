@@ -76,7 +76,7 @@ wr_flatpak_setsrc (char *option)
 
   char *repo_note = "Flathub 中部分软件由于重分发授权问题，需要从官方服务器下载，无法使用镜像站加速\n"
     "比如 NVIDIA 驱动、JetBrains 系列软件等\n"
-    "尝试运行 flatpak remote-modify flathub --url=https://flathub.org/repo";
+    "尝试执行 flatpak remote-modify flathub --url=https://flathub.org/repo";
   say (repo_note);
 
   char *cmd = xy_2strcat ("flatpak remote-modify flathub --url=", source.url);

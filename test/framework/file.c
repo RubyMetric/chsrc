@@ -152,8 +152,8 @@ test_file_operation_logs (void)
       assert (strstr (logs, english ? "[chsrc Planned APPEND] " : "[chsrc 计划追加文件内容] "));
       assert (strstr (logs, english ? "[chsrc Planned PREPEND] " : "[chsrc 计划文件开头插入] "));
       assert (strstr (logs, english ? "[chsrc Planned WRITE] " : "[chsrc 计划写入文件] "));
-      assert (strstr (logs, english ? "[chsrc Planned RUN] exit 99" : "[chsrc 计划运行] exit 99"));
-      assert (strstr (logs, english ? "[chsrc Planned RUN] exit 98" : "[chsrc 计划运行] exit 98"));
+      assert (strstr (logs, english ? "[chsrc Planned EXECUTE] exit 99" : "[chsrc 计划执行命令] exit 99"));
+      assert (strstr (logs, english ? "[chsrc Planned EXECUTE] exit 98" : "[chsrc 计划执行命令] exit 98"));
       assert (strstr (logs, english ? "[chsrc Planned CREATE TEMP SCRIPT] " : "[chsrc 计划创建临时脚本] "));
       assert (strstr (logs, english ? "[chsrc Planned DELETE TEMP SCRIPT] " : "[chsrc 计划删除临时脚本] "));
       assert (!strstr (logs, "Temporary file created:") && !strstr (logs, "已创建临时文件:"));

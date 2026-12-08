@@ -43,7 +43,7 @@ os_omarchy_prepare ()
 
   recipe_set_note (this,
     "仅更换 OPR 源；Arch 主仓库请勿使用 chsrc set arch。"
-    "Omarchy 4.5+ 中国区 Arch 镜像：将 /etc/omarchy/region 写为 cn，再运行 omarchy-refresh-pacman；它会覆盖本目标设置，之后重跑 chsrc set omarchy omarchycn 即可。"
+    "Omarchy 4.5+ 中国区 Arch 镜像：将 /etc/omarchy/region 写为 cn，再执行 omarchy-refresh-pacman；它会覆盖本目标设置，之后重跑 chsrc set omarchy omarchycn 即可。"
     "不带镜像站参数执行 chsrc set omarchy 会选用阿里云中国镜像。",
     "Only switches the OPR source; do not use chsrc set arch for the Arch main repositories. "
     "For China on Omarchy 4.5+, write cn to /etc/omarchy/region and run omarchy-refresh-pacman; it overwrites this recipe's setting, so rerun chsrc set omarchy omarchycn afterward. "

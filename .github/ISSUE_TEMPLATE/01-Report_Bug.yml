@@ -18,7 +18,7 @@ body:
     attributes:
       label: 你操作了什么？
       # description: 告诉我们，在问题出现之前你使用 chsrc 做了什么?
-      placeholder: 我运行了 chsrc set <target>...
+      placeholder: 我执行了 chsrc set <target>...
     validations:
       required: true
 
@@ -35,7 +35,7 @@ body:
     id: what-should-happen
     attributes:
       label: 本应该怎么样？
-      # description: 告诉我们，正常的或你期望看到的 运行结果和状态
+      # description: 告诉我们，正常的或你期望看到的 执行结果和状态
       placeholder: 我希望 chsrc 成功帮我换源...
     validations:
       required: true

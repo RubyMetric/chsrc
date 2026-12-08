@@ -254,7 +254,7 @@ main (int argc, char const *argv[])
       char *dry_msg = ENGLISH ? "Enable [Dry Run] mode. "
                                 "Simulate the source changing process (skipping speed measurement). "
                                 "Commands only print but don't run\n"
-                              : "开启Dry Run模式，模拟换源过程(跳过测速)，命令仅打印并不运行\n";
+                              : "开启Dry Run模式，模拟换源过程(跳过测速)，命令仅打印并不执行\n";
       chsrc_log (bdyellow(dry_msg));
     }
 

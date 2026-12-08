@@ -89,7 +89,7 @@ struct
 {
   ChgType_t chgtype; /* 换源实现的类型 */
 
-  /* 此时 chsrc_run() 不再是recipe中指定要运行的一个外部命令，而是作为一个功能实现的支撑 */
+  /* 此时 chsrc_run() 不再是recipe中指定要执行的一个外部命令，而是作为一个功能实现的支撑 */
   bool chsrc_run_faas;
   char *user_agent;
 

@@ -80,7 +80,7 @@ wr_anaconda_setsrc (char *option)
   chsrc_note2 (xy_strcat (3, "请向 ", configfile, " 中手动添加:"));
   println (w);
 
-  chsrc_note2 ("然后运行 conda clean -i 清除索引缓存，保证用的是镜像站提供的索引");
+  chsrc_note2 ("然后执行 conda clean -i 清除索引缓存，保证用的是镜像站提供的索引");
 
   chsrc_note2 ("若还需要添加其他第三方源, 可参考: https://help.mirrors.cernet.edu.cn/anaconda/");
 

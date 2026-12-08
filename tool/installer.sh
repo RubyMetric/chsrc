@@ -293,9 +293,9 @@ set_install_dir() {
 
     if [ ! -w "$userOpt_install_dir" ]; then
       if is_zh; then
-        error_exit "目录 $userOpt_install_dir 不可写，请使用 sudo 命令运行脚本；或通过 -d 参数指定其它目录安装"
+        error_exit "目录 $userOpt_install_dir 不可写，请使用 sudo 命令执行脚本；或通过 -d 参数指定其它目录安装"
       else
-        error_exit "Directory $userOpt_install_dir is not writable. Please run the script with sudo; or specify another dir using the -d option."
+        error_exit "Directory $userOpt_install_dir is not writable. Please execute the script with sudo; or specify another dir using the -d option."
       fi
     fi
 
@@ -307,9 +307,9 @@ set_install_dir() {
       userOpt_install_dir="$default_install_dir_4nonroot"
     else
       if is_zh; then
-        error_exit "默认安装目录 $default_install_dir_4root 和 $default_install_dir_4nonroot 不可写，请使用 sudo 命令运行脚本；或通过 -d 参数指定其它目录安装"
+        error_exit "默认安装目录 $default_install_dir_4root 和 $default_install_dir_4nonroot 不可写，请使用 sudo 命令执行脚本；或通过 -d 参数指定其它目录安装"
       else
-        error_exit "Default install dir $default_install_dir_4root and $default_install_dir_4nonroot is not writable. Please run the script with sudo; or specify another dir using the -d option."
+        error_exit "Default install dir $default_install_dir_4root and $default_install_dir_4nonroot is not writable. Please execute the script with sudo; or specify another dir using the -d option."
       fi
     fi
   fi
