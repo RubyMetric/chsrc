@@ -159,9 +159,9 @@ txfu_verify_content_snapshot (const char *target_path, const FileUpdate_Plan_t *
 }
 
 #ifdef XY_Build_For_Windows
-#include "OS/tx-files-update/Windows.c"
+#include "tx-files-update/Windows.c"
 #else
-#include "OS/tx-files-update/POSIX.c"
+#include "tx-files-update/POSIX.c"
 #endif
 
 /* 记录当前正在处理的批次（单线程模型，同一时刻只会有一批）。

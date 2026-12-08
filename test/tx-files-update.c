@@ -59,7 +59,7 @@ test_unlink (const char *path)
 
 #undef chsrc_error2
 #define chsrc_error2(message) capture_transaction_error (message)
-#include "../src/framework/tx-files-update.c"
+#include "../src/framework/OS/tx-files-update.c"
 #undef chsrc_error2
 #define chsrc_error2(str) xy_error_brkt (App_Name, ENGLISH ? "ERROR" : "错误", str)
 #ifdef XY_Build_For_Windows
