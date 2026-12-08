@@ -335,7 +335,7 @@ dish_select_fastest_source (Target *dish)
   /* 使用缓存 */
   if (chsrc_in_dish_group_mode())
     {
-      if (current_combo_dish()->all_sub_dishes_use_same_source)
+      if (current_comboTarget()->all_sub_dishes_use_same_source)
         {
           Source shared = current_shared_source();
           if (shared.provider && shared.url)
@@ -451,7 +451,7 @@ dish_select_fastest_source (Target *dish)
   /* 缓存 */
   if (chsrc_in_dish_group_mode())
     {
-      if (current_combo_dish()->all_sub_dishes_use_same_source)
+      if (current_comboTarget()->all_sub_dishes_use_same_source)
         {
           ProgStatus.SharedSource[current_combo_stack_depth() - 1] = source;
         }
@@ -492,12 +492,12 @@ source_has_empty_url (Source *source)
  * 3. 若1和2都不成立，则直接报错
  */
 Source
-subdish_select_source_by_mirror_code (Target *dish, char *mirror_code)
+subtarget_select_source_by_mirror_code (Target *dish, char *mirror_code)
 {
-  if (dish_has_source_from_mirror (dish, mirror_code))
-    return dish_select_source_by_mirror_code (dish, mirror_code);
+  if (target_has_source_from_mirror (dish, mirror_code))
+    return target_select_source_by_mirror_code (dish, mirror_code);
 
-  if (subdish_sibling_has_source_from_mirror (dish, mirror_code))
+  if (subTarget_sibling_has_source_from_mirror (dish, mirror_code))
     {
       chsrc_alert2 (CHINESE ? "当前子菜品没有来自所请求镜像站的源，尝试测速选择最快源"
                             : "Current sub dish has no source from the requested mirror, try to auto select the fastest source");
@@ -568,11 +568,11 @@ chsrc_yield_source (Target *dish, char *option)
     {
       if (chsrc_in_dish_group_mode())
         {
-          source = subdish_select_source_by_mirror_code (dish, mirror_code);
+          source = subtarget_select_source_by_mirror_code (dish, mirror_code);
         }
       else
         {
-          source = dish_select_source_by_mirror_code (dish, mirror_code);
+          source = target_select_source_by_mirror_code (dish, mirror_code);
         }
     }
   else

@@ -37,7 +37,7 @@
 #include "framework/base.c"
 #include "framework/OS.c"
 #include "framework/tx-files-update.c"
-#include "framework/dish.c"
+#include "framework/target.c"
 #include "framework/chef.c"
 #include "framework/source.c"
 

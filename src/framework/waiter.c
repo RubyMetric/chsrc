@@ -429,7 +429,7 @@ cli_print_dish_maintain_info (Target *dish, const char *input_dish_name, unsigne
       }
   }
 
-  if (chsrc_in_dish_group_mode() && current_combo_dish()->all_sub_dishes_use_same_source)
+  if (chsrc_in_dish_group_mode() && current_comboTarget()->all_sub_dishes_use_same_source)
     {
       /**
        * 这种情况下，list 已经帮我们展示了所有 sub dish 共享的这个 sources dish，
@@ -439,9 +439,9 @@ cli_print_dish_maintain_info (Target *dish, const char *input_dish_name, unsigne
     }
   else
     {
-      if (dish_use_other_dish_sources(dish))
+      if (target_use_other_target_sources(dish))
         {
-          char *alias = dish_get_first_alias(dish->sources_dish);
+          char *alias = target_get_first_alias(dish->sources_dish);
 
           indent_str[indent] = ' ';
           indent_str[indent + 4] = '\0';
@@ -642,7 +642,7 @@ void
 waiter_handle_List_Info (Target *dish, const char *input, char *option)
 {
   /* group dish 仅展示维护信息 */
-  if (dish_has_sub_dishes(dish))
+  if (target_has_subTargets(dish))
     {
       push_combo_stack (dish);
 
@@ -670,8 +670,8 @@ waiter_handle_List_Info (Target *dish, const char *input, char *option)
             bdpurple (sub_dish->aliases));
 
           /* 嵌套的 combo 的处理 */
-          char *sub_dish_alias = dish_get_first_alias(sub_dish);
-          if (dish_has_sub_dishes(sub_dish))
+          char *sub_dish_alias = target_get_first_alias(sub_dish);
+          if (target_has_subTargets(sub_dish))
             {
               waiter_handle_List_Info (sub_dish, sub_dish_alias, option);
             }
@@ -689,14 +689,14 @@ waiter_handle_List_Info (Target *dish, const char *input, char *option)
 
           Target *shared_dish = dish->sources_dish;
 
-          if (combo_has_sub_dish(dish, shared_dish))
+          if (comboTarget_has_subTarget(dish, shared_dish))
             {
               /* 如果上述已经打印过了，就不再多余打印，参考 JavaScript combo dish */
               xy_noop();
             }
           else
             {
-              char *alias = dish_get_first_alias(shared_dish);
+              char *alias = target_get_first_alias(shared_dish);
               printf ("%s (%s)\n", bdpurple(alias), msg);
               cli_print_dish_maintain_info (shared_dish, alias, (current_combo_stack_depth()-1) * 2);
             }
@@ -746,7 +746,7 @@ void
 waiter_handle_Measure_Source (Target *dish, const char *input, char *option)
 {
   /* dish group 不测速，让用户自己分别测速 */
-  if (dish_has_sub_dishes(dish))
+  if (target_has_subTargets(dish))
     {
       int sub_count = xy_seq_len (dish->sub_dishes);
 
@@ -783,14 +783,14 @@ waiter_handle_Measure_Source (Target *dish, const char *input, char *option)
 void
 waiter_handle_Get_Source (Target *dish, const char *input, char *option)
 {
-  if (dish_has_sub_dishes(dish))
+  if (target_has_subTargets(dish))
     {
       for (size_t i=0; i<xy_seq_len(dish->sub_dishes); i++)
         {
           Target *sub_dish = xy_seq_at (dish->sub_dishes, i);
           sub_dish->preparefn();
           println (bdpurple(sub_dish->aliases));
-          waiter_handle_Get_Source (sub_dish, dish_get_first_alias(sub_dish), option);
+          waiter_handle_Get_Source (sub_dish, target_get_first_alias(sub_dish), option);
           br();
         }
       return;
@@ -825,7 +825,7 @@ waiter_handle_Set_Source (Target *dish, const char *input, char *option)
       mirror_code = option;
     }
 
-  if (dish_has_sub_dishes(dish))
+  if (target_has_subTargets(dish))
     {
       push_combo_stack (dish);
 
@@ -840,7 +840,7 @@ waiter_handle_Set_Source (Target *dish, const char *input, char *option)
         }
       else if (mirror_code)
         {
-          if (!combo_at_least_one_sub_dish_has_source_from_mirror (dish, mirror_code))
+          if (!comboTarget_at_least_1_subTarget_has_source_from_mirror (dish, mirror_code))
             {
               char *default_msg = "该套餐的所有子菜品都不支持你指定的镜像站，请尝试使用其他镜像站或自定义源";
               chsrc_error (default_msg);
@@ -853,7 +853,7 @@ waiter_handle_Set_Source (Target *dish, const char *input, char *option)
           Target *sub_dish = xy_seq_at (dish->sub_dishes, i);
           sub_dish->preparefn();
           println (bdpurple(sub_dish->aliases));
-          waiter_handle_Set_Source (sub_dish, dish_get_first_alias(sub_dish), option);
+          waiter_handle_Set_Source (sub_dish, target_get_first_alias(sub_dish), option);
           br();
         }
 
@@ -871,7 +871,7 @@ waiter_handle_Set_Source (Target *dish, const char *input, char *option)
        * 而检查用户自己提供换源URL 与 dish->can_user_define 的冲突，则是
        * 在 `chsrc_yield_source()` 里完成的
        */
-      if (dish_has_sub_dishes(dish))
+      if (target_has_subTargets(dish))
         {
           /* group dish 不要检查，留给后续 sub dishes 检查 */
           xy_noop();
@@ -896,14 +896,14 @@ waiter_handle_Set_Source (Target *dish, const char *input, char *option)
 void
 waiter_handle_Reset_Source (Target *dish, const char *input, char *option)
 {
-  if (dish_has_sub_dishes(dish))
+  if (target_has_subTargets(dish))
     {
       for (size_t i=0; i<xy_seq_len(dish->sub_dishes); i++)
         {
           Target *sub_dish = xy_seq_at (dish->sub_dishes, i);
           sub_dish->preparefn();
           println (bdpurple(sub_dish->aliases));
-          waiter_handle_Reset_Source (sub_dish, dish_get_first_alias(sub_dish), option);
+          waiter_handle_Reset_Source (sub_dish, target_get_first_alias(sub_dish), option);
           br();
         }
       return;
@@ -933,7 +933,7 @@ waiter_handle_user_command (Target *dish, TargetCmd code, const char *input, cha
 {
   if (TargetCmd_Get_Source==code || TargetCmd_Set_Source==code || TargetCmd_Reset_Source==code)
     {
-      if (dish_has_sub_dishes(dish))
+      if (target_has_subTargets(dish))
         {
           int sub_count = xy_seq_len(dish->sub_dishes);
           char *zh_msg = bdyellow(xy_strcat (5, "套餐 ", input, " 由 ", xy_int2str(sub_count), " 个子菜品组成: "));
@@ -942,7 +942,7 @@ waiter_handle_user_command (Target *dish, TargetCmd code, const char *input, cha
           for (size_t i=0; i<sub_count; i++)
             {
               Target *sub_dish = xy_seq_at (dish->sub_dishes, i);
-              zh_msg = xy_strcat (3, zh_msg, bdpurple(dish_get_first_alias(sub_dish)),
+              zh_msg = xy_strcat (3, zh_msg, bdpurple(target_get_first_alias(sub_dish)),
                 (i < sub_count-1) ? ", " : "");
             }
 
@@ -975,7 +975,7 @@ waiter_handle_user_command (Target *dish, TargetCmd code, const char *input, cha
   /* 核心命令 get, set, reset 完成后需要简短显示维护信息 */
   if (TargetCmd_Get_Source==code || TargetCmd_Set_Source==code || TargetCmd_Reset_Source==code)
     {
-      if (dish_has_sub_dishes(dish))
+      if (target_has_subTargets(dish))
         {
           for (size_t i=0; i<xy_seq_len(dish->sub_dishes); i++)
             {

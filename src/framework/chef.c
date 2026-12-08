@@ -74,7 +74,7 @@ chef_debug_dish (Target *dish)
   printf ("  Prepare Function: %p\n", dish->preparefn);
   printf ("  Prepared?: %d\n", dish->prepared);
 
-  if (dish_has_sub_dishes(dish))
+  if (target_has_subTargets(dish))
     {
       printf ("  Sub Dishes Count: %d\n", xy_seq_len(dish->sub_dishes));
     }
