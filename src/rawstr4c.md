@@ -68,6 +68,7 @@
    -ipv6                      使用IPv6测速
    -en(glish)                 使用英文输出
    -no-color                  无颜色输出
+   -verbose                   显示详细日志
 
 维护:
    源代码地址: https://github.com/RubyMetric/chsrc
@@ -117,6 +118,7 @@ OPTIONS:
    -ipv6                      Speed measurement using IPv6
    -en(glish)                 Output in English
    -no-color                  Output without color
+   -verbose                   Show verbose logs
 
 MAINTAIN:
    Source Code: https://github.com/RubyMetric/chsrc

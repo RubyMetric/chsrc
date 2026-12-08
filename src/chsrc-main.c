@@ -222,6 +222,10 @@ main (int argc, char const *argv[])
             {
               ProgMode.DryRunMode = true;
             }
+          else if (xy_streql (argv[i], "-verbose"))
+            {
+              ProgMode.VerboseMode = true;
+            }
           else if (xy_streql (argv[i], "-no-color") || xy_streql (argv[i], "-no-colour"))
             {
               ProgMode.NoColorMode = true;

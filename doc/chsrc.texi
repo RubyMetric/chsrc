@@ -147,6 +147,9 @@ Dry Run，模拟换源过程，命令仅打印并不执行
 
 @item -no-color
 无颜色输出
+
+@item -verbose
+显示详细日志
 @end table
 
 

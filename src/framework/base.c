@@ -42,6 +42,7 @@ struct
   bool EnglishMode;
   bool DryRunMode;
   bool NoColorMode;
+  bool VerboseMode;
 }
 ProgMode =
 {
@@ -51,7 +52,8 @@ ProgMode =
   .Scope = ImplementationDefinedScope,
   .EnglishMode = false,
   .DryRunMode = false,
-  .NoColorMode = false
+  .NoColorMode = false,
+  .VerboseMode = false
 };
 
 /* recipe 相关 mode */
@@ -69,6 +71,7 @@ bool chsrc_in_no_color_mode(){return ProgMode.NoColorMode;}
 static bool in_measure_mode(){return ProgMode.MeasureMode;}
 static bool in_ipv6_mode(){return ProgMode.Ipv6Mode;}
 static bool in_dry_run_mode(){return ProgMode.DryRunMode;}
+static bool in_verbose_mode(){return ProgMode.VerboseMode;}
 
 
 
