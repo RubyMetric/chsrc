@@ -27,6 +27,7 @@ pl_uv_python_build_prepare (void)
 
   recipe_set_created_on   (this, "2026-08-02");
   recipe_set_last_updated (this, "2026-08-19");
+  recipe_set_revision_times (this, 4);
 
   recipe_set_authors (this, 2, "@Mikachu2333", "@ccmywish");
   recipe_set_contributors (this, 0);

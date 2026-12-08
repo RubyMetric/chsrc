@@ -11,6 +11,7 @@ os_netbsd_prepare ()
 
   recipe_set_created_on   (this, "2023-09-05");
   recipe_set_last_updated (this, "2025-08-10");
+  recipe_set_revision_times (this, 3);
 
   recipe_set_authors (this, 2, "@ccmywish", "@G_I_Y");
   recipe_set_contributors (this, 1, "@hezonglun");

@@ -382,6 +382,12 @@ cli_print_target_maintain_info (Target *target, const char *input_target_name, u
       printf ("%s%s ", bdblue(msg), target->last_updated);
     }
 
+  if (target->revision_times > 0)
+    {
+      char *msg = CHINESE ? "修订次数: " : "Recipe Revisions: ";
+      printf ("%s%d ", bdblue(msg), target->revision_times);
+    }
+
   if (target->created_on)
     {
       char *msg = CHINESE ? "创建时间: " : "Recipe Created On: ";

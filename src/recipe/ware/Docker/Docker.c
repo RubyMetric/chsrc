@@ -28,6 +28,7 @@ wr_docker_prepare ()
 
   recipe_set_created_on   (this, "2024-06-08");
   recipe_set_last_updated (this, "2026-11-30");
+  recipe_set_revision_times (this, 10);
 
   recipe_set_authors (this, 2, "@happy-game", "@ccmywish");
   recipe_set_contributors (this, 1, "@LinRanAstra");

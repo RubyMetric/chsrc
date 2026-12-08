@@ -8,7 +8,7 @@
  *               | @Mikachu2333
  *               |
  * Created On    : <2023-08-29>
- * Last Modified : <2026-12-07>
+ * Last Modified : <2026-12-08>
  *
  * chsrc struct
  * ------------------------------------------------------------*/
@@ -228,14 +228,15 @@ typedef struct Target
   ScopeCapability scope_caps[NumberOfScopeType];
   Scope default_scope;   /* 默认作用域 */
 
-  char *note;              /* 备注 */
+  char *note;            /* 备注 */
 
 
   /* recipe 维护信息 */
   char *created_on;
   char *last_updated;
+  int   revision_times;  /* recipe 文件的修订次数 */
 
-  XySeq *authors;    /* 该 recipe 的主要作者   */
+  XySeq *authors;      /* 该 recipe 的主要作者   */
   XySeq *contributors; /* 该 recipe 的次要贡献者 */
 }
 Target;

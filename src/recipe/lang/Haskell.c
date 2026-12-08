@@ -11,6 +11,7 @@ pl_haskell_prepare ()
 
   recipe_set_created_on   (this, "2023-09-10");
   recipe_set_last_updated (this, "2026-11-08");
+  recipe_set_revision_times (this, 3);
 
   recipe_set_authors (this, 1, "@ccmywish");
   recipe_set_contributors (this, 2, "@hezonglun", "@Mikachu2333");

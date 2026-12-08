@@ -566,6 +566,21 @@ recipe_set_last_updated (Target *target, char *date)
 }
 
 
+/**
+ * @brief 设置 recipe 文件的修订次数，该文件每被修改一次，就加1
+ *
+ * 可通过 `git log --oneline --follow -- <recipe文件>` 查看已有提交，但应忽略同一提交里改动 3 个及以上
+ * recipe 文件的批量提交（如全局重命名），它们不算该 recipe 自身的修订
+ */
+void
+recipe_set_revision_times (Target *target, int times)
+{
+  xy_cant_be_null (target);
+
+  target->revision_times = times;
+}
+
+
 
 /**
  * @note 某些 target 需要修改 User-Agent

@@ -63,6 +63,7 @@ void
 
   recipe_set_created_on   (this, "2024-08-09"); // 文件创建日期
   recipe_set_last_updated (this, "2025-08-12"); // 文件最后一次更新日期
+  recipe_set_revision_times (this, 22);
 
   recipe_set_authors (this, 2, "@ccmywish", "@nilnull");  // recipe 主要作者
   // 做了贡献？将自己的信息加在这里！

@@ -11,6 +11,7 @@ pl_perl_prepare ()
 
   recipe_set_created_on   (this, "2023-09-31");
   recipe_set_last_updated (this, "2026-09-06");
+  recipe_set_revision_times (this, 5);
 
   recipe_set_authors    (this, 1, "@ccmywish");
   recipe_set_contributors (this, 2, "@hezonglun", "@Mikachu2333");

@@ -18,6 +18,7 @@ pl_nodejs_binary_prepare (void)
 
   recipe_set_created_on   (this, "2023-09-09");
   recipe_set_last_updated (this, "2026-08-12");
+  recipe_set_revision_times (this, 1);
 
   recipe_set_authors (this, 1, "@ccmywish");
   recipe_set_contributors (this, 0);

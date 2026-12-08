@@ -11,6 +11,7 @@ os_debian_prepare ()
 
   recipe_set_created_on   (this, "2023-09-02");
   recipe_set_last_updated (this, "2026-08-11");
+  recipe_set_revision_times (this, 13);
 
   recipe_set_authors (this, 3, "@ccmywish", "@G_I_Y", "@daocoder");
   recipe_set_contributors (this, 2, "@Yangmoooo", "@wcbing");

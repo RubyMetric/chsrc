@@ -11,6 +11,7 @@ wr_guix_prepare ()
 
   recipe_set_created_on   (this, "2023-09-11");
   recipe_set_last_updated (this, "2025-08-09");
+  recipe_set_revision_times (this, 1);
 
   recipe_set_authors (this, 1, "@ccmywish");
   recipe_set_contributors (this, 0);

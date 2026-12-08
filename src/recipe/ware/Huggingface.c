@@ -13,6 +13,7 @@ wr_huggingface_cli_prepare ()
 
   recipe_set_created_on   (this, "2026-10-26");
   recipe_set_last_updated (this, "2026-10-28");
+  recipe_set_revision_times (this, 2);
 
   recipe_set_authors (this, 1, "@Mikachu2333");
   recipe_set_contributors (this, 1, "@Mikachu2333");

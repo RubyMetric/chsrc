@@ -35,6 +35,7 @@ pl_pypi_prepare (void)
 
   recipe_set_created_on   (this, "2023-09-03");
   recipe_set_last_updated (this, "2026-08-01");
+  recipe_set_revision_times (this, 5);
 
   recipe_set_authors (this, 2, "@ccmywish", "@happy-game");
   recipe_set_contributors (this, 4, "@ReachForStar", "@Kattos", "@Mikachu2333", "@Yangmoooo");

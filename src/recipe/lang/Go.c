@@ -25,6 +25,7 @@ pl_go_prepare ()
 
   recipe_set_created_on   (this, "2023-08-30");
   recipe_set_last_updated (this, "2025-08-10");
+  recipe_set_revision_times (this, 7);
 
   recipe_set_authors (this, 1, "@ccmywish");
   recipe_set_contributors (this, 2, "@czyt", "@techoc");

@@ -12,6 +12,7 @@ os_ubuntu_prepare ()
 
   recipe_set_created_on   (this, "2023-08-30");
   recipe_set_last_updated (this, "2026-06-26");
+  recipe_set_revision_times (this, 7);
 
   recipe_set_authors (this, 2, "@ccmywish", "@G_I_Y");
   recipe_set_contributors (this, 3, "@XUANJI233", "@usernameisnull", "@wcbing");

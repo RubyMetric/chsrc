@@ -18,6 +18,7 @@ pl_ruby_prepare (void)
 
   recipe_set_created_on   (this, "2023-08-29");
   recipe_set_last_updated (this, "2026-08-14");
+  recipe_set_revision_times (this, 9);
 
   recipe_set_authors (this, 1, "@ccmywish");
   recipe_set_contributors (this, 1, "@BingChunMoLi");

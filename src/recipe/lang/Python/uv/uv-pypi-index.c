@@ -11,6 +11,7 @@ pl_uv_pypi_index_prepare (void)
 
   recipe_set_created_on   (this, "2024-12-11");
   recipe_set_last_updated (this, "2026-08-19");
+  recipe_set_revision_times (this, 5);
 
   recipe_set_authors (this, 3, "@happy-game", "@LinRanAstra", "@Mikachu2333");
   recipe_set_contributors (this, 2, "@ccmywish", "@Kattos");

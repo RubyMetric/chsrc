@@ -11,6 +11,7 @@ os_armbian_prepare ()
 
   recipe_set_created_on   (this, "2024-06-14");
   recipe_set_last_updated (this, "2025-08-10");
+  recipe_set_revision_times (this, 2);
 
   recipe_set_authors (this, 1, "@livelycode36");
   recipe_set_contributors (this, 2, "@ccmywish", "@Yangmoooo");

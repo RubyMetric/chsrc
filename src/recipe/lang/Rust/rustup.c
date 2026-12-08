@@ -14,6 +14,7 @@ pl_rust_rustup_prepare (void)
 
   recipe_set_created_on   (this, "2024-10-02");
   recipe_set_last_updated (this, "2026-09-06");
+  recipe_set_revision_times (this, 12);
 
   recipe_set_authors (this, 1, "@ccmywish");
   recipe_set_contributors (this, 2, "@Yangmoooo", "@Mikachu2333");

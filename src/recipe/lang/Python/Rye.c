@@ -13,6 +13,7 @@ pl_rye_prepare (void)
 
   recipe_set_created_on   (this, "2024-12-06");
   recipe_set_last_updated (this, "2025-08-09");
+  recipe_set_revision_times (this, 3);
 
   recipe_set_authors (this, 1, "@ccmywish");
   recipe_set_contributors (this, 0);

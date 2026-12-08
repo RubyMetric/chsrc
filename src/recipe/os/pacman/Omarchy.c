@@ -32,6 +32,7 @@ os_omarchy_prepare ()
 
   recipe_set_created_on   (this, "2026-09-06");
   recipe_set_last_updated (this, "2026-11-06");
+  recipe_set_revision_times (this, 4);
 
   recipe_set_authors (this, 1, "@yayoinoyume");
   recipe_set_contributors (this, 0);
