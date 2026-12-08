@@ -224,7 +224,7 @@ get_TestRootDir_entries_count (void)
 static void
 cleanup_test_root (void)
 {
-  /* Test_Root 由 main() 中的 chsrc_make_tmpdir() 创建；断言失败时不会走到这里，方便保留现场排查。 */
+  /* Test_Root 由 main() 中的 chsrc_create_temp_dir() 创建；断言失败时不会走到这里，方便保留现场排查。 */
   char *cleanup = xy_strcat (3, "rm -rf -- \"", Test_Root, "\"");
   assert (0 == system (cleanup));
   free (cleanup);
@@ -907,7 +907,7 @@ int
 main (void)
 {
   char *tmp_err = NULL;
-  Test_Root = chsrc_make_tmpdir ("chsrc_tx_files_update", &tmp_err);
+  Test_Root = chsrc_create_temp_dir ("chsrc_tx_files_update", &tmp_err);
   assert (NULL != Test_Root && NULL == tmp_err);
 #ifndef XY_Build_For_Windows
   assert (0 == setenv ("HOME", Test_Root, 1));

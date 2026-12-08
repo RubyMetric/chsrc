@@ -24,7 +24,7 @@
 static void
 test_must_file_failure (const char *operation)
 {
-  char *root = chsrc_make_tmpdir ("must-file", NULL);
+  char *root = chsrc_create_temp_dir ("must-file", NULL);
   assert (root);
   char *path = xy_path_join (root, "config");
   assert (chsrc_overwrite_file ("original", path));
@@ -124,7 +124,7 @@ test_file_operation_logs (void)
   for (int english = 0; english <= 1; english++)
     {
       ProgMode.EnglishMode = english;
-      char *root = chsrc_make_tmpdir ("file-logs", NULL);
+      char *root = chsrc_create_temp_dir ("file-logs", NULL);
       assert (root);
       char *dir = xy_path_join (root, "parent/nested");
       char *path = xy_path_join (dir, "config");
@@ -205,7 +205,7 @@ static void
 test_file_io (void)
 {
   char *err = NULL;
-  char *root = chsrc_make_tmpdir ("file-io", &err);
+  char *root = chsrc_create_temp_dir ("file-io", &err);
   assert (root && !err);
 #ifdef XY_Build_For_Windows
   char *dir = xy_path_join (root, "quoted ' & directory");
@@ -321,7 +321,7 @@ test_file_helpers (void)
   char *tmpfile_ext = ".txt";
   char *tmpfile = "";
 
-  FILE *tmp = chsrc_make_tmpfile (tmpfile_name, tmpfile_ext, true, &tmpfile);
+  FILE *tmp = chsrc_create_temp_file (tmpfile_name, tmpfile_ext, true, &tmpfile);
   fwrite (tmpfile_content, sizeof (char), strlen (tmpfile_content), tmp);
   fclose (tmp);
 

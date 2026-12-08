@@ -10,7 +10,7 @@
  *               | @NewbieXvwu
  *               |
  * Created On    : <2026-12-05>
- * Last Modified : <2026-12-07>
+ * Last Modified : <2026-12-08>
  *
  * chsrc file and directory operations
  * ------------------------------------------------------------*/
@@ -149,7 +149,7 @@ _chsrc_random_hex_string (size_t nbytes)
  * @return 返回一个 FILE*，调用者需要关闭该文件
  */
 FILE *
-chsrc_make_tmpfile (const char *filename, const char *postfix, bool loud, char **tmpfilepath)
+chsrc_create_temp_file (const char *filename, const char *postfix, bool loud, char **tmpfilepath)
 {
   char *tmpfile = NULL;
   FILE *f = NULL;
@@ -161,7 +161,7 @@ chsrc_make_tmpfile (const char *filename, const char *postfix, bool loud, char *
    * GetTempFileNameW() 不支持指定后缀；若先创建、删除再用目标后缀重建，
    * 删除和重新创建之间会产生竞态。因此这里直接生成随机文件名。
    */
-  /* 与 chsrc_make_tmpdir() 相同：返回值 MAX_PATH + 1 表示缓冲区不足，路径不保证以 NUL 结尾。 */
+  /* 与 chsrc_create_temp_dir() 相同：返回值 MAX_PATH + 1 表示缓冲区不足，路径不保证以 NUL 结尾。 */
   WCHAR temp_dir[MAX_PATH + 2] = {0};
   DWORD temp_dir_len = GetTempPathW (MAX_PATH + 1, temp_dir);
 
@@ -366,7 +366,7 @@ chsrc_make_tmpfile (const char *filename, const char *postfix, bool loud, char *
  * @return 目录路径，调用者需要 free；失败返回 NULL
  */
 char *
-chsrc_make_tmpdir (const char *prefix, char **out_err)
+chsrc_create_temp_dir (const char *prefix, char **out_err)
 {
 #ifdef XY_Build_For_Windows
   /*
@@ -507,7 +507,7 @@ chsrc_run_as_script_file (const char *script_content, const char *filename, cons
     }
 
   char *tmpfile = NULL;
-  FILE *f = chsrc_make_tmpfile (filename, postfix, false, &tmpfile);
+  FILE *f = chsrc_create_temp_file (filename, postfix, false, &tmpfile);
   log_for_file_write (tmpfile, FileWriteOp_Createwrite);
   fwrite (script_content, strlen (script_content), 1, f);
   fclose (f);
