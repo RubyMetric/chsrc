@@ -12,19 +12,19 @@ pl_rust_rustup_prepare (void)
 {
   chef_prep_this_dish (pl_rust_rustup, gsr);
 
-  chef_set_recipe_created_on   (this, "2024-10-02");
-  chef_set_recipe_last_updated (this, "2026-09-06");
+  recipe_set_created_on   (this, "2024-10-02");
+  recipe_set_last_updated (this, "2026-09-06");
 
   recipe_set_authors (this, 1, "@ccmywish");
   recipe_set_contributors (this, 2, "@Yangmoooo", "@Mikachu2333");
 
-  chef_set_scope_cap (this, ProjectScope, ScopeCap_Unable);
-  chef_set_scope_cap (this, UserScope,    ScopeCap_Able_And_Implemented);
-  chef_set_scope_cap (this, SystemScope,  ScopeCap_Unable);
-  chef_set_default_scope (this, UserScope);
+  recipe_set_scope_cap (this, ProjectScope, ScopeCap_Unable);
+  recipe_set_scope_cap (this, UserScope,    ScopeCap_Able_And_Implemented);
+  recipe_set_scope_cap (this, SystemScope,  ScopeCap_Unable);
+  recipe_set_default_scope (this, UserScope);
 
-  chef_deny_english (this);
-  chef_allow_user_define(this);
+  recipe_deny_english (this);
+  recipe_allow_user_define(this);
 
   def_sources_begin()
   {&UpstreamProvider, "https://static.rust-lang.org",                 FeedByPrepare},

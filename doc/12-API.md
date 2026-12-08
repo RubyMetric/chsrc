@@ -7,14 +7,14 @@
  ! Contributors  : @Mikachu2333
  !               |
  ! Created On    : <2026-12-06>
- ! Last Modified : <2026-12-07>
+ ! Last Modified : <2026-12-08>
  ! ---------------------------------------------------------- -->
 
 ## chsrc API
 
 `recipe` 作者可以使用以下这些函数：
 
-1. `src/framework/` 中以 `chsrc_`、`chef_`、`hp_` 开头的所有函数或宏
+1. `src/framework/` 中以 `chsrc_`、`recipe_`、 `chef_`、`hp_` 开头的所有函数或宏
 
 2. `lib/xy.h` 中以 `xy_` 开头的所有函数或宏
 

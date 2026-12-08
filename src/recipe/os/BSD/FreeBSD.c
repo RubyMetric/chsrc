@@ -9,16 +9,16 @@ os_freebsd_prepare ()
 {
   chef_prep_this_dish (os_freebsd, s);
 
-  chef_set_recipe_created_on   (this, "2023-09-03");
-  chef_set_recipe_last_updated (this, "2025-08-10");
+  recipe_set_created_on   (this, "2023-09-03");
+  recipe_set_last_updated (this, "2025-08-10");
 
   recipe_set_authors (this, 2, "@ccmywish", "@G_I_Y");
   recipe_set_contributors (this, 1, "@hezonglun");
 
-  chef_set_os_scope (this);
+  recipe_set_OS_scope (this);
 
-  chef_deny_english(this);
-  chef_deny_user_define(this);
+  recipe_deny_english(this);
+  recipe_deny_user_define(this);
 
 
   // 2023-09-24: 以下三个USTC, NJU, Netease 均维护了 freebsd-pkg freebsd-ports

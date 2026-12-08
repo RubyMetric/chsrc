@@ -9,19 +9,19 @@ pl_julia_prepare ()
 {
   chef_prep_this_dish (pl_julia, gs);
 
-  chef_set_recipe_created_on   (this, "2023-08-31");
-  chef_set_recipe_last_updated (this, "2025-08-22");
+  recipe_set_created_on   (this, "2023-08-31");
+  recipe_set_last_updated (this, "2025-08-22");
 
   recipe_set_authors (this, 1, "@ccmywish");
   recipe_set_contributors (this, 1, "@hezonglun");
 
-  chef_set_scope_cap (this, ProjectScope, ScopeCap_Unknown);
-  chef_set_scope_cap (this, UserScope,    ScopeCap_Able_And_Implemented);
-  chef_set_scope_cap (this, SystemScope,  ScopeCap_Unknown);
-  chef_set_default_scope (this, UserScope);
+  recipe_set_scope_cap (this, ProjectScope, ScopeCap_Unknown);
+  recipe_set_scope_cap (this, UserScope,    ScopeCap_Able_And_Implemented);
+  recipe_set_scope_cap (this, SystemScope,  ScopeCap_Unknown);
+  recipe_set_default_scope (this, UserScope);
 
-  chef_allow_english(this);
-  chef_allow_user_define(this);
+  recipe_allow_english(this);
+  recipe_allow_user_define(this);
 
   def_sources_begin()
   {&UpstreamProvider, "https://pkg.julialang.org", DelegateToUpstream},

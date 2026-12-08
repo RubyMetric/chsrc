@@ -33,13 +33,13 @@ pl_pypi_prepare (void)
 {
   chef_prep_this_sources_only_dish (pl_pypi);
 
-  chef_set_recipe_created_on   (this, "2023-09-03");
-  chef_set_recipe_last_updated (this, "2026-08-01");
+  recipe_set_created_on   (this, "2023-09-03");
+  recipe_set_last_updated (this, "2026-08-01");
 
   recipe_set_authors (this, 2, "@ccmywish", "@happy-game");
   recipe_set_contributors (this, 4, "@ReachForStar", "@Kattos", "@Mikachu2333", "@Yangmoooo");
 
-  chef_allow_user_define(this);
+  recipe_allow_user_define(this);
 
   def_sources_begin()
   {&UpstreamProvider, "https://pypi.org/simple",                       FeedByPrepare},

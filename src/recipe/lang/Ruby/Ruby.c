@@ -16,20 +16,20 @@ pl_ruby_prepare (void)
 {
   chef_prep_this_dish (pl_ruby, gsr);
 
-  chef_set_recipe_created_on   (this, "2023-08-29");
-  chef_set_recipe_last_updated (this, "2026-08-14");
+  recipe_set_created_on   (this, "2023-08-29");
+  recipe_set_last_updated (this, "2026-08-14");
 
   recipe_set_authors (this, 1, "@ccmywish");
   recipe_set_contributors (this, 1, "@BingChunMoLi");
 
   /* 支持 bundler. 不支持 gem */
-  chef_set_scope_cap (this, ProjectScope, ScopeCap_Able_And_Implemented);
-  chef_set_scope_cap (this, UserScope,    ScopeCap_Able_And_Implemented);
-  chef_set_scope_cap (this, SystemScope,  ScopeCap_Unable);
-  chef_set_default_scope (this, UserScope);
+  recipe_set_scope_cap (this, ProjectScope, ScopeCap_Able_And_Implemented);
+  recipe_set_scope_cap (this, UserScope,    ScopeCap_Able_And_Implemented);
+  recipe_set_scope_cap (this, SystemScope,  ScopeCap_Unable);
+  recipe_set_default_scope (this, UserScope);
 
-  chef_allow_english(this);
-  chef_allow_user_define(this);
+  recipe_allow_english(this);
+  recipe_allow_user_define(this);
 
   def_sources_begin()
   {&UpstreamProvider, "https://rubygems.org/",        "https://rubygems.org/gems/nokogiri-1.15.0-java.gem"},

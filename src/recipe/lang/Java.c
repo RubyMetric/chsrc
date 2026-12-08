@@ -9,23 +9,23 @@ pl_java_prepare ()
 {
   chef_prep_this_dish (pl_java, gsr);
 
-  chef_set_recipe_created_on   (this, "2023-08-31");
-  chef_set_recipe_last_updated (this, "2026-11-08");
+  recipe_set_created_on   (this, "2023-08-31");
+  recipe_set_last_updated (this, "2026-11-08");
 
   recipe_set_authors (this, 2, "@BingChunMoLi", "@ccmywish");
   recipe_set_contributors (this, 0);
 
-  chef_set_scope_cap (this, ProjectScope, ScopeCap_Unknown);
-  chef_set_scope_cap (this, UserScope,    ScopeCap_Able_And_Implemented);
-  chef_set_scope_cap (this, SystemScope,  ScopeCap_Able_And_Implemented);
+  recipe_set_scope_cap (this, ProjectScope, ScopeCap_Unknown);
+  recipe_set_scope_cap (this, UserScope,    ScopeCap_Able_And_Implemented);
+  recipe_set_scope_cap (this, SystemScope,  ScopeCap_Able_And_Implemented);
   /**
    * TODO: 当前实现将首先尝试 SystemScope, 若失败则尝试 UserScope
    * 所以并不是真正意义上的某种 Scope，而是两者的叠加，后续考虑强制执行用户所选择的 Scope 以达到用户期待
    */
-  chef_set_default_scope (this, ImplementationDefinedScope);
+  recipe_set_default_scope (this, ImplementationDefinedScope);
 
-  chef_deny_english(this);
-  chef_allow_user_define(this);
+  recipe_deny_english(this);
+  recipe_allow_user_define(this);
 
   // 阿里巴巴开源镜像站需要修改为此才能测速
   // https://github.com/RubyMetric/chsrc/issues/238#issuecomment-3162367686

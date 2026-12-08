@@ -11,21 +11,21 @@ wr_homebrew_prepare ()
 {
   chef_prep_this_dish (wr_homebrew, gs);
 
-  chef_set_recipe_created_on   (this, "2023-09-10");
-  chef_set_recipe_last_updated (this, "2025-09-12");
+  recipe_set_created_on   (this, "2023-09-10");
+  recipe_set_last_updated (this, "2025-09-12");
 
   recipe_set_authors (this, 1, "@ccmywish");
   recipe_set_contributors (this, 1, "@Word2VecT");
 
-  chef_set_scope_cap (this, ProjectScope, ScopeCap_Unable);
-  chef_set_scope_cap (this, UserScope,    ScopeCap_Able_And_Implemented);
-  chef_set_scope_cap (this, SystemScope,  ScopeCap_Unable);
-  chef_set_default_scope (this, UserScope);
+  recipe_set_scope_cap (this, ProjectScope, ScopeCap_Unable);
+  recipe_set_scope_cap (this, UserScope,    ScopeCap_Able_And_Implemented);
+  recipe_set_scope_cap (this, SystemScope,  ScopeCap_Unable);
+  recipe_set_default_scope (this, UserScope);
 
-  chef_allow_english(this);
-  chef_deny_user_define(this);
+  recipe_allow_english(this);
+  recipe_deny_user_define(this);
 
-  chef_set_note (this, "该换源通过写入环境变量实现，若多次换源，请手动清理profile文件",
+  recipe_set_note (this, "该换源通过写入环境变量实现，若多次换源，请手动清理profile文件",
                        "This source switching is implemented by writing environment variables. If switching sources multiple times, please manually clean the profile file");
 
   def_sources_begin()

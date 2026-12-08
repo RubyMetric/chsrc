@@ -61,8 +61,8 @@ void
   // op 可以为 NOOP|s|sr|gsr|gs, 代表支持 Get Set Reset 三种操作
   chef_prep_this_dish (<category>_<dish>, op);
 
-  chef_set_recipe_created_on   (this, "2024-08-09"); // 文件创建日期
-  chef_set_recipe_last_updated (this, "2025-08-12"); // 文件最后一次更新日期
+  recipe_set_created_on   (this, "2024-08-09"); // 文件创建日期
+  recipe_set_last_updated (this, "2025-08-12"); // 文件最后一次更新日期
 
   recipe_set_authors (this, 2, "@ccmywish", "@nilnull");  // recipe 主要作者
   // 做了贡献？将自己的信息加在这里！
@@ -70,18 +70,18 @@ void
 
   /* 可选枚举: ScopeCap_Unknown | ScopeCap_Unable | ScopeCap_Able_But_Not_Implemented
    *           ScopeCap_Able_But_Just_Docs | ScopeCap_Able_And_Implemented */
-  chef_set_scope_cap (this, ProjectScope, ScopeCap_Able_And_Implemented);
-  chef_set_scope_cap (this, UserScope,    ScopeCap_Able_But_Not_Implemented);
-  chef_set_scope_cap (this, SystemScope,  ScopeCap_Unable);
-  chef_set_default_scope (this, UserScope);
+  recipe_set_scope_cap (this, ProjectScope, ScopeCap_Able_And_Implemented);
+  recipe_set_scope_cap (this, UserScope,    ScopeCap_Able_But_Not_Implemented);
+  recipe_set_scope_cap (this, SystemScope,  ScopeCap_Unable);
+  recipe_set_default_scope (this, UserScope);
 
-  // chef_allow_english(this); // 项目是否支持英文
-  chef_deny_english(this);
+  // recipe_allow_english(this); // 项目是否支持英文
+  recipe_deny_english(this);
 
-  // chef_allow_user_define(this); // 是否支持用户自定义镜像源
-  chef_deny_user_define(this);
+  // recipe_allow_user_define(this); // 是否支持用户自定义镜像源
+  recipe_deny_user_define(this);
 
-  chef_set_note ("中文备注说明...", "English note...");
+  recipe_set_note ("中文备注说明...", "English note...");
 
   def_sources_begin()
   {&UpstreamProvider, "上游默认源链接, 若维护者暂时未知, 可填NULL, 这个主要用于reset", DelegateToUpstream}

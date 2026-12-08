@@ -9,16 +9,16 @@ os_linuxmint_prepare ()
 {
   chef_prep_this_dish (os_linuxmint, gs);
 
-  chef_set_recipe_created_on   (this, "2023-09-29");
-  chef_set_recipe_last_updated (this, "2025-08-10");
+  recipe_set_created_on   (this, "2023-09-29");
+  recipe_set_last_updated (this, "2025-08-10");
 
   recipe_set_authors (this, 1, "@ccmywish");
   recipe_set_contributors (this, 1, "@happy-game");
 
-  chef_set_os_scope (this);
+  recipe_set_OS_scope (this);
 
-  chef_deny_english(this);
-  chef_allow_user_define(this);
+  recipe_deny_english(this);
+  recipe_allow_user_define(this);
 
 
   /* @note 实际上镜像站里的内容和Ubuntu的不太一样 */

@@ -9,19 +9,19 @@ pl_uv_pypi_index_prepare (void)
 {
   chef_prep_this_dish (pl_uv_pypi_index, gsr);
 
-  chef_set_recipe_created_on   (this, "2024-12-11");
-  chef_set_recipe_last_updated (this, "2026-08-19");
+  recipe_set_created_on   (this, "2024-12-11");
+  recipe_set_last_updated (this, "2026-08-19");
 
   recipe_set_authors (this, 3, "@happy-game", "@LinRanAstra", "@Mikachu2333");
   recipe_set_contributors (this, 2, "@ccmywish", "@Kattos");
 
-  chef_set_scope_cap (this, ProjectScope, ScopeCap_Able_And_Implemented);
-  chef_set_scope_cap (this, UserScope,    ScopeCap_Able_And_Implemented);
-  chef_set_scope_cap (this, SystemScope,  ScopeCap_Able_But_Not_Implemented);
-  chef_set_default_scope (this, UserScope);
+  recipe_set_scope_cap (this, ProjectScope, ScopeCap_Able_And_Implemented);
+  recipe_set_scope_cap (this, UserScope,    ScopeCap_Able_And_Implemented);
+  recipe_set_scope_cap (this, SystemScope,  ScopeCap_Able_But_Not_Implemented);
+  recipe_set_default_scope (this, UserScope);
 
-  chef_allow_english(this);
-  chef_allow_user_define(this);
+  recipe_allow_english(this);
+  recipe_allow_user_define(this);
 
   chef_use_other_dish_sources (this, &pl_pypi_dish);
 }

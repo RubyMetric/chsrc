@@ -25,19 +25,19 @@ pl_uv_python_build_prepare (void)
 {
   chef_prep_this_dish (pl_uv_python_build, gsr);
 
-  chef_set_recipe_created_on   (this, "2026-08-02");
-  chef_set_recipe_last_updated (this, "2026-08-19");
+  recipe_set_created_on   (this, "2026-08-02");
+  recipe_set_last_updated (this, "2026-08-19");
 
   recipe_set_authors (this, 2, "@Mikachu2333", "@ccmywish");
   recipe_set_contributors (this, 0);
 
-  chef_set_scope_cap (this, ProjectScope, ScopeCap_Able_And_Implemented);
-  chef_set_scope_cap (this, UserScope,    ScopeCap_Able_And_Implemented);
-  chef_set_scope_cap (this, SystemScope,  ScopeCap_Able_But_Not_Implemented);
-  chef_set_default_scope (this, UserScope);
+  recipe_set_scope_cap (this, ProjectScope, ScopeCap_Able_And_Implemented);
+  recipe_set_scope_cap (this, UserScope,    ScopeCap_Able_And_Implemented);
+  recipe_set_scope_cap (this, SystemScope,  ScopeCap_Able_But_Not_Implemented);
+  recipe_set_default_scope (this, UserScope);
 
-  chef_deny_english (this);
-  chef_allow_user_define (this);
+  recipe_deny_english (this);
+  recipe_allow_user_define (this);
 
   def_sources_begin ()
   {&UpstreamProvider, "https://github.com/astral-sh/python-build-standalone/releases/download",       DelegateToUpstream},

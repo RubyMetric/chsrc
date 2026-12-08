@@ -9,19 +9,19 @@ pl_perl_prepare ()
 {
   chef_prep_this_dish (pl_perl, gs);
 
-  chef_set_recipe_created_on   (this, "2023-09-31");
-  chef_set_recipe_last_updated (this, "2026-09-06");
+  recipe_set_created_on   (this, "2023-09-31");
+  recipe_set_last_updated (this, "2026-09-06");
 
   recipe_set_authors    (this, 1, "@ccmywish");
   recipe_set_contributors (this, 2, "@hezonglun", "@Mikachu2333");
 
-  chef_set_scope_cap (this, ProjectScope, ScopeCap_Unknown);
-  chef_set_scope_cap (this, UserScope,    ScopeCap_Able_And_Implemented);
-  chef_set_scope_cap (this, SystemScope,  ScopeCap_Unknown);
-  chef_set_default_scope (this, UserScope);
+  recipe_set_scope_cap (this, ProjectScope, ScopeCap_Unknown);
+  recipe_set_scope_cap (this, UserScope,    ScopeCap_Able_And_Implemented);
+  recipe_set_scope_cap (this, SystemScope,  ScopeCap_Unknown);
+  recipe_set_default_scope (this, UserScope);
 
-  chef_deny_english    (this);
-  chef_allow_user_define (this);
+  recipe_deny_english    (this);
+  recipe_allow_user_define (this);
 
   def_sources_begin()
   {&UpstreamProvider, "https://www.cpan.org/",                      FeedByPrepare},

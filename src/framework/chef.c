@@ -319,14 +319,14 @@ chef_use_other_dish_sources (Target *this, Target *other)
 
 
 void
-chef_allow_english (Target *dish)
+recipe_allow_english (Target *dish)
 {
   xy_cant_be_null (dish);
   dish->can_english = true;
 }
 
 void
-chef_deny_english (Target *dish)
+recipe_deny_english (Target *dish)
 {
   xy_cant_be_null (dish);
   dish->can_english = false;
@@ -337,7 +337,7 @@ chef_deny_english (Target *dish)
  * @brief 设置该 dish 的作用域能力
  */
 void
-chef_set_scope_cap (Target *dish, Scope scope, ScopeCapability cap)
+recipe_set_scope_cap (Target *dish, Scope scope, ScopeCapability cap)
 {
   xy_cant_be_null (dish);
 
@@ -364,10 +364,10 @@ chef_set_scope_cap (Target *dish, Scope scope, ScopeCapability cap)
 /**
  * @brief 设置该 dish 的默认作用域
  *
- * @note 该函数必须在 chef_set_scope_cap() 之后调用，以确保默认作用域的能力已经被明确了
+ * @note 该函数必须在 recipe_set_scope_cap() 之后调用，以确保默认作用域的能力已经被明确了
  */
 void
-chef_set_default_scope (Target *dish, Scope scope)
+recipe_set_default_scope (Target *dish, Scope scope)
 {
   xy_cant_be_null (dish);
   dish->default_scope = scope;
@@ -402,21 +402,21 @@ chef_set_default_scope (Target *dish, Scope scope)
  * @brief 由于操作系统相关的 dish 换源都是系统级，所以 scope 都是固定的，我们提供此快捷函数来设置
  */
 void
-chef_set_os_scope (Target *dish)
+recipe_set_OS_scope (Target *dish)
 {
   xy_cant_be_null (dish);
 
-  chef_set_scope_cap (dish, ProjectScope, ScopeCap_Unable);
-  chef_set_scope_cap (dish, UserScope,    ScopeCap_Unable);
-  chef_set_scope_cap (dish, SystemScope,  ScopeCap_Able_And_Implemented);
+  recipe_set_scope_cap (dish, ProjectScope, ScopeCap_Unable);
+  recipe_set_scope_cap (dish, UserScope,    ScopeCap_Unable);
+  recipe_set_scope_cap (dish, SystemScope,  ScopeCap_Able_And_Implemented);
 
-  chef_set_default_scope (dish, SystemScope);
+  recipe_set_default_scope (dish, SystemScope);
 }
 
 
 
 void
-chef_allow_user_define (Target *dish)
+recipe_allow_user_define (Target *dish)
 {
   xy_cant_be_null (dish);
 
@@ -425,7 +425,7 @@ chef_allow_user_define (Target *dish)
 }
 
 void
-chef_deny_user_define (Target *dish)
+recipe_deny_user_define (Target *dish)
 {
   xy_cant_be_null (dish);
 
@@ -436,7 +436,7 @@ chef_deny_user_define (Target *dish)
 
 
 void
-chef_set_note (Target *dish, const char *note_zh, const char *note_en)
+recipe_set_note (Target *dish, const char *note_zh, const char *note_en)
 {
   xy_cant_be_null (dish);
 
@@ -547,7 +547,7 @@ chef_set_sub_dishes (Target *dish, uint32_t count, ...)
 
 
 void
-chef_set_recipe_created_on (Target *dish, char *date)
+recipe_set_created_on (Target *dish, char *date)
 {
   xy_cant_be_null (dish);
   xy_cant_be_null (date);
@@ -557,7 +557,7 @@ chef_set_recipe_created_on (Target *dish, char *date)
 
 
 void
-chef_set_recipe_last_updated (Target *dish, char *date)
+recipe_set_last_updated (Target *dish, char *date)
 {
   xy_cant_be_null (dish);
   xy_cant_be_null (date);

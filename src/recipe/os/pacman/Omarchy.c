@@ -32,17 +32,17 @@ os_omarchy_prepare ()
 {
   chef_prep_this_dish (os_omarchy, gsr);
 
-  chef_set_recipe_created_on   (this, "2026-09-06");
-  chef_set_recipe_last_updated (this, "2026-11-06");
+  recipe_set_created_on   (this, "2026-09-06");
+  recipe_set_last_updated (this, "2026-11-06");
 
   recipe_set_authors (this, 1, "@yayoinoyume");
   recipe_set_contributors (this, 0);
 
-  chef_set_os_scope (this);
-  chef_deny_english(this);
-  chef_allow_user_define(this);
+  recipe_set_OS_scope (this);
+  recipe_deny_english(this);
+  recipe_allow_user_define(this);
 
-  chef_set_note (this,
+  recipe_set_note (this,
     "仅更换 OPR 源；Arch 主仓库请勿使用 chsrc set arch。"
     "Omarchy 4.5+ 中国区 Arch 镜像：将 /etc/omarchy/region 写为 cn，再运行 omarchy-refresh-pacman；它会覆盖本菜品设置，之后重跑 chsrc set omarchy omarchycn 即可。"
     "不带镜像站参数执行 chsrc set omarchy 会选用阿里云中国镜像。",

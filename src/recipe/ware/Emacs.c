@@ -16,21 +16,21 @@ wr_emacs_prepare ()
 {
   chef_prep_this_dish (wr_emacs, s);
 
-  chef_set_recipe_created_on   (this, "2023-10-10");
-  chef_set_recipe_last_updated (this, "2025-08-09");
+  recipe_set_created_on   (this, "2023-10-10");
+  recipe_set_last_updated (this, "2025-08-09");
 
   recipe_set_authors (this, 1, "@ccmywish");
   recipe_set_contributors (this, 0);
 
-  chef_set_scope_cap (this, ProjectScope, ScopeCap_Unable);
-  chef_set_scope_cap (this, UserScope,    ScopeCap_Able_And_Implemented);
-  chef_set_scope_cap (this, SystemScope,  ScopeCap_Unable);
-  chef_set_default_scope (this, UserScope);
+  recipe_set_scope_cap (this, ProjectScope, ScopeCap_Unable);
+  recipe_set_scope_cap (this, UserScope,    ScopeCap_Able_And_Implemented);
+  recipe_set_scope_cap (this, SystemScope,  ScopeCap_Unable);
+  recipe_set_default_scope (this, UserScope);
 
-  chef_deny_english(this);
-  chef_allow_user_define(this);
+  recipe_deny_english(this);
+  recipe_allow_user_define(this);
 
-  chef_set_note (this, "Emacs用户往往只需要一次性换源，只会极少次调用 chsrc，我们只给用户提供文档",
+  recipe_set_note (this, "Emacs用户往往只需要一次性换源，只会极少次调用 chsrc，我们只给用户提供文档",
                        "Emacs users typically only need to switch sources once and rarely call chsrc, so we only provide documentation to users");
 
   def_sources_begin()

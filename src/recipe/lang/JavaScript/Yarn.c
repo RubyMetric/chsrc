@@ -9,19 +9,19 @@ pl_yarn_prepare (void)
 {
   chef_prep_this_dish (pl_yarn, gsr);
 
-  chef_set_recipe_created_on   (this, "2023-09-09");
-  chef_set_recipe_last_updated (this, "2025-07-11");
+  recipe_set_created_on   (this, "2023-09-09");
+  recipe_set_last_updated (this, "2025-07-11");
 
   recipe_set_authors (this, 1, "@ccmywish");
   recipe_set_contributors (this, 1, "@MrWillCom");
 
-  chef_set_scope_cap (this, ProjectScope, ScopeCap_Able_And_Implemented);
-  chef_set_scope_cap (this, UserScope,    ScopeCap_Able_And_Implemented);
-  chef_set_scope_cap (this, SystemScope,  ScopeCap_Unable);
-  chef_set_default_scope (this, UserScope);
+  recipe_set_scope_cap (this, ProjectScope, ScopeCap_Able_And_Implemented);
+  recipe_set_scope_cap (this, UserScope,    ScopeCap_Able_And_Implemented);
+  recipe_set_scope_cap (this, SystemScope,  ScopeCap_Unable);
+  recipe_set_default_scope (this, UserScope);
 
-  chef_allow_english(this);
-  chef_allow_user_define(this);
+  recipe_allow_english(this);
+  recipe_allow_user_define(this);
 
   chef_use_other_dish_sources (this, &pl_npm_dish);
 }

@@ -9,19 +9,19 @@ pl_rust_cargo_prepare (void)
 {
   chef_prep_this_dish (pl_rust_cargo, gsr);
 
-  chef_set_recipe_created_on   (this, "2023-08-30");
-  chef_set_recipe_last_updated (this, "2026-12-03");
+  recipe_set_created_on   (this, "2023-08-30");
+  recipe_set_last_updated (this, "2026-12-03");
 
   recipe_set_authors (this, 2, "@Mikachu2333", "@ccmywish");
   recipe_set_contributors (this, 3, "@happy-game", "@AnonTokio", "@Yangmoooo");
 
-  chef_set_scope_cap (this, ProjectScope, ScopeCap_Able_But_Not_Implemented);
-  chef_set_scope_cap (this, UserScope,    ScopeCap_Able_And_Implemented);
-  chef_set_scope_cap (this, SystemScope,  ScopeCap_Unable);
-  chef_set_default_scope (this, UserScope);
+  recipe_set_scope_cap (this, ProjectScope, ScopeCap_Able_But_Not_Implemented);
+  recipe_set_scope_cap (this, UserScope,    ScopeCap_Able_And_Implemented);
+  recipe_set_scope_cap (this, SystemScope,  ScopeCap_Unable);
+  recipe_set_default_scope (this, UserScope);
 
-  chef_deny_english (this);
-  chef_allow_user_define (this);
+  recipe_deny_english (this);
+  recipe_allow_user_define (this);
 
 
   // 以下都支持稀疏索引，我们换源时都将默认添加 `sparse+`。链接末尾的 `/` 不能缺少
