@@ -12,8 +12,8 @@ pl_rust_cargo_prepare (void)
   chef_set_recipe_created_on   (this, "2023-08-30");
   chef_set_recipe_last_updated (this, "2026-12-03");
 
-  chef_set_chefs (this, 2, "@Mikachu2333", "@ccmywish");
-  chef_set_sauciers (this, 3, "@happy-game", "@AnonTokio", "@Yangmoooo");
+  recipe_set_authors (this, 2, "@Mikachu2333", "@ccmywish");
+  recipe_set_contributors (this, 3, "@happy-game", "@AnonTokio", "@Yangmoooo");
 
   chef_set_scope_cap (this, ProjectScope, ScopeCap_Able_But_Not_Implemented);
   chef_set_scope_cap (this, UserScope,    ScopeCap_Able_And_Implemented);

@@ -12,8 +12,8 @@ pl_nvm_prepare (void)
   chef_set_recipe_created_on   (this, "2024-09-23");
   chef_set_recipe_last_updated (this, "2025-06-19");
 
-  chef_set_chefs (this, 1, "@ccmywish");
-  chef_set_sauciers (this, 0);
+  recipe_set_authors (this, 1, "@ccmywish");
+  recipe_set_contributors (this, 0);
 
   chef_set_scope_cap (this, ProjectScope, ScopeCap_Unknown);
   chef_set_scope_cap (this, UserScope,    ScopeCap_Able_And_Implemented);

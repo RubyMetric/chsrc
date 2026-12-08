@@ -64,9 +64,9 @@ void
   chef_set_recipe_created_on   (this, "2024-08-09"); // 文件创建日期
   chef_set_recipe_last_updated (this, "2025-08-12"); // 文件最后一次更新日期
 
-  chef_set_chefs (this, 2, "@ccmywish", "@nilnull");  // recipe 主要作者
+  recipe_set_authors (this, 2, "@ccmywish", "@nilnull");  // recipe 主要作者
   // 做了贡献？将自己的信息加在这里！
-  chef_set_sauciers (this, 2, "@nulnone", "@someone");
+  recipe_set_contributors (this, 2, "@nulnone", "@someone");
 
   /* 可选枚举: ScopeCap_Unknown | ScopeCap_Unable | ScopeCap_Able_But_Not_Implemented
    *           ScopeCap_Able_But_Just_Docs | ScopeCap_Able_And_Implemented */

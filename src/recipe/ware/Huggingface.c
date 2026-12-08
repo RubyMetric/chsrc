@@ -14,8 +14,8 @@ wr_huggingface_cli_prepare ()
   chef_set_recipe_created_on   (this, "2026-10-26");
   chef_set_recipe_last_updated (this, "2026-10-28");
 
-  chef_set_chefs (this, 1, "@Mikachu2333");
-  chef_set_sauciers (this, 1, "@Mikachu2333");
+  recipe_set_authors (this, 1, "@Mikachu2333");
+  recipe_set_contributors (this, 1, "@Mikachu2333");
 
   chef_set_scope_cap (this, ProjectScope, ScopeCap_Unable);
   chef_set_scope_cap (this, UserScope,    ScopeCap_Able_And_Implemented);

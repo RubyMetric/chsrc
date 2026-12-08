@@ -12,8 +12,8 @@ os_kali_prepare ()
   chef_set_recipe_created_on   (this, "2023-09-29");
   chef_set_recipe_last_updated (this, "2026-12-05");
 
-  chef_set_chefs (this, 1, "@G_I_Y");
-  chef_set_sauciers (this, 3, "@Yangmoooo", "@happy-game", "@ccmywish");
+  recipe_set_authors (this, 1, "@G_I_Y");
+  recipe_set_contributors (this, 3, "@Yangmoooo", "@happy-game", "@ccmywish");
 
   chef_set_os_scope (this);
 

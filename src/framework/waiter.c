@@ -606,7 +606,7 @@ find_dish (const char *input)
    *
    * 等命令不需要 dish 时，就不需要注册贡献者信息，加快执行速度
    */
-  chsrc_register_chefs_and_sauciers ();
+  chsrc_register_all_contributors ();
 
   Target *dish = NULL;
 

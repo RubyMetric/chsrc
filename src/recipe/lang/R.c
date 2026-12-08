@@ -12,8 +12,8 @@ pl_r_prepare ()
   chef_set_recipe_created_on   (this, "2023-09-21");
   chef_set_recipe_last_updated (this, "2025-08-21");
 
-  chef_set_chefs (this, 1, "@ccmywish");
-  chef_set_sauciers (this, 1, "@hezonglun");
+  recipe_set_authors (this, 1, "@ccmywish");
+  recipe_set_contributors (this, 1, "@hezonglun");
 
   chef_set_scope_cap (this, ProjectScope, ScopeCap_Unknown);
   chef_set_scope_cap (this, UserScope,    ScopeCap_Able_And_Implemented);

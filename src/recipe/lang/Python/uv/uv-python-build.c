@@ -28,8 +28,8 @@ pl_uv_python_build_prepare (void)
   chef_set_recipe_created_on   (this, "2026-08-02");
   chef_set_recipe_last_updated (this, "2026-08-19");
 
-  chef_set_chefs (this, 2, "@Mikachu2333", "@ccmywish");
-  chef_set_sauciers (this, 0);
+  recipe_set_authors (this, 2, "@Mikachu2333", "@ccmywish");
+  recipe_set_contributors (this, 0);
 
   chef_set_scope_cap (this, ProjectScope, ScopeCap_Able_And_Implemented);
   chef_set_scope_cap (this, UserScope,    ScopeCap_Able_And_Implemented);

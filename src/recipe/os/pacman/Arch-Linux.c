@@ -18,8 +18,8 @@ os_arch_prepare ()
   chef_set_recipe_created_on   (this, "2023-09-05");
   chef_set_recipe_last_updated (this, "2026-09-07");
 
-  chef_set_chefs (this, 3, "@yayoinoyume", "@ccmywish", "@G_I_Y");
-  chef_set_sauciers (this, 2, "@happy-game", "@Young-Lord");
+  recipe_set_authors (this, 3, "@yayoinoyume", "@ccmywish", "@G_I_Y");
+  recipe_set_contributors (this, 2, "@happy-game", "@Young-Lord");
 
   chef_set_os_scope (this);
   chef_deny_english(this);
@@ -129,8 +129,8 @@ os_archlinuxcn_prepare ()
   chef_set_recipe_created_on   (this, "2023-09-05");
   chef_set_recipe_last_updated (this, "2025-09-12");
 
-  chef_set_chefs (this, 2, "@ccmywish", "@G_I_Y");
-  chef_set_sauciers (this, 2, "@happy-game", "@Young-Lord");
+  recipe_set_authors (this, 2, "@ccmywish", "@G_I_Y");
+  recipe_set_contributors (this, 2, "@happy-game", "@Young-Lord");
 
   chef_set_os_scope (this);
   chef_deny_english(this);

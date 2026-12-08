@@ -46,7 +46,7 @@
 
 
 void
-chsrc_register_chefs_and_sauciers ()
+chsrc_register_all_contributors ()
 {
   /* 项目创建者 */
   chef_register_contributor ("@ccmywish",       "曾奥然",          "ccmywish@qq.com",                NULL);

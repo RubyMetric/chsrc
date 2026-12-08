@@ -12,8 +12,8 @@ os_ros_prepare ()
   chef_set_recipe_created_on   (this, "2023-09-03");
   chef_set_recipe_last_updated (this, "2025-08-10");
 
-  chef_set_chefs (this, 1, "@G_I_Y");
-  chef_set_sauciers (this, 2, "@ccmywish", "@zouri");
+  recipe_set_authors (this, 1, "@G_I_Y");
+  recipe_set_contributors (this, 2, "@ccmywish", "@zouri");
 
   chef_set_os_scope (this);
 

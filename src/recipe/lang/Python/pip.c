@@ -12,8 +12,8 @@ pl_pip_prepare (void)
   chef_set_recipe_created_on   (this, "2023-09-03");
   chef_set_recipe_last_updated (this, "2026-08-12");
 
-  chef_set_chefs (this, 1, "@ccmywish");
-  chef_set_sauciers (this, 1, "@happy-game");
+  recipe_set_authors (this, 1, "@ccmywish");
+  recipe_set_contributors (this, 1, "@happy-game");
 
   chef_set_scope_cap (this, ProjectScope, ScopeCap_Unable);
   chef_set_scope_cap (this, UserScope,    ScopeCap_Able_And_Implemented);

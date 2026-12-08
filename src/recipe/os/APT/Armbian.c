@@ -12,8 +12,8 @@ os_armbian_prepare ()
   chef_set_recipe_created_on   (this, "2024-06-14");
   chef_set_recipe_last_updated (this, "2025-08-10");
 
-  chef_set_chefs (this, 1, "@livelycode36");
-  chef_set_sauciers (this, 2, "@ccmywish", "@Yangmoooo");
+  recipe_set_authors (this, 1, "@livelycode36");
+  recipe_set_contributors (this, 2, "@ccmywish", "@Yangmoooo");
 
   chef_set_os_scope (this);
 

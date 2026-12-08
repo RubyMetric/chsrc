@@ -36,8 +36,8 @@ pl_pypi_prepare (void)
   chef_set_recipe_created_on   (this, "2023-09-03");
   chef_set_recipe_last_updated (this, "2026-08-01");
 
-  chef_set_chefs (this, 2, "@ccmywish", "@happy-game");
-  chef_set_sauciers (this, 4, "@ReachForStar", "@Kattos", "@Mikachu2333", "@Yangmoooo");
+  recipe_set_authors (this, 2, "@ccmywish", "@happy-game");
+  recipe_set_contributors (this, 4, "@ReachForStar", "@Kattos", "@Mikachu2333", "@Yangmoooo");
 
   chef_allow_user_define(this);
 

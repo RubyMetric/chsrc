@@ -13,8 +13,8 @@ os_ubuntu_prepare ()
   chef_set_recipe_created_on   (this, "2023-08-30");
   chef_set_recipe_last_updated (this, "2026-06-26");
 
-  chef_set_chefs (this, 2, "@ccmywish", "@G_I_Y");
-  chef_set_sauciers (this, 3, "@XUANJI233", "@usernameisnull", "@wcbing");
+  recipe_set_authors (this, 2, "@ccmywish", "@G_I_Y");
+  recipe_set_contributors (this, 3, "@XUANJI233", "@usernameisnull", "@wcbing");
 
   chef_set_os_scope (this);
 

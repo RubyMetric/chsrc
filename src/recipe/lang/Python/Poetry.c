@@ -12,8 +12,8 @@ pl_poetry_prepare (void)
   chef_set_recipe_created_on   (this, "2024-08-08");
   chef_set_recipe_last_updated (this, "2025-07-11");
 
-  chef_set_chefs (this, 1, "@ccmywish");
-  chef_set_sauciers (this, 0);
+  recipe_set_authors (this, 1, "@ccmywish");
+  recipe_set_contributors (this, 0);
 
   /* Poetry 仅支持项目级换源 */
   chef_set_scope_cap (this, ProjectScope, ScopeCap_Able_And_Implemented);

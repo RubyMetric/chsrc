@@ -35,8 +35,8 @@ os_omarchy_prepare ()
   chef_set_recipe_created_on   (this, "2026-09-06");
   chef_set_recipe_last_updated (this, "2026-11-06");
 
-  chef_set_chefs (this, 1, "@yayoinoyume");
-  chef_set_sauciers (this, 0);
+  recipe_set_authors (this, 1, "@yayoinoyume");
+  recipe_set_contributors (this, 0);
 
   chef_set_os_scope (this);
   chef_deny_english(this);

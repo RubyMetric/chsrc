@@ -12,8 +12,8 @@ pl_haskell_prepare ()
   chef_set_recipe_created_on   (this, "2023-09-10");
   chef_set_recipe_last_updated (this, "2026-11-08");
 
-  chef_set_chefs (this, 1, "@ccmywish");
-  chef_set_sauciers (this, 2, "@hezonglun", "@Mikachu2333");
+  recipe_set_authors (this, 1, "@ccmywish");
+  recipe_set_contributors (this, 2, "@hezonglun", "@Mikachu2333");
 
 
   chef_set_scope_cap (this, ProjectScope, ScopeCap_Unknown);

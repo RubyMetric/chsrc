@@ -6,7 +6,7 @@
  * Contributors  : @BingChunMoLi
  *               | @Mikachu2333
  * Created On    : <2025-08-09>
- * Last Modified : <2026-10-28>
+ * Last Modified : <2026-12-08>
  *
  * 本文件的函数能够帮助 chefs 为一个 dish 定义 recipe
  * ------------------------------------------------------------*/
@@ -114,7 +114,7 @@ chef_debug_contributor (Contributor *contributor)
 
 
 /**
- * @brief 登记所有贡献者
+ * @brief 登记贡献者
  *
  * @param     id       贡献者 ID，这个ID最好是GitHub用户名，但也可以不是，只需要在 chsrc 内部进行区分即可
  * @param display_name 如果没有提供该参数，则使用 name
@@ -472,7 +472,7 @@ chef_verify_contributor (const char *id)
  * @brief 设置 Chefs (recipe 主要作者)
  */
 void
-chef_set_chefs (Target *dish, size_t count, ...)
+recipe_set_authors (Target *dish, size_t count, ...)
 {
   xy_cant_be_null (dish);
 
@@ -497,7 +497,7 @@ chef_set_chefs (Target *dish, size_t count, ...)
 }
 
 void
-chef_set_sauciers (Target *dish, uint32_t count, ...)
+recipe_set_contributors (Target *dish, uint32_t count, ...)
 {
   xy_cant_be_null (dish);
 
