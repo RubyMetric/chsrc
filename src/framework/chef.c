@@ -60,7 +60,7 @@
 
 
 void
-chef_debug_target (Target *target)
+chsrc_debug_target (Target *target)
 {
 #ifdef XY_DEBUG
   if (!target)
@@ -95,7 +95,7 @@ chef_debug_target (Target *target)
 
 
 void
-chef_debug_contributor (Contributor *contributor)
+chsrc_debug_contributor (Contributor *contributor)
 {
 #ifdef XY_DEBUG
   if (!contributor)
@@ -120,7 +120,7 @@ chef_debug_contributor (Contributor *contributor)
  * @param display_name 如果没有提供该参数，则使用 name
  */
 void
-chef_register_contributor (char *id, char *name, char *email, char *display_name)
+chsrc_register_contributor (char *id, char *name, char *email, char *display_name)
 {
   if (!id || !name || !email)
     xy_unreached();
@@ -299,7 +299,7 @@ chef_set_rest_smURL_with_postfix (Target *target, char *postfix)
 
 
 void
-chef_use_other_target_sources (Target *this, Target *other)
+target_use_other_target_sources (Target *this, Target *other)
 {
   if (!other->prepared)
     {
@@ -307,7 +307,7 @@ chef_use_other_target_sources (Target *this, Target *other)
         other->preparefn();
       else
         {
-          chef_debug_target (other);
+          chsrc_debug_target (other);
           chsrc_breakdown ("`other` 未定义 _prepare() !");
         }
     }
@@ -452,7 +452,7 @@ recipe_set_note (Target *target, const char *note_zh, const char *note_en)
  * @brief 验证该 `id` 所指的贡献者确有其人
  */
 Contributor *
-chef_verify_contributor (const char *id)
+chsrc_verify_contributor (const char *id)
 {
   xy_cant_be_null (id);
 
@@ -490,7 +490,7 @@ recipe_set_authors (Target *target, size_t count, ...)
   for (size_t i = 0; i < count; i++)
     {
       char *id = va_arg (args, char*);
-      xy_seq_push (target->authors, chef_verify_contributor (id));
+      xy_seq_push (target->authors, chsrc_verify_contributor (id));
     }
 
   va_end (args);
@@ -514,32 +514,7 @@ recipe_set_contributors (Target *target, uint32_t count, ...)
   for (uint32_t i = 0; i < count; i++)
     {
       char *id = va_arg (args, char*);
-      xy_seq_push (target->contributors, chef_verify_contributor (id));
-    }
-  va_end (args);
-}
-
-
-
-void
-chef_set_subTargets (Target *target, uint32_t count, ...)
-{
-  xy_cant_be_null (target);
-
-  target->subTargets = xy_seq_new ();
-
-  if (count < 1)
-    {
-      chsrc_breakdown ("组合目标中必须至少有一个子目标");
-    }
-
-  va_list args;
-  va_start (args, count);
-
-  for (uint32_t i = 0; i < count; i++)
-    {
-      Target *subTarget = va_arg (args, Target*);
-      xy_seq_push (target->subTargets, subTarget);
+      xy_seq_push (target->contributors, chsrc_verify_contributor (id));
     }
   va_end (args);
 }
@@ -595,7 +570,7 @@ recipe_set_user_agent (char *user_agent)
 
 
 void
-chef_all_subTargets_use_same_source_from (Target *comboTarget, Target *sources_target)
+target_all_subTargets_use_same_source_from (Target *comboTarget, Target *sources_target)
 {
   xy_cant_be_null (comboTarget);
 

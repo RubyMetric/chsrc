@@ -26,7 +26,7 @@ pl_nvm_prepare (void)
 
   recipe_set_note (this, "nvm 不支持 Fish shell", "nvm does not support Fish");
 
-  chef_use_other_target_sources (this, &pl_nodejs_binary_target);
+  target_use_other_target_sources (this, &pl_nodejs_binary_target);
 }
 
 

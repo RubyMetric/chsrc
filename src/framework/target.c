@@ -29,6 +29,31 @@ target_get_first_alias (Target *target)
 
 
 
+void
+target_set_subTargets (Target *target, uint32_t count, ...)
+{
+  xy_cant_be_null (target);
+
+  target->subTargets = xy_seq_new ();
+
+  if (count < 1)
+    {
+      chsrc_breakdown ("组合目标中必须至少有一个子目标");
+    }
+
+  va_list args;
+  va_start (args, count);
+
+  for (uint32_t i = 0; i < count; i++)
+    {
+      Target *subTarget = va_arg (args, Target*);
+      xy_seq_push (target->subTargets, subTarget);
+    }
+  va_end (args);
+}
+
+
+
 bool
 target_has_subTargets (Target *target)
 {
@@ -38,7 +63,7 @@ target_has_subTargets (Target *target)
 
 
 bool
-target_use_other_target_sources (Target *target)
+target_is_using_other_target_sources (Target *target)
 {
   if (target->sources_target)
     {

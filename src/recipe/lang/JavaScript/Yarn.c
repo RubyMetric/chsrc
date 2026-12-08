@@ -24,7 +24,7 @@ pl_yarn_prepare (void)
   recipe_allow_english(this);
   recipe_allow_user_define(this);
 
-  chef_use_other_target_sources (this, &pl_npm_target);
+  target_use_other_target_sources (this, &pl_npm_target);
 }
 
 static double

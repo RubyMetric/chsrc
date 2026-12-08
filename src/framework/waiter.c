@@ -446,7 +446,7 @@ cli_print_target_maintain_info (Target *target, const char *input_target_name, u
     }
   else
     {
-      if (target_use_other_target_sources(target))
+      if (target_is_using_other_target_sources(target))
         {
           char *alias = target_get_first_alias(target->sources_target);
 
@@ -560,7 +560,7 @@ callback_perform_all_prepare_for_menu (void *data, void *DUMMY)
 
   if (!target->preparefn)
     {
-      chef_debug_target (target);
+      chsrc_debug_target (target);
       chsrc_breakdown ("未定义 _prepare() !");
     }
 
@@ -1036,7 +1036,7 @@ waiter_handle_user_command (Target *target, TargetCmd code, const char *input, c
     }
 
 #ifdef XY_DEBUG
-  chef_debug_target (target);
+  chsrc_debug_target (target);
   chsrc_perform_all_prepare ();
 #endif
 

@@ -49,51 +49,51 @@ void
 chsrc_register_all_contributors ()
 {
   /* 项目创建者 */
-  chef_register_contributor ("@ccmywish",       "曾奥然",          "ccmywish@qq.com",                NULL);
+  chsrc_register_contributor ("@ccmywish",       "曾奥然",          "ccmywish@qq.com",                NULL);
   // 该注释下一行的用户 ID 为 Gitee ID
-  chef_register_contributor ("@G_I_Y",          "郭恒",            "2085471348@qq.com",              NULL);
+  chsrc_register_contributor ("@G_I_Y",          "郭恒",            "2085471348@qq.com",              NULL);
 
   /* 项目协作者 */
-  chef_register_contributor ("@happy-game",     "Happy Game",     "happygame1024@gmail.com",        NULL);
-  chef_register_contributor ("@Mikachu2333",    "Mikachu2333",    "linkchou@yandex.com",            NULL);
+  chsrc_register_contributor ("@happy-game",     "Happy Game",     "happygame1024@gmail.com",        NULL);
+  chsrc_register_contributor ("@Mikachu2333",    "Mikachu2333",    "linkchou@yandex.com",            NULL);
 
   /* 所有贡献者 (按参与贡献时间排序) */
-  chef_register_contributor ("@Aaron-212",      "Aaron Ruan",     "aaron212cn@outlook.com",         NULL);
-  chef_register_contributor ("@chenrui333",     "Rui Chen",       "rui@chenrui.dev",                NULL);
-  chef_register_contributor ("@livelycode36",   "Shengwei Chen",  "414685209@qq.com",               NULL);
-  chef_register_contributor ("@rocascent",       "Peng Gao",      "gn3po4g@outlook.com",            NULL);
-  chef_register_contributor ("@BlockLune",      "BlockLune",      "blocklune@gmail.com",            NULL);
-  chef_register_contributor ("@MrWillCom",      "Mr. Will",       "mr.will.com@outlook.com",        NULL);
-  chef_register_contributor ("@Jerry-Terrasse", "Terrasse",       "terrasse@qq.com",                NULL);
-  chef_register_contributor ("@lontten",        "Lontten",        "lontten@163.com",                NULL);
-  chef_register_contributor ("@Word2VecT",      "Word2VecT",      "tangzinan@bupt.edu.cn",          NULL);
-  chef_register_contributor ("@wickdynex",      "Xuan",           "wick.dynex@qq.com",              NULL);
-  chef_register_contributor ("@Efterklang",     "GnixAij",        "gaojiaxing0220@gmail.com",       NULL);
-  chef_register_contributor ("@czyt",           "czyt",           "czyt.go@gmail.com",              NULL);
-  chef_register_contributor ("@XUANJI233",      "XUANJI233",      "xuanji233@outlook.com",          NULL);
-  chef_register_contributor ("@Yangmoooo",      "Yangmoooo",      "yangmoooo@outlook.com",          NULL);
-  chef_register_contributor ("@zouri",          "Zouri",          "guoshuaisun@outlook.com",        NULL);
-  chef_register_contributor ("@ReachForStar",   "徐永祥",          "1926885268@qq.com",              NULL);
-  chef_register_contributor ("@YU-7",           "YU-7",           "2747046473@qq.com",              NULL);
-  chef_register_contributor ("@juzeon",         "juzeon",         "skyjuzheng@gmail.com",           NULL);
-  chef_register_contributor ("@jialinlvcn",     "Jialin Lyu",     "jialinlvcn@aliyun.com",          NULL);
-  chef_register_contributor ("@Kattos",         "ccy",            "icuichengyi@gmail.com",          NULL);
-  chef_register_contributor ("@xrgzs",          "MadDogOwner",    "xiaoran@xrgzs.top",              NULL);
-  chef_register_contributor ("@sanchuanhehe",   "sanchuanhehe",   "wyihe5520@gmail.com",            NULL);
-  chef_register_contributor ("@techoc",         "Rui Yang",       "techoc@foxmail.com",             NULL);
-  chef_register_contributor ("@BingChunMoLi",   "BingChunMoLi",   "bingchunmoli@bingchunmoli.com",  NULL);
-  chef_register_contributor ("@wcbing",         "wcbing",         "i@wcbing.top",                   NULL);
+  chsrc_register_contributor ("@Aaron-212",      "Aaron Ruan",     "aaron212cn@outlook.com",         NULL);
+  chsrc_register_contributor ("@chenrui333",     "Rui Chen",       "rui@chenrui.dev",                NULL);
+  chsrc_register_contributor ("@livelycode36",   "Shengwei Chen",  "414685209@qq.com",               NULL);
+  chsrc_register_contributor ("@rocascent",       "Peng Gao",      "gn3po4g@outlook.com",            NULL);
+  chsrc_register_contributor ("@BlockLune",      "BlockLune",      "blocklune@gmail.com",            NULL);
+  chsrc_register_contributor ("@MrWillCom",      "Mr. Will",       "mr.will.com@outlook.com",        NULL);
+  chsrc_register_contributor ("@Jerry-Terrasse", "Terrasse",       "terrasse@qq.com",                NULL);
+  chsrc_register_contributor ("@lontten",        "Lontten",        "lontten@163.com",                NULL);
+  chsrc_register_contributor ("@Word2VecT",      "Word2VecT",      "tangzinan@bupt.edu.cn",          NULL);
+  chsrc_register_contributor ("@wickdynex",      "Xuan",           "wick.dynex@qq.com",              NULL);
+  chsrc_register_contributor ("@Efterklang",     "GnixAij",        "gaojiaxing0220@gmail.com",       NULL);
+  chsrc_register_contributor ("@czyt",           "czyt",           "czyt.go@gmail.com",              NULL);
+  chsrc_register_contributor ("@XUANJI233",      "XUANJI233",      "xuanji233@outlook.com",          NULL);
+  chsrc_register_contributor ("@Yangmoooo",      "Yangmoooo",      "yangmoooo@outlook.com",          NULL);
+  chsrc_register_contributor ("@zouri",          "Zouri",          "guoshuaisun@outlook.com",        NULL);
+  chsrc_register_contributor ("@ReachForStar",   "徐永祥",          "1926885268@qq.com",              NULL);
+  chsrc_register_contributor ("@YU-7",           "YU-7",           "2747046473@qq.com",              NULL);
+  chsrc_register_contributor ("@juzeon",         "juzeon",         "skyjuzheng@gmail.com",           NULL);
+  chsrc_register_contributor ("@jialinlvcn",     "Jialin Lyu",     "jialinlvcn@aliyun.com",          NULL);
+  chsrc_register_contributor ("@Kattos",         "ccy",            "icuichengyi@gmail.com",          NULL);
+  chsrc_register_contributor ("@xrgzs",          "MadDogOwner",    "xiaoran@xrgzs.top",              NULL);
+  chsrc_register_contributor ("@sanchuanhehe",   "sanchuanhehe",   "wyihe5520@gmail.com",            NULL);
+  chsrc_register_contributor ("@techoc",         "Rui Yang",       "techoc@foxmail.com",             NULL);
+  chsrc_register_contributor ("@BingChunMoLi",   "BingChunMoLi",   "bingchunmoli@bingchunmoli.com",  NULL);
+  chsrc_register_contributor ("@wcbing",         "wcbing",         "i@wcbing.top",                   NULL);
   // 该注释下一行的用户 ID 为 Gitee ID
-  chef_register_contributor ("@hezonglun",      "HeZongLun",      "hezonglun123456@outlook.com",    NULL);
-  chef_register_contributor ("@Young-Lord",     "LY",             "ly-niko@qq.com",                 NULL);
-  chef_register_contributor ("@LinRanAstra",    "LinRanAstra",    "i@linran.moe",                   NULL);
-  chef_register_contributor ("@usernameisnull", "MaBing",         "cumt_ttr@163.com",               NULL);
-  chef_register_contributor ("@AnonTokio",      "Anon Tokio",     "anontokio@163.com",              NULL);
-  chef_register_contributor ("@NewbieXvwu",     "Mingzhe Jiang",  "newbiexvwu@gmail.com",           NULL);
-  chef_register_contributor ("@daocoder",       "daocoder",       "daocoder@foxmail.com",           NULL);
-  chef_register_contributor ("@JIAFALSEDREAM",  "假发",           "jiafa@hello-happy.world",         NULL);
-  chef_register_contributor ("@yayoinoyume",    "YAYOI27",        "yayoi27@yayoi.uk",               NULL);
-  chef_register_contributor ("@izitn",          "izitn",          "izitn@hotmail.com",                     NULL);
+  chsrc_register_contributor ("@hezonglun",      "HeZongLun",      "hezonglun123456@outlook.com",    NULL);
+  chsrc_register_contributor ("@Young-Lord",     "LY",             "ly-niko@qq.com",                 NULL);
+  chsrc_register_contributor ("@LinRanAstra",    "LinRanAstra",    "i@linran.moe",                   NULL);
+  chsrc_register_contributor ("@usernameisnull", "MaBing",         "cumt_ttr@163.com",               NULL);
+  chsrc_register_contributor ("@AnonTokio",      "Anon Tokio",     "anontokio@163.com",              NULL);
+  chsrc_register_contributor ("@NewbieXvwu",     "Mingzhe Jiang",  "newbiexvwu@gmail.com",           NULL);
+  chsrc_register_contributor ("@daocoder",       "daocoder",       "daocoder@foxmail.com",           NULL);
+  chsrc_register_contributor ("@JIAFALSEDREAM",  "假发",           "jiafa@hello-happy.world",         NULL);
+  chsrc_register_contributor ("@yayoinoyume",    "YAYOI27",        "yayoi27@yayoi.uk",               NULL);
+  chsrc_register_contributor ("@izitn",          "izitn",          "izitn@hotmail.com",                     NULL);
 
   /**
    * AI贡献者：
