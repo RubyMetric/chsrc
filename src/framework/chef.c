@@ -8,7 +8,7 @@
  * Created On    : <2025-08-09>
  * Last Modified : <2026-12-08>
  *
- * 本文件的函数能够帮助 chefs 为一个 dish 定义 recipe
+ * 本文件的函数能够为一个 target 定义 recipe
  * ------------------------------------------------------------*/
 
 #define def_dish(t, aliases) void t##_getsrc(char *option);void t##_setsrc(char *option);void t##_resetsrc(char *option); Target t##_dish={aliases};
@@ -87,8 +87,8 @@ chef_debug_dish (Target *dish)
       printf ("  Sources: %p\n", dish->sources);
       printf ("  Sources Count: %d\n", dish->sources_n);
 
-      printf ("  Chefs Count: %d\n", xy_seq_len(dish->chefs));
-      printf ("  Sauciers Count: %d\n", xy_seq_len(dish->sauciers));
+      printf ("  Chefs Count: %d\n", xy_seq_len(dish->authors));
+      printf ("  Sauciers Count: %d\n", xy_seq_len(dish->contributors));
     }
 #endif
 }
@@ -478,19 +478,19 @@ recipe_set_authors (Target *dish, size_t count, ...)
 
   if (count == 0)
     {
-      chsrc_breakdown ("recipe 一定至少有1位主要作者(chefs)");
+      chsrc_breakdown ("recipe 一定至少有1位主要作者(authors)");
       return;
     }
 
   va_list args;
   va_start (args, count);
 
-  dish->chefs = xy_seq_new ();
+  dish->authors = xy_seq_new ();
 
   for (size_t i = 0; i < count; i++)
     {
       char *id = va_arg (args, char*);
-      xy_seq_push (dish->chefs, chef_verify_contributor (id));
+      xy_seq_push (dish->authors, chef_verify_contributor (id));
     }
 
   va_end (args);
@@ -501,7 +501,7 @@ recipe_set_contributors (Target *dish, uint32_t count, ...)
 {
   xy_cant_be_null (dish);
 
-  dish->sauciers = xy_seq_new ();
+  dish->contributors = xy_seq_new ();
 
   if (count == 0)
     {
@@ -514,7 +514,7 @@ recipe_set_contributors (Target *dish, uint32_t count, ...)
   for (uint32_t i = 0; i < count; i++)
     {
       char *id = va_arg (args, char*);
-      xy_seq_push (dish->sauciers, chef_verify_contributor (id));
+      xy_seq_push (dish->contributors, chef_verify_contributor (id));
     }
   va_end (args);
 }

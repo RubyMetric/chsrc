@@ -335,7 +335,7 @@ cli_print_dish_maintain_info_briefly (Target *dish, const char *input_dish_name)
       printf ("%s%s  ", msg, purple(dish->last_updated));
     }
 
-  char num[32]; sprintf(num, "%d", xy_seq_len(dish->chefs) + xy_seq_len(dish->sauciers));
+  char num[32]; sprintf(num, "%d", xy_seq_len(dish->authors) + xy_seq_len(dish->contributors));
   char *msg = ENGLISH ? "Contributors: " : "后厨人数: ";
   printf ("%s%s  ", msg, purple(num));
 
@@ -388,17 +388,17 @@ cli_print_dish_maintain_info (Target *dish, const char *input_dish_name, unsigne
     }
 
   {
-    char *msg = CHINESE ? "主厨: " : "Chefs: ";
-    if (dish->chefs && xy_seq_len(dish->chefs) > 0)
+    char *msg = CHINESE ? "主作者: " : "Authors: ";
+    if (dish->authors && xy_seq_len(dish->authors) > 0)
       {
         printf ("%s%s", indent_str, bdblue(msg));
-        for (size_t i=0; i<xy_seq_len(dish->chefs); i++)
+        for (size_t i=0; i<xy_seq_len(dish->authors); i++)
           {
             if (i > 0) printf (", ");
-            Contributor *chef = xy_seq_at (dish->chefs, i);
+            Contributor *author = xy_seq_at (dish->authors, i);
             printf ("%s <%s>",
-                    chef->name  ? chef->name : "Unknown",
-                    chef->email ? chef->email : "unknown@example.com");
+                    author->name  ? author->name : "Unknown",
+                    author->email ? author->email : "unknown@example.com");
           }
         printf ("\n");
       }
@@ -410,21 +410,21 @@ cli_print_dish_maintain_info (Target *dish, const char *input_dish_name, unsigne
   }
 
   {
-    char *msg = CHINESE ? "调味: " : "Sauciers: ";
-    if (dish->sauciers && xy_seq_len(dish->sauciers) > 0)
+    char *msg = CHINESE ? "贡献者: " : "Contributors: ";
+    if (dish->contributors && xy_seq_len(dish->contributors) > 0)
       {
         printf ("%s%s", indent_str, bdblue(msg));
-        for (size_t i=0; i<xy_seq_len(dish->sauciers); i++)
+        for (size_t i=0; i<xy_seq_len(dish->contributors); i++)
           {
             if (i > 0) printf (", ");
-            Contributor *saucier = xy_seq_at (dish->sauciers, i);
-            printf ("%s <%s>", saucier->name, saucier->email );
+            Contributor *contributor = xy_seq_at (dish->contributors, i);
+            printf ("%s <%s>", contributor->name, contributor->email );
           }
         br();
       }
     else
       {
-        char *msg1 = CHINESE ? "暂空缺, 欢迎参与贡献" : "Vacant, Welcome to contribute!";
+        char *msg1 = CHINESE ? "暂空缺, 请加入我们持续改进" : "Vacant, Welcome to join and improve!";
         printf ("%s%s\n", bdblue(msg), bdgreen(msg1));
       }
   }
@@ -922,7 +922,7 @@ waiter_handle_Reset_Source (Target *dish, const char *input, char *option)
 
 
 /**
- * 某一个 dish 的 chefs 们 开始处理用户的某个请求
+ * 某一个 dish 的 authors 们 开始处理用户的某个请求
  *
  * @param  code    对 dish 要执行的操作
  * @param  input   用户输入的原菜品字符串(为了在提示中还原用户的输入)

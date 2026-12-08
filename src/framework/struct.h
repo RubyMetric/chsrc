@@ -235,7 +235,7 @@ typedef struct Target
   char *created_on;
   char *last_updated;
 
-  XySeq *chefs;    /* 该 recipe 的主要作者   */
-  XySeq *sauciers; /* 该 recipe 的次要贡献者 */
+  XySeq *authors;    /* 该 recipe 的主要作者   */
+  XySeq *contributors; /* 该 recipe 的次要贡献者 */
 }
 Target;
