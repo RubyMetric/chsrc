@@ -326,16 +326,16 @@ measure_speed_for_every_source (Source sources[], int size, double speed_records
  * 自动测速选择镜像站和源
  */
 Source
-dish_select_fastest_source (Target *dish)
+target_select_fastest_source (Target *target)
 {
-  Source *sources = dish->sources;
-  size_t size = dish->sources_n;
-  char *dish_name = dish->aliases;
+  Source *sources = target->sources;
+  size_t size = target->sources_n;
+  char *target_name = target->aliases;
 
   /* 使用缓存 */
-  if (chsrc_in_dish_group_mode())
+  if (chsrc_in_target_group_mode())
     {
-      if (current_comboTarget()->all_sub_dishes_use_same_source)
+      if (current_comboTarget()->all_subTargets_use_same_source)
         {
           Source shared = current_shared_source();
           if (shared.provider && shared.url)
@@ -363,7 +363,7 @@ dish_select_fastest_source (Target *dish)
     {
       char *msg1 = CHINESE ? "当前 " : "Currently ";
       char *msg2 = CHINESE ? " 无任何可用源，请联系维护者: chsrc issue" : "No any source, please contact maintainers: chsrc issue";
-      chsrc_error (xy_strcat (3, msg1, dish_name, msg2));
+      chsrc_error (xy_strcat (3, msg1, target_name, msg2));
       exit (Exit_MaintainerCause);
     }
 
@@ -430,7 +430,7 @@ dish_select_fastest_source (Target *dish)
                            : "'s ONLY mirror available currently, thanks for their generous support";
       const char *name = CHINESE ? source.mirror->name
                                  : source.mirror->abbr;
-      println (xy_strcat (5, msg1, bdgreen(name), green(is), green(dish_name), green(msg2)));
+      println (xy_strcat (5, msg1, bdgreen(name), green(is), green(target_name), green(msg2)));
     }
   else
     {
@@ -449,9 +449,9 @@ dish_select_fastest_source (Target *dish)
 
 
   /* 缓存 */
-  if (chsrc_in_dish_group_mode())
+  if (chsrc_in_target_group_mode())
     {
-      if (current_comboTarget()->all_sub_dishes_use_same_source)
+      if (current_comboTarget()->all_subTargets_use_same_source)
         {
           ProgStatus.SharedSource[current_combo_stack_depth() - 1] = source;
         }
@@ -482,56 +482,56 @@ source_has_empty_url (Source *source)
 
 
 /**
- * @brief 在 combo dish 中为当前 sub dish 解析源
+ * @brief 在 combo target 中为当前 sub target 解析源
  *
  * 用户只提供一个 mirror code，
  *
- * 1. 若当前 sub dish 拥有该 code，直接使用它
- * 2. 若1不成立，而某个兄弟 sub dish 拥有该 code，说明该 code 仅属于另一类源，
- *    当前 sub dish 应自动测速选择其最快镜像
+ * 1. 若当前 sub target 拥有该 code，直接使用它
+ * 2. 若1不成立，而某个兄弟 sub target 拥有该 code，说明该 code 仅属于另一类源，
+ *    当前 sub target 应自动测速选择其最快镜像
  * 3. 若1和2都不成立，则直接报错
  */
 Source
-subtarget_select_source_by_mirror_code (Target *dish, char *mirror_code)
+subTarget_select_source_by_mirror_code (Target *target, char *mirror_code)
 {
-  if (target_has_source_from_mirror (dish, mirror_code))
-    return target_select_source_by_mirror_code (dish, mirror_code);
+  if (target_has_source_from_mirror (target, mirror_code))
+    return target_select_source_by_mirror_code (target, mirror_code);
 
-  if (subTarget_sibling_has_source_from_mirror (dish, mirror_code))
+  if (subTarget_sibling_has_source_from_mirror (target, mirror_code))
     {
-      chsrc_alert2 (CHINESE ? "当前子菜品没有来自所请求镜像站的源，尝试测速选择最快源"
-                            : "Current sub dish has no source from the requested mirror, try to auto select the fastest source");
-      return dish_select_fastest_source (dish);
+      chsrc_alert2 (CHINESE ? "当前子目标没有来自所请求镜像站的源，尝试测速选择最快源"
+                            : "Current sub target has no source from the requested mirror, try to auto select the fastest source");
+      return target_select_fastest_source (target);
     }
 
 
-  chsrc_error (CHINESE ? "所有的子菜品均没有来自所请求镜像站的源"
-                       : "All sub dishes have no source from the requested mirror");
+  chsrc_error (CHINESE ? "所有的子目标均没有来自所请求镜像站的源"
+                       : "All sub targets have no source from the requested mirror");
   exit (Exit_UserCause);
 }
 
 
 
 /**
- * @brief 为该 dish 确定最终将使用的源
+ * @brief 为该 target 确定最终将使用的源
  *
  * 用户*只可能*通过下面5种方式来换源，无论哪一种都会返回一个 Source 出来
  *
- *   1. 用户指定了一个 mirror code，即 chsrc set <dish> <code>
- *   2. 用户指定了一个 URL，        即 chsrc set <dish> https://url
- *   3. 用户什么都没指定，          即 chsrc set <dish>
- *   4. 用户正在重置源，            即 chsrc reset <dish>
+ *   1. 用户指定了一个 mirror code，即 chsrc set <target> <code>
+ *   2. 用户指定了一个 URL，        即 chsrc set <target> https://url
+ *   3. 用户什么都没指定，          即 chsrc set <target>
+ *   4. 用户正在重置源，            即 chsrc reset <target>
  */
 Source
-chsrc_yield_source (Target *dish, char *option)
+chsrc_yield_source (Target *target, char *option)
 {
   /**
    * 防止某些意外时刻 _setsrc() 等函数会被直接调，但此时 _prepare() 还没有执行过
    * 我们在这里卡一道，确保 _prepare() 被调用
    *
-   * 目前可能出现这种情况的时候：组换源的时候，sub dishes 的 _setsrc() 被直接调用
+   * 目前可能出现这种情况的时候：组换源的时候，sub targets 的 _setsrc() 被直接调用
    */
-  if (!dish->prepared) dish->preparefn();
+  if (!target->prepared) target->preparefn();
 
   Source source;
   char *user_defined_url = NULL;
@@ -549,15 +549,15 @@ chsrc_yield_source (Target *dish, char *option)
   /**
    * @note
    *   这里的逻辑需要厘清: 这个函数本身，只会被 _setsrc() 调用，而
-   *   combo dish 自身是没有 _setsrc() 的！所以进入到这里来的，必
-   *   定是 combo dish 的 sub dish 的 _setsrc()
+   *   combo target 自身是没有 _setsrc() 的！所以进入到这里来的，必
+   *   定是 combo target 的 sub target 的 _setsrc()
    */
   if (user_defined_url)
     {
-      if (!(dish->can_user_define))
+      if (!(target->can_user_define))
         {
-          char *en_msg = "Using user-defined sources for this dish is not supported.";
-          char *zh_msg = dish->user_define_cap_explain ? xy_2strcat ("暂不支持对该菜品使用用户自定义源，", dish->user_define_cap_explain) : "暂不支持对该菜品使用用户自定义源";
+          char *en_msg = "Using user-defined sources for this target is not supported.";
+          char *zh_msg = target->user_define_cap_explain ? xy_2strcat ("暂不支持对该目标使用用户自定义源，", target->user_define_cap_explain) : "暂不支持对该目标使用用户自定义源";
           chsrc_error (ENGLISH ? en_msg : zh_msg);
           exit (Exit_Unsupported);
         }
@@ -566,18 +566,18 @@ chsrc_yield_source (Target *dish, char *option)
     }
   else if (mirror_code)
     {
-      if (chsrc_in_dish_group_mode())
+      if (chsrc_in_target_group_mode())
         {
-          source = subtarget_select_source_by_mirror_code (dish, mirror_code);
+          source = subTarget_select_source_by_mirror_code (target, mirror_code);
         }
       else
         {
-          source = target_select_source_by_mirror_code (dish, mirror_code);
+          source = target_select_source_by_mirror_code (target, mirror_code);
         }
     }
   else
     {
-      source = dish_select_fastest_source (dish);
+      source = target_select_fastest_source (target);
     }
   return source;
 }
@@ -599,11 +599,11 @@ chsrc_confirm_source (Source *source)
 {
   // 由于实现问题，我们把本应该独立出去的上游默认源，也放在了可以换源的数组中，而且放在第一个
   // chsrc 已经规避用户使用未实现的 `chsrc reset`
-  // 但是某些用户可能摸索着强行使用 chsrc set dish upstream，从而执行起该禁用的功能，
+  // 但是某些用户可能摸索着强行使用 chsrc set target upstream，从而执行起该禁用的功能，
   // 之所以禁用，是因为有的 reset 我们并没有实现，我们在这里阻止这些邪恶的用户
   if (source_is_upstream (source) && source_has_empty_url (source))
     {
-      char *msg = ENGLISH ? "Not implement `reset` for the dish yet" : "暂未对该菜品实现重置";
+      char *msg = ENGLISH ? "Not implement `reset` for the target yet" : "暂未对该目标实现重置";
       chsrc_error (msg);
       exit (Exit_Unsupported);
     }
@@ -625,9 +625,9 @@ chsrc_confirm_source (Source *source)
 
 
 Source
-chsrc_yield_source_and_confirm (Target *dish, char *option)
+chsrc_yield_source_and_confirm (Target *target, char *option)
 {
-  Source source = chsrc_yield_source(dish, option);
+  Source source = chsrc_yield_source(target, option);
   chsrc_confirm_source(&source);
   return source;
 }
@@ -789,19 +789,19 @@ chsrc_conclude (Source *source)
 
 
 /**
- * @brief 检测该 dish 是否实现了用户所指定的 scope 能力
+ * @brief 检测该 target 是否实现了用户所指定的 scope 能力
  */
 void
-chsrc_check_scope_capability (Target *dish)
+chsrc_check_scope_capability (Target *target)
 {
   ScopeCapability cap = ScopeCap_Unknown;
 
-  char *aliases = dish->aliases;
+  char *aliases = target->aliases;
   char *scope_name = NULL;
 
   if (chsrc_in_project_scope_mode())
     {
-      cap = dish->scope_caps[ScopeCap_Slot_Project];
+      cap = target->scope_caps[ScopeCap_Slot_Project];
 
       if (!scope_cap_is_runnable (cap))
         {
@@ -814,7 +814,7 @@ chsrc_check_scope_capability (Target *dish)
     }
   if (chsrc_in_user_scope_mode())
     {
-      cap = dish->scope_caps[ScopeCap_Slot_User];
+      cap = target->scope_caps[ScopeCap_Slot_User];
 
       if (!scope_cap_is_runnable (cap))
         {
@@ -827,7 +827,7 @@ chsrc_check_scope_capability (Target *dish)
     }
   if (chsrc_in_system_scope_mode())
     {
-      cap = dish->scope_caps[ScopeCap_Slot_System];
+      cap = target->scope_caps[ScopeCap_Slot_System];
 
       if (!scope_cap_is_runnable (cap))
         {

@@ -12,6 +12,6 @@ pl_js_group_prepare (void)
   recipe_set_created_on   (this, "2023-09-09");
   recipe_set_last_updated (this, "2026-08-19");
 
-  chef_set_sub_dishes (this, 3, &pl_npm_target, &pl_yarn_target, &pl_pnpm_target);
-  chef_all_sub_dishes_use_same_source_from (this, &pl_npm_target);
+  chef_set_subTargets (this, 3, &pl_npm_target, &pl_yarn_target, &pl_pnpm_target);
+  chef_all_subTargets_use_same_source_from (this, &pl_npm_target);
 }

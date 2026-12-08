@@ -45,7 +45,7 @@ Tuna =
  * @note SJTUG 共设两台服务器: 思源服务器同步新镜像，致远服务器兼容原 SJTU 镜像站
  *
  * @note 2025-03-17
- *   有些dish（例如flathub）思源站的兼容性不好，可以考虑将两个服务器分开测试
+ *   有些 target（例如flathub）思源站的兼容性不好，可以考虑将两个服务器分开测试
  */
 
 Sjtug_Zhiyuan =

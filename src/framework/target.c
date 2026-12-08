@@ -32,7 +32,7 @@ target_get_first_alias (Target *target)
 bool
 target_has_subTargets (Target *target)
 {
-  return (target->sub_dishes && xy_seq_len(target->sub_dishes) > 1);
+  return (target->subTargets && xy_seq_len(target->subTargets) > 1);
 }
 
 
@@ -40,7 +40,7 @@ target_has_subTargets (Target *target)
 bool
 target_use_other_target_sources (Target *target)
 {
-  if (target->sources_dish)
+  if (target->sources_target)
     {
       return true;
     }
@@ -139,12 +139,12 @@ subTarget_sibling_has_source_from_mirror (Target *target, const char *mirror_cod
     return false;
 
   Target *combo = ProgStatus.ComboStack[ProgStatus.ComboStackDepth - 1];
-  if (!combo || !combo->sub_dishes)
+  if (!combo || !combo->subTargets)
     return false;
 
-  for (size_t i=0; i < xy_seq_len(combo->sub_dishes); i++)
+  for (size_t i=0; i < xy_seq_len(combo->subTargets); i++)
     {
-      Target *subTarget = xy_seq_at (combo->sub_dishes, i);
+      Target *subTarget = xy_seq_at (combo->subTargets, i);
       if (subTarget == current)
         continue;
 
@@ -166,14 +166,14 @@ subTarget_sibling_has_source_from_mirror (Target *target, const char *mirror_cod
 bool
 comboTarget_at_least_1_subTarget_has_source_from_mirror (Target *comboTarget, const char *mirror_code)
 {
-  if (!comboTarget || !comboTarget->sub_dishes)
+  if (!comboTarget || !comboTarget->subTargets)
     {
       chsrc_breakdown ("该 combo target 没有子目标");
     }
 
-  for (size_t i=0; i < xy_seq_len(comboTarget->sub_dishes); i++)
+  for (size_t i=0; i < xy_seq_len(comboTarget->subTargets); i++)
     {
-      Target *subTarget = xy_seq_at (comboTarget->sub_dishes, i);
+      Target *subTarget = xy_seq_at (comboTarget->subTargets, i);
       if (!subTarget->prepared)
         subTarget->preparefn ();
 
@@ -195,9 +195,9 @@ comboTarget_has_subTarget (Target *comboTarget, Target *subTarget)
   if (!comboTarget || !target_has_subTargets(comboTarget))
     chsrc_breakdown ("该 combo target 的定义存在问题");
 
-  for (size_t i=0; i < xy_seq_len(comboTarget->sub_dishes); i++)
+  for (size_t i=0; i < xy_seq_len(comboTarget->subTargets); i++)
     {
-      Target *d = xy_seq_at (comboTarget->sub_dishes, i);
+      Target *d = xy_seq_at (comboTarget->subTargets, i);
       if (d == subTarget)
         return true;
     }

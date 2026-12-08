@@ -115,7 +115,7 @@ Source;
  * 分别是 ProjectScope、UserScope 和 SystemScope，分别对应项目级、用户级和系统级的换源配置
  *
  * 还有一个叫 ImplementationDefinedScope 的作用域，它不是一种新类型，而是表示根据实际情况决定的作用域。
- * chsrc 将根据该 dish 的实际情况来选择最合适的作用域来进行换源配置。最好的情况下，ImplementationDefinedScope 是三者之一，
+ * chsrc 将根据该 target 的实际情况来选择最合适的作用域来进行换源配置。最好的情况下，ImplementationDefinedScope 是三者之一，
  * 这也是这里设计的初衷。然而现在有些 recipe 的换源行为，会在某种 Scope 不能够成功时退而求其次地使用另一个 Scope
  * 来进行换源配置，这时就只能用 ImplementationDefinedScope 来表示。
  */
@@ -128,7 +128,7 @@ typedef enum
   SystemScope,
 
   /**
-   * 这是 dish 默认的作用域，一种特殊的作用域，即根据 dish 的实际情况来决定的。
+   * 这是 target 默认的作用域，一种特殊的作用域，即根据 target 的实际情况来决定的。
    * 它不是一种真正的类型，因为最终换源后，用户看到的作用域依然是 ProjectScope、UserScope 或 SystemScope 中的一个
    */
   ImplementationDefinedScope,
@@ -141,7 +141,7 @@ Scope;
 
 typedef enum
 {
-  ScopeCap_Unknown,                  /* 未知，缺乏对该 dish 的细致了解 */
+  ScopeCap_Unknown,                  /* 未知，缺乏对该 target 的细致了解 */
   ScopeCap_Unable,                   /* 不支持该作用域 */
   ScopeCap_Able_But_Not_Implemented, /* 支持但chsrc尚未实现 */
   ScopeCap_Able_But_Just_Docs,       /* 支持但chsrc仅提供文档指引 */
@@ -193,26 +193,26 @@ typedef struct Target
    * 身的函数地址不可能由自己初始化，所以需要额外的位置初始化:
    *
    *   1. menu.c 中通过 add() 注册
-   *   2. recipe 内部手动调用，如 "sources only dish"
+   *   2. recipe 内部手动调用，如 "sources only target"
    */
   void (*preparefn) (void);
   bool   prepared; /* 是否执行过了 preparefn() */
 
-  XySeq *sub_dishes; /* 某些 dish 为 combo dish，完全由 sub dishes 定义 */
+  XySeq *subTargets; /* 某些 target 为 combo target，完全由 sub targets 定义 */
   /**
    * 该字段有2个作用:
-   *   1. 确认该 combo dish 是否可以由用户提供源
+   *   1. 确认该 combo target 是否可以由用户提供源
    *   2. 避免重复测速
    *
    * @ref https://github.com/RubyMetric/chsrc/issues/358#issuecomment-5350147424
    */
-  bool all_sub_dishes_use_same_source;
+  bool all_subTargets_use_same_source;
 
 
   Source *sources;
      int  sources_n;
 
-  struct Target *sources_dish; /* 有些 dish 用的是其它 dish 的 sources */
+  struct Target *sources_target; /* 有些 target 用的是其它 target 的 sources */
 
 
   /* Features */

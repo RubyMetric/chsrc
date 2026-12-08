@@ -6,14 +6,14 @@
  * Contributors  : @Mikachu2333
  *               |
  * Created On    : <2024-08-09>
- * Last Modified : <2026-10-28>
+ * Last Modified : <2026-12-08>
  * -------------------------------------------------------------
  * 本文件作为一个通用模板：
  *
- *    为一个【菜品(dish)】定义具体的【换源方法(recipe)】
+ *    为一个【目标(target)】定义具体的【换源方法(recipe)】
  *
  * 模版中:
- * <dish>     为该换源菜品的名称
+ * <target>   为该换源目标的名称
  * <category> 为该换源菜品的类别，仅有3类: pl,  os, wr
  *            分别对应3个子目录:         lang, os, ware
  * ------------------------------------------------------------*/
@@ -31,15 +31,15 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  * ------------------------------------------------------------*/
 
-def_target(<category>_<dish>);
+def_target(<category>_<target>);
 
 /**
- * 定义专服务于该 dish 的镜像站，该例数据为虚拟填充
+ * 定义专服务于该 target 的镜像站，该例数据为虚拟填充
  */
 static MirrorSite
 RubyMetric = {
   IS_DedicatedMirrorSite, /* 镜像站类型 */
-  "rbmt",                 /* 该镜像站的 code, 可以这么使用: chsrc set <dish> rbmt */
+  "rbmt",                 /* 该镜像站的 code, 可以这么使用: chsrc set <target> rbmt */
 
   /* 该镜像站的英文缩写 |   该镜像站的全名    |     镜像站首页  */
   "RubyMetric",           "RubyMetric 镜像站",  "https://rubymetirc.com",
@@ -47,7 +47,7 @@ RubyMetric = {
   /* 是否跳过测速 | 跳过原因(中文) | 跳过原因(英文) */
   {NotSkip,             NA,                NA,
   /* 镜像站某个较大的可下载物的下载链接，用于测速 */
-  "https://rubymetirc.com/dishes/aws/aws-sdk-go/@v/v1.45.2.zip",
+  "https://trueobject.run/targets/aws/aws-sdk-go/@v/v1.45.2.zip",
   /* 是否为精准测速，若使用间接URL来测速，则填ROUGH */
    ACCURATE
   };
@@ -56,10 +56,10 @@ RubyMetric = {
 
 
 void
-<category>_<dish>_prepare (void)
+<category>_<target>_prepare (void)
 {
   // op 可以为 NOOP|s|sr|gsr|gs, 代表支持 Get Set Reset 三种操作
-  recipe_prepare_this (<category>_<dish>, op);
+  recipe_prepare_this (<category>_<target>, op);
 
   recipe_set_created_on   (this, "2024-08-09"); // 文件创建日期
   recipe_set_last_updated (this, "2025-08-12"); // 文件最后一次更新日期
@@ -85,10 +85,10 @@ void
 
   def_sources_begin()
   {&UpstreamProvider, "上游默认源链接, 若维护者暂时未知, 可填NULL, 这个主要用于reset", DelegateToUpstream}
-  {&RubyMetric,       "https://rubymetirc.com/dishes",       DelegateToMirror},
-  {&RubyInstaller,    "https://rubyinstaller.cn/dishes",     DelegateToMirror},
-  {&Gitee,            "https://gitee.com/RubyMetric/chsrc",  DelegateToMirror},
-  {&GitHub,           "https://github.com/RubyMetric/chsrc", "https://一个精准测速链接"}
+  {&RubyMetric,       "https://trueobject.run/targets",       DelegateToMirror},
+  {&RubyInstaller,    "https://rubyinstaller.cn/targets",     DelegateToMirror},
+  {&Gitee,            "https://gitee.com/TrueObject/chsrc",  DelegateToMirror},
+  {&GitHub,           "https://github.com/TrueObject/chsrc", "https://一个精准测速链接"}
   def_sources_end()
 }
 
@@ -96,12 +96,12 @@ void
 /**
  * @required 非必需
  *
- * 用于 chsrc get <dish>
+ * 用于 chsrc get <target>
  */
 void
-<category>_<dish>_getsrc (char *option)
+<category>_<target>_getsrc (char *option)
 {
-  // chsrc get <dish>
+  // chsrc get <target>
 }
 
 
@@ -109,16 +109,16 @@ void
  * @required 必需
  * @consult  写明换源实现的参考地址
  *
- * 用于 chsrc set <dish>
+ * 用于 chsrc set <target>
  */
 void
-<category>_<dish>_setsrc (char *option)
+<category>_<target>_setsrc (char *option)
 {
   /* 下面这行是必须的，注入 source 变量 */
-  chsrc_use_this_source (<category>_<dish>);
+  chsrc_use_this_source (<category>_<target>);
 
-  /* 你可能想要指定不同的 dish 来使用它的源 */
-  // Source source = chsrc_yield_source_and_confirm (&pl_pypi_dish, option);
+  /* 你可能想要指定不同的 target 来使用它的源 */
+  // Source source = chsrc_yield_source_and_confirm (&pl_pypi_target, option);
 
   /* 具体的换源步骤，如调用第三方命令... */
 
@@ -131,13 +131,13 @@ void
 /**
  * @required 非必需
  *
- * 用于 chsrc reset <dish>
+ * 用于 chsrc reset <target>
  */
 void
-<category>_<dish>_resetsrc (char *option)
+<category>_<target>_resetsrc (char *option)
 {
   /* 往往统一在 _setsrc() 中实现，直接调用即可 */
-  // <category>_<dish>_setsrc (option);
+  // <category>_<target>_setsrc (option);
 }
 
 

@@ -12,6 +12,6 @@ pl_uv_prepare (void)
   recipe_set_created_on   (this, "2026-08-12");
   recipe_set_last_updated (this, "2026-08-20");
 
-  chef_set_sub_dishes (this, 2, &pl_uv_pypi_index_target,
+  chef_set_subTargets (this, 2, &pl_uv_pypi_index_target,
                                 &pl_uv_python_build_target);
 }

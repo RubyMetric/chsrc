@@ -126,18 +126,18 @@ main (int argc, char const *argv[])
 
   const char *command = argv[1];
 
-  // chsrc set <dish-name> <mirror-code>
+  // chsrc set <target-name> <mirror-code>
   //        1        2             3
-  int cli_arg_Dish_pos = 2;
-  int cli_arg_Mirror_pos = cli_arg_Dish_pos + 1;
-  const char *dish_name = NULL;
+  int cli_arg_Target_pos = 2;
+  int cli_arg_Mirror_pos = cli_arg_Target_pos + 1;
+  const char *target_name = NULL;
 
-  Target *the_found_dish = NULL;
+  Target *the_found_target = NULL;
 
   /**
    * (1)
-   * chsrc set -scope=project -en dish mirror
-   *        1        2         3    4    5
+   * chsrc set -scope=project -en target mirror
+   *        1        2         3    4      5
    * argc = 5
    *
    * (2) 考虑到这种情况，i必须还是从1开始
@@ -176,7 +176,7 @@ main (int argc, char const *argv[])
                       return Exit_Unknown;
                     }
                   scope = argv[++i];
-                  cli_arg_Dish_pos++;
+                  cli_arg_Target_pos++;
                   cli_arg_Mirror_pos++;
                 }
               else
@@ -244,7 +244,7 @@ main (int argc, char const *argv[])
               char *msg = ENGLISH ? "Unknown option: " : "未识别的命令行选项 ";
               chsrc_error (xy_2strcat (msg, argv[i])); return Exit_Unknown;
             }
-          cli_arg_Dish_pos++;
+          cli_arg_Target_pos++;
           cli_arg_Mirror_pos++;
         }
     }
@@ -285,66 +285,66 @@ main (int argc, char const *argv[])
            || xy_streql (command, "l")
            || xy_streql (command, "ls"))
     {
-      if (argc < cli_arg_Dish_pos)
+      if (argc < cli_arg_Target_pos)
         {
           cli_print_all_mirror_sites ();
           br();
-          cli_print_supported_dishes ();
+          cli_print_supported_targets ();
         }
       else
         {
-          dish_name = argv[cli_arg_Dish_pos];
-          if (   xy_streql_ci (dish_name, "mirrors")
-              || xy_streql_ci (dish_name, "mirror"))
+          target_name = argv[cli_arg_Target_pos];
+          if (   xy_streql_ci (target_name, "mirrors")
+              || xy_streql_ci (target_name, "mirror"))
             {
               cli_print_all_mirror_sites ();
               return Exit_OK;
             }
 
-          else if (   xy_streql_ci (dish_name, "dishes")
-                   || xy_streql_ci (dish_name, "dish")
-                   || xy_streql_ci (dish_name, "dishs")) /* 防止有人错误拼写 */
+          else if (   xy_streql_ci (target_name, "targets")
+                   || xy_streql_ci (target_name, "target")
+                   || xy_streql_ci (target_name, "targetes")) /* 防止有人错误拼写 */
             {
-              cli_print_supported_dishes ();
+              cli_print_supported_targets ();
               return Exit_OK;
             }
 
-          else if (xy_streql_ci (dish_name, "os"))
+          else if (xy_streql_ci (target_name, "os"))
             {
               cli_print_menu ("os");
               return Exit_OK;
             }
 
-          else if (   xy_streql_ci (dish_name, "lang")
-                   || xy_streql_ci (dish_name, "pl")
-                   || xy_streql_ci (dish_name, "language"))
+          else if (   xy_streql_ci (target_name, "lang")
+                   || xy_streql_ci (target_name, "pl")
+                   || xy_streql_ci (target_name, "language"))
             {
               cli_print_menu ("pl");
               return Exit_OK;
             }
 
-          else if (   xy_streql_ci (dish_name, "ware")
-                   || xy_streql_ci (dish_name, "software"))
+          else if (   xy_streql_ci (target_name, "ware")
+                   || xy_streql_ci (target_name, "software"))
             {
               cli_print_menu ("wr");
               return Exit_OK;
             }
 
-          the_found_dish = find_dish (dish_name);
-          if (!the_found_dish)
+          the_found_target = find_target (target_name);
+          if (!the_found_target)
             {
               goto not_found;
             }
           else
             {
-              waiter_handle_user_command (the_found_dish, TargetCmd_List_Info, dish_name, NULL);
+              waiter_handle_user_command (the_found_target, TargetCmd_List_Info, target_name, NULL);
             }
         }
       return Exit_OK;
   }
 
-#define MSG_EN_USE_LIST_TARGETS "Use `chsrc list dishes` to see all supported dishes"
-#define MSG_ZH_USE_LIST_TARGETS "使用 chsrc list dishes 查看所有支持的菜品"
+#define MSG_EN_USE_LIST_TARGETS "Use `chsrc list targets` to see all supported targets"
+#define MSG_ZH_USE_LIST_TARGETS "使用 chsrc list targets 查看所有支持的目标"
 
   /* chsrc measure */
   else if (   xy_streql (command, "measure")
@@ -354,24 +354,24 @@ main (int argc, char const *argv[])
            || xy_streql (command, "ce")
            || xy_streql (command, "c"))
     {
-      if (argc < cli_arg_Dish_pos)
+      if (argc < cli_arg_Target_pos)
         {
-          char *msg = ENGLISH ? "Please provide the dish name you want to measure. " MSG_EN_USE_LIST_TARGETS
-                              : "请提供想要测速的菜品名。" MSG_ZH_USE_LIST_TARGETS;
+          char *msg = ENGLISH ? "Please provide the target name you want to measure. " MSG_EN_USE_LIST_TARGETS
+                              : "请提供想要测速的目标名。" MSG_ZH_USE_LIST_TARGETS;
           chsrc_error (msg);
           return Exit_Unknown;
         }
       ProgMode.MeasureMode = true;
-      dish_name = argv[cli_arg_Dish_pos];
+      target_name = argv[cli_arg_Target_pos];
 
-      the_found_dish = find_dish (dish_name);
-      if (!the_found_dish)
+      the_found_target = find_target (target_name);
+      if (!the_found_target)
         {
           goto not_found;
         }
       else
         {
-          waiter_handle_user_command (the_found_dish, TargetCmd_Measure_Source, dish_name, NULL);
+          waiter_handle_user_command (the_found_target, TargetCmd_Measure_Source, target_name, NULL);
         }
       return Exit_OK;
     }
@@ -381,22 +381,22 @@ main (int argc, char const *argv[])
   else if (   xy_streql (command, "get")
            || xy_streql (command, "g"))
     {
-      if (argc < cli_arg_Dish_pos)
+      if (argc < cli_arg_Target_pos)
         {
-          char *msg = ENGLISH ? "Please provide the dish name you want to view the source. " MSG_EN_USE_LIST_TARGETS
-                              : "请提供想要查看源的菜品名。" MSG_ZH_USE_LIST_TARGETS;
+          char *msg = ENGLISH ? "Please provide the target name you want to view the source. " MSG_EN_USE_LIST_TARGETS
+                              : "请提供想要查看源的目标名。" MSG_ZH_USE_LIST_TARGETS;
           chsrc_error (msg);
           return Exit_Unknown;
         }
-      dish_name = argv[cli_arg_Dish_pos];
-      the_found_dish = find_dish (dish_name);
-      if (!the_found_dish)
+      target_name = argv[cli_arg_Target_pos];
+      the_found_target = find_target (target_name);
+      if (!the_found_target)
         {
           goto not_found;
         }
       else
         {
-          waiter_handle_user_command (the_found_dish, TargetCmd_Get_Source, dish_name, NULL);
+          waiter_handle_user_command (the_found_target, TargetCmd_Get_Source, target_name, NULL);
         }
       return Exit_OK;
     }
@@ -405,29 +405,29 @@ main (int argc, char const *argv[])
   else if (   xy_streql (command, "set")
            || xy_streql (command, "s"))
     {
-      if (argc < cli_arg_Dish_pos)
+      if (argc < cli_arg_Target_pos)
         {
-          char *msg = ENGLISH ? "Please provide the dish name you want to set the source. " MSG_EN_USE_LIST_TARGETS
-                              : "请提供想要设置源的菜品名。" MSG_ZH_USE_LIST_TARGETS;
+          char *msg = ENGLISH ? "Please provide the target name you want to set the source. " MSG_EN_USE_LIST_TARGETS
+                              : "请提供想要设置源的目标名。" MSG_ZH_USE_LIST_TARGETS;
           chsrc_error (msg);
           return Exit_Unknown;
         }
 
-      dish_name = argv[cli_arg_Dish_pos];
+      target_name = argv[cli_arg_Target_pos];
       char *mirrorCode_or_url = NULL;
       if (argc >= cli_arg_Mirror_pos)
         {
           mirrorCode_or_url = xy_strdup (argv[cli_arg_Mirror_pos]);
         }
 
-      the_found_dish = find_dish (dish_name);
-      if (!the_found_dish)
+      the_found_target = find_target (target_name);
+      if (!the_found_target)
         {
           goto not_found;
         }
       else
         {
-          waiter_handle_user_command (the_found_dish, TargetCmd_Set_Source, dish_name, mirrorCode_or_url);
+          waiter_handle_user_command (the_found_target, TargetCmd_Set_Source, target_name, mirrorCode_or_url);
         }
       return Exit_OK;
     }
@@ -437,24 +437,24 @@ main (int argc, char const *argv[])
            || xy_streql (command, "rest")
            || xy_streql (command, "r"))
     {
-      if (argc < cli_arg_Dish_pos)
+      if (argc < cli_arg_Target_pos)
         {
-          char *msg = ENGLISH ? "Please provide the dish name you want to reset the source. " MSG_EN_USE_LIST_TARGETS
-                              : "请提供想要重置源的菜品名。" MSG_ZH_USE_LIST_TARGETS;
+          char *msg = ENGLISH ? "Please provide the target name you want to reset the source. " MSG_EN_USE_LIST_TARGETS
+                              : "请提供想要重置源的目标名。" MSG_ZH_USE_LIST_TARGETS;
           chsrc_error (msg);
           return Exit_Unknown;
         }
 
       ProgMode.ResetMode = true;
-      dish_name = argv[cli_arg_Dish_pos];
-      the_found_dish = find_dish (dish_name);
-      if (!the_found_dish)
+      target_name = argv[cli_arg_Target_pos];
+      the_found_target = find_target (target_name);
+      if (!the_found_target)
         {
           goto not_found;
         }
       else
         {
-          waiter_handle_user_command (the_found_dish, TargetCmd_Reset_Source, dish_name, NULL);
+          waiter_handle_user_command (the_found_target, TargetCmd_Reset_Source, target_name, NULL);
         }
       return Exit_OK;
     }
@@ -478,10 +478,10 @@ main (int argc, char const *argv[])
     }
 
 not_found:
-  if (!the_found_dish)
+  if (!the_found_target)
     {
-      char *msg = ENGLISH ? "Unknown dish. "  MSG_EN_USE_LIST_TARGETS
-                          : "暂不支持的换源菜品。" MSG_ZH_USE_LIST_TARGETS;
+      char *msg = ENGLISH ? "Unknown target. "  MSG_EN_USE_LIST_TARGETS
+                          : "暂不支持的换源目标。" MSG_ZH_USE_LIST_TARGETS;
       chsrc_error (msg);
       return Exit_Unknown;
     }

@@ -29,7 +29,7 @@ pl_java_prepare ()
 
   // 阿里巴巴开源镜像站需要修改为此才能测速
   // https://github.com/RubyMetric/chsrc/issues/238#issuecomment-3162367686
-  chef_set_user_agent ("Maven/3.9.11");
+  recipe_set_user_agent ("Maven/3.9.11");
 
   def_sources_begin()
   {&UpstreamProvider, "https://repo1.maven.org/maven2/",                                 FeedByPrepare},

@@ -12,7 +12,7 @@ pl_py_group_prepare (void)
   recipe_set_created_on   (this, "2023-09-03");
   recipe_set_last_updated (this, "2026-09-01");
 
-  chef_set_sub_dishes (this, 3, &pl_pip_target, &pl_pdm_target, &pl_poetry_target);
+  chef_set_subTargets (this, 3, &pl_pip_target, &pl_pdm_target, &pl_poetry_target);
 
-  chef_all_sub_dishes_use_same_source_from (this, &pl_pypi_target);
+  chef_all_subTargets_use_same_source_from (this, &pl_pypi_target);
 }

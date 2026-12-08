@@ -23,7 +23,7 @@ pl_yarn_prepare (void)
   recipe_allow_english(this);
   recipe_allow_user_define(this);
 
-  chef_use_other_dish_sources (this, &pl_npm_target);
+  chef_use_other_target_sources (this, &pl_npm_target);
 }
 
 static double
@@ -78,7 +78,7 @@ pl_yarn_setsrc (char *option)
           char *msg = ENGLISH ? "Yarn v1 doesn't support `-scope=project`. SKIP changing source!"
                               : "Yarn v1 不支持项目级换源，跳过换源";
           chsrc_error (msg);
-          // 不能直接退出，因为 combo dish 不能就此结束
+          // 不能直接退出，因为 combo target 不能就此结束
           return;
         }
       // 不再阻止换源命令输出到终端，即不再调用 xy_quiet_cmd()

@@ -13,10 +13,10 @@
 
 #define def_target(t, aliases) void t##_getsrc(char *option);void t##_setsrc(char *option);void t##_resetsrc(char *option); Target t##_target={aliases};
 
-/* combo dish 不需要实现任何操作(除了preparefn)即可使用 */
+/* combo target 不需要实现任何操作(除了preparefn)即可使用 */
 #define def_comboTarget(t, aliases) Target t##_target={aliases};
 
-/* 仅内部使用的 dish，只用来存储源信息，请参考 pl_nodejs_binary 以及 pl_pypi */
+/* 仅内部使用的 target，只用来存储源信息，请参考 pl_nodejs_binary 以及 pl_pypi */
 #define def_sources_only_target(t, name) Target t##_target={"__internal__sources_only_target__" name "__"}
 
 
@@ -28,13 +28,13 @@
 #define recipe_allow_NOOP(t)
 #define recipe_prepare_this(t,op) Target *this = &t##_target; this->prepared = true; recipe_allow_##op(t);
 
-/* 简化 sources only dish 的编写 */
+/* 简化 sources only target 的编写 */
 #define recipe_prep_this_sources_only_target(t) Target *this = &t##_target; this->prepared = true; recipe_allow_NOOP(t);
 
 #define recipe_prepare_this_comboTarget(t) Target *this = &t##_target; this->prepared = true; recipe_allow_NOOP(t);
 
-/* 内部 sources only dish 的 preparefn 未通过 menu.c 的 add() 注册, 手动挂载 */
-#define chef_set_preparefn_for_sources_only_dish(t) t##_target.preparefn = t##_prepare;
+/* 内部 sources only target 的 preparefn 未通过 menu.c 的 add() 注册, 手动挂载 */
+#define chef_set_preparefn_for_sources_only_target(t) t##_target.preparefn = t##_prepare;
 
 
 #define chef_use_this(t) Target *this = &t##_target;
@@ -60,35 +60,35 @@
 
 
 void
-chef_debug_dish (Target *dish)
+chef_debug_target (Target *target)
 {
 #ifdef XY_DEBUG
-  if (!dish)
+  if (!target)
     {
-      chsrc_debug2 ("dish", "Dish is NULL");
+      chsrc_debug2 ("target", "Target is NULL");
       return;
     }
 
-  say ("DEBUG Dish Information:");
-  printf ("  Aliases: %s\n", dish->aliases);
-  printf ("  Prepare Function: %p\n", dish->preparefn);
-  printf ("  Prepared?: %d\n", dish->prepared);
+  say ("DEBUG Target Information:");
+  printf ("  Aliases: %s\n", target->aliases);
+  printf ("  Prepare Function: %p\n", target->preparefn);
+  printf ("  Prepared?: %d\n", target->prepared);
 
-  if (target_has_subTargets(dish))
+  if (target_has_subTargets(target))
     {
-      printf ("  Sub Dishes Count: %d\n", xy_seq_len(dish->sub_dishes));
+      printf ("  Sub Targets Count: %d\n", xy_seq_len(target->subTargets));
     }
   else
     {
-      printf ("  Get Function: %p\n", dish->getfn);
-      printf ("  Set Function: %p\n", dish->setfn);
-      printf ("  Reset Function: %p\n", dish->resetfn);
+      printf ("  Get Function: %p\n", target->getfn);
+      printf ("  Set Function: %p\n", target->setfn);
+      printf ("  Reset Function: %p\n", target->resetfn);
 
-      printf ("  Sources: %p\n", dish->sources);
-      printf ("  Sources Count: %d\n", dish->sources_n);
+      printf ("  Sources: %p\n", target->sources);
+      printf ("  Sources Count: %d\n", target->sources_n);
 
-      printf ("  Chefs Count: %d\n", xy_seq_len(dish->authors));
-      printf ("  Sauciers Count: %d\n", xy_seq_len(dish->contributors));
+      printf ("  Chefs Count: %d\n", xy_seq_len(target->authors));
+      printf ("  Sauciers Count: %d\n", xy_seq_len(target->contributors));
     }
 #endif
 }
@@ -172,15 +172,15 @@ chef_set_provider_sm_accuracy (SourceProvider *provider, bool accuracy)
  * @example 见 os_ubuntu_resetsrc() 中对非 x86_64 架构源地址的修改
  */
 void
-chef_set_repoURL (Target *dish, SourceProvider *provider, char *url)
+chef_set_repoURL (Target *target, SourceProvider *provider, char *url)
 {
-  xy_cant_be_null (dish);
+  xy_cant_be_null (target);
   xy_cant_be_null (provider);
   xy_cant_be_null (url);
 
-  for (int i=0; i < dish->sources_n; i++)
+  for (int i=0; i < target->sources_n; i++)
     {
-      Source *src = &dish->sources[i];
+      Source *src = &target->sources[i];
       SourceProvider *p = src->provider;
       if (p == provider)
         {
@@ -198,18 +198,18 @@ chef_set_repoURL (Target *dish, SourceProvider *provider, char *url)
  */
 void
 chef_set_smURL_with_func (
-  Target *dish,
+  Target *target,
   SourceProvider *provider,
   char *(*func)(const char *url, const char *user_data),
   char *user_data)
 {
-  xy_cant_be_null (dish);
+  xy_cant_be_null (target);
   xy_cant_be_null (provider);
   xy_cant_be_null (func);
 
-  for (int i=0; i < dish->sources_n; i++)
+  for (int i=0; i < target->sources_n; i++)
     {
-      Source *src = &dish->sources[i];
+      Source *src = &target->sources[i];
       SourceProvider *p = src->provider;
       if (p == provider)
         {
@@ -233,9 +233,9 @@ chef_set_smURL_with_func (
  * @brief 给 "换源链接" 增加一个后缀来构造和填充专用测速链接
  */
 void
-chef_set_smURL_with_postfix (Target *dish, SourceProvider *provider, char *postfix)
+chef_set_smURL_with_postfix (Target *target, SourceProvider *provider, char *postfix)
 {
-  chef_set_smURL_with_func (dish, provider, xy_2strcat, postfix);
+  chef_set_smURL_with_func (target, provider, xy_2strcat, postfix);
 }
 
 
@@ -252,9 +252,9 @@ _chef_strdup_2nd_argument (const char *DUMMY, const char *str)
  * @breif 设置 或 修改 某个镜像站的 *精准*测速链接，即修改 Source.speed_measure_url
  */
 void
-chef_set_smURL (Target *dish, SourceProvider *provider, char *url)
+chef_set_smURL (Target *target, SourceProvider *provider, char *url)
 {
-  chef_set_smURL_with_func (dish, provider, _chef_strdup_2nd_argument, url);
+  chef_set_smURL_with_func (target, provider, _chef_strdup_2nd_argument, url);
 }
 
 
@@ -263,14 +263,14 @@ chef_set_smURL (Target *dish, SourceProvider *provider, char *url)
  */
 void
 chef_set_rest_smURL_with_func (
-  Target *dish,
+  Target *target,
   char *(*func)(const char *url, const char *user_data),
   char *user_data)
 {
-  xy_cant_be_null (dish);
+  xy_cant_be_null (target);
 
-  Source *sources = dish->sources;
-  int n = dish->sources_n;
+  Source *sources = target->sources;
+  int n = target->sources_n;
 
   for (int i=0; i<n; i++)
     {
@@ -292,14 +292,14 @@ chef_set_rest_smURL_with_func (
  * @brief 针对每一个剩下的还未设置专用测速链接的源，对其 "换源链接" 增加一个后缀来生成专用测速链接
  */
 void
-chef_set_rest_smURL_with_postfix (Target *dish, char *postfix)
+chef_set_rest_smURL_with_postfix (Target *target, char *postfix)
 {
-  chef_set_rest_smURL_with_func (dish, xy_2strcat, postfix);
+  chef_set_rest_smURL_with_func (target, xy_2strcat, postfix);
 }
 
 
 void
-chef_use_other_dish_sources (Target *this, Target *other)
+chef_use_other_target_sources (Target *this, Target *other)
 {
   if (!other->prepared)
     {
@@ -307,52 +307,52 @@ chef_use_other_dish_sources (Target *this, Target *other)
         other->preparefn();
       else
         {
-          chef_debug_dish (other);
+          chef_debug_target (other);
           chsrc_breakdown ("`other` 未定义 _prepare() !");
         }
     }
 
-  this->sources_dish = other;
+  this->sources_target = other;
   this->sources = other->sources;
   this->sources_n = other->sources_n;
 }
 
 
 void
-recipe_allow_english (Target *dish)
+recipe_allow_english (Target *target)
 {
-  xy_cant_be_null (dish);
-  dish->can_english = true;
+  xy_cant_be_null (target);
+  target->can_english = true;
 }
 
 void
-recipe_deny_english (Target *dish)
+recipe_deny_english (Target *target)
 {
-  xy_cant_be_null (dish);
-  dish->can_english = false;
+  xy_cant_be_null (target);
+  target->can_english = false;
 }
 
 
 /**
- * @brief 设置该 dish 的作用域能力
+ * @brief 设置该 target 的作用域能力
  */
 void
-recipe_set_scope_cap (Target *dish, Scope scope, ScopeCapability cap)
+recipe_set_scope_cap (Target *target, Scope scope, ScopeCapability cap)
 {
-  xy_cant_be_null (dish);
+  xy_cant_be_null (target);
 
   /* 我们在这里固定好索引的位置，而不是直接用 enum 的值，防止以后顺序或者新增枚举值 */
   if (scope == ProjectScope)
     {
-      dish->scope_caps[ScopeCap_Slot_Project] = cap;
+      target->scope_caps[ScopeCap_Slot_Project] = cap;
     }
   else if (scope == UserScope)
     {
-      dish->scope_caps[ScopeCap_Slot_User] = cap;
+      target->scope_caps[ScopeCap_Slot_User] = cap;
     }
   else if (scope == SystemScope)
     {
-      dish->scope_caps[ScopeCap_Slot_System] = cap;
+      target->scope_caps[ScopeCap_Slot_System] = cap;
     }
   else
     {
@@ -362,24 +362,24 @@ recipe_set_scope_cap (Target *dish, Scope scope, ScopeCapability cap)
 
 
 /**
- * @brief 设置该 dish 的默认作用域
+ * @brief 设置该 target 的默认作用域
  *
  * @note 该函数必须在 recipe_set_scope_cap() 之后调用，以确保默认作用域的能力已经被明确了
  */
 void
-recipe_set_default_scope (Target *dish, Scope scope)
+recipe_set_default_scope (Target *target, Scope scope)
 {
-  xy_cant_be_null (dish);
-  dish->default_scope = scope;
+  xy_cant_be_null (target);
+  target->default_scope = scope;
 
   ScopeCapability cap = ScopeCap_Unknown;
 
   if (scope == ProjectScope)
-    cap = dish->scope_caps[ScopeCap_Slot_Project];
+    cap = target->scope_caps[ScopeCap_Slot_Project];
   else if (scope == UserScope)
-    cap = dish->scope_caps[ScopeCap_Slot_User];
+    cap = target->scope_caps[ScopeCap_Slot_User];
   else if (scope == SystemScope)
-    cap = dish->scope_caps[ScopeCap_Slot_System];
+    cap = target->scope_caps[ScopeCap_Slot_System];
   else if (scope == ImplementationDefinedScope)
     {
       /* ImplementationDefinedScope 即由 chsrc 根据实际情况来决定，因此我们不对它检查 */
@@ -399,51 +399,51 @@ recipe_set_default_scope (Target *dish, Scope scope)
 
 
 /**
- * @brief 由于操作系统相关的 dish 换源都是系统级，所以 scope 都是固定的，我们提供此快捷函数来设置
+ * @brief 由于操作系统相关的 target 换源都是系统级，所以 scope 都是固定的，我们提供此快捷函数来设置
  */
 void
-recipe_set_OS_scope (Target *dish)
+recipe_set_OS_scope (Target *target)
 {
-  xy_cant_be_null (dish);
+  xy_cant_be_null (target);
 
-  recipe_set_scope_cap (dish, ProjectScope, ScopeCap_Unable);
-  recipe_set_scope_cap (dish, UserScope,    ScopeCap_Unable);
-  recipe_set_scope_cap (dish, SystemScope,  ScopeCap_Able_And_Implemented);
+  recipe_set_scope_cap (target, ProjectScope, ScopeCap_Unable);
+  recipe_set_scope_cap (target, UserScope,    ScopeCap_Unable);
+  recipe_set_scope_cap (target, SystemScope,  ScopeCap_Able_And_Implemented);
 
-  recipe_set_default_scope (dish, SystemScope);
+  recipe_set_default_scope (target, SystemScope);
 }
 
 
 
 void
-recipe_allow_user_define (Target *dish)
+recipe_allow_user_define (Target *target)
 {
-  xy_cant_be_null (dish);
+  xy_cant_be_null (target);
 
-  dish->can_user_define = true;
-  dish->user_define_cap_explain = NULL;
+  target->can_user_define = true;
+  target->user_define_cap_explain = NULL;
 }
 
 void
-recipe_deny_user_define (Target *dish)
+recipe_deny_user_define (Target *target)
 {
-  xy_cant_be_null (dish);
+  xy_cant_be_null (target);
 
-  dish->can_user_define = false;
+  target->can_user_define = false;
 
-  dish->user_define_cap_explain = NULL;
+  target->user_define_cap_explain = NULL;
 }
 
 
 void
-recipe_set_note (Target *dish, const char *note_zh, const char *note_en)
+recipe_set_note (Target *target, const char *note_zh, const char *note_en)
 {
-  xy_cant_be_null (dish);
+  xy_cant_be_null (target);
 
   const char *msg = CHINESE ? note_zh : note_en;
 
   if (msg)
-    dish->note = xy_strdup (msg);
+    target->note = xy_strdup (msg);
 }
 
 
@@ -472,9 +472,9 @@ chef_verify_contributor (const char *id)
  * @brief 设置 Chefs (recipe 主要作者)
  */
 void
-recipe_set_authors (Target *dish, size_t count, ...)
+recipe_set_authors (Target *target, size_t count, ...)
 {
-  xy_cant_be_null (dish);
+  xy_cant_be_null (target);
 
   if (count == 0)
     {
@@ -485,23 +485,23 @@ recipe_set_authors (Target *dish, size_t count, ...)
   va_list args;
   va_start (args, count);
 
-  dish->authors = xy_seq_new ();
+  target->authors = xy_seq_new ();
 
   for (size_t i = 0; i < count; i++)
     {
       char *id = va_arg (args, char*);
-      xy_seq_push (dish->authors, chef_verify_contributor (id));
+      xy_seq_push (target->authors, chef_verify_contributor (id));
     }
 
   va_end (args);
 }
 
 void
-recipe_set_contributors (Target *dish, uint32_t count, ...)
+recipe_set_contributors (Target *target, uint32_t count, ...)
 {
-  xy_cant_be_null (dish);
+  xy_cant_be_null (target);
 
-  dish->contributors = xy_seq_new ();
+  target->contributors = xy_seq_new ();
 
   if (count == 0)
     {
@@ -514,7 +514,7 @@ recipe_set_contributors (Target *dish, uint32_t count, ...)
   for (uint32_t i = 0; i < count; i++)
     {
       char *id = va_arg (args, char*);
-      xy_seq_push (dish->contributors, chef_verify_contributor (id));
+      xy_seq_push (target->contributors, chef_verify_contributor (id));
     }
   va_end (args);
 }
@@ -522,11 +522,11 @@ recipe_set_contributors (Target *dish, uint32_t count, ...)
 
 
 void
-chef_set_sub_dishes (Target *dish, uint32_t count, ...)
+chef_set_subTargets (Target *target, uint32_t count, ...)
 {
-  xy_cant_be_null (dish);
+  xy_cant_be_null (target);
 
-  dish->sub_dishes = xy_seq_new ();
+  target->subTargets = xy_seq_new ();
 
   if (count < 1)
     {
@@ -538,8 +538,8 @@ chef_set_sub_dishes (Target *dish, uint32_t count, ...)
 
   for (uint32_t i = 0; i < count; i++)
     {
-      Target *sub_dish = va_arg (args, Target*);
-      xy_seq_push (dish->sub_dishes, sub_dish);
+      Target *subTarget = va_arg (args, Target*);
+      xy_seq_push (target->subTargets, subTarget);
     }
   va_end (args);
 }
@@ -547,43 +547,43 @@ chef_set_sub_dishes (Target *dish, uint32_t count, ...)
 
 
 void
-recipe_set_created_on (Target *dish, char *date)
+recipe_set_created_on (Target *target, char *date)
 {
-  xy_cant_be_null (dish);
+  xy_cant_be_null (target);
   xy_cant_be_null (date);
 
-  dish->created_on = xy_strdup (date);
+  target->created_on = xy_strdup (date);
 }
 
 
 void
-recipe_set_last_updated (Target *dish, char *date)
+recipe_set_last_updated (Target *target, char *date)
 {
-  xy_cant_be_null (dish);
+  xy_cant_be_null (target);
   xy_cant_be_null (date);
 
-  dish->last_updated = xy_strdup (date);
+  target->last_updated = xy_strdup (date);
 }
 
 
 
 /**
- * @note 某些 dish 需要修改 User-Agent
+ * @note 某些 target 需要修改 User-Agent
  * 由于单独测速 (chsrc measure) 的时候也需要进行此项修改，
  * 所以该函数不能仅仅放在 _setsrc() 里，而是应当放在 _prepare() 里
  */
 void
-chef_set_user_agent (char *user_agent)
+recipe_set_user_agent (char *user_agent)
 {
   ProgStatus.user_agent = user_agent;
 }
 
 
 void
-chef_all_sub_dishes_use_same_source_from (Target *combo_dish, Target *sources_dish)
+chef_all_subTargets_use_same_source_from (Target *comboTarget, Target *sources_target)
 {
-  xy_cant_be_null (combo_dish);
+  xy_cant_be_null (comboTarget);
 
-  combo_dish->all_sub_dishes_use_same_source = true;
-  combo_dish->sources_dish = sources_dish;
+  comboTarget->all_subTargets_use_same_source = true;
+  comboTarget->sources_target = sources_target;
 }

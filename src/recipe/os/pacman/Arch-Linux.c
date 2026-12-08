@@ -116,7 +116,7 @@ os_arch_resetsrc (char *option)
 
 
 /** ------------------------------------------------------------
- * archlinuxcn dish
+ * archlinuxcn target
  * ------------------------------------------------------------*/
 
 def_target(os_archlinuxcn, "archlinuxcn/archcn");

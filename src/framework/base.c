@@ -94,15 +94,15 @@ struct
   char *user_agent;
 
   /**
-   * combo dish 嵌套解析栈，该栈记录当前正在处理的 combo dish
+   * combo target 嵌套解析栈，该栈记录当前正在处理的 combo target
    *
-   * 用户只给一个 code/URL，但不同 sub dish 可能使用不同的源列表
+   * 用户只给一个 code/URL，但不同 sub target 可能使用不同的源列表
    */
   Target *ComboStack[MaxComboStackDepth];
   XySeq *ComboBackedUpPaths[MaxComboStackDepth];
   int ComboStackDepth;
 
-  /* 多个 sub dish 使用同一个源 */
+  /* 多个 sub target 使用同一个源 */
   Source SharedSource[MaxComboStackDepth];
 }
 ProgStatus =
@@ -135,18 +135,18 @@ ProgStore =
 
 
 /**
- * Dish Group mode (相反则称为 standalone mode)
+ * Target Group mode (相反则称为 standalone mode)
  *
- *   1. 一个 dish group 包含了多个 dish
- *   2. 触发该运行模式的 dish 被称为 combo dish，其只是一个 virtual dish，
- *      类似 APT 中的 virtual package，而这个 combo dish 包含了多个 sub dish
+ *   1. 一个 target group 包含了多个 target
+ *   2. 触发该运行模式的 target 被称为 combo target，其只是一个 virtual target，
+ *      类似 APT 中的 virtual package，而这个 combo target 包含了多个 sub target
  *
  * 目前使用该模式的有3个:
  *   - Python, JavaScript，因为二者的包管理器存在多个
  *   - uv，因为其需要换不止一个源
  */
 bool
-chsrc_in_dish_group_mode (void)
+chsrc_in_target_group_mode (void)
 {
   return ProgStatus.ComboStackDepth > 0;
 }
@@ -154,7 +154,7 @@ chsrc_in_dish_group_mode (void)
 bool
 chsrc_in_standalone_mode()
 {
-  return !chsrc_in_dish_group_mode();
+  return !chsrc_in_target_group_mode();
 }
 
 

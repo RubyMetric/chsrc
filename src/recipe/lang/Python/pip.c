@@ -23,7 +23,7 @@ pl_pip_prepare (void)
   recipe_allow_english(this);
   recipe_allow_user_define(this);
 
-  chef_use_other_dish_sources (this, &pl_pypi_target);
+  chef_use_other_target_sources (this, &pl_pypi_target);
 }
 
 
@@ -151,7 +151,7 @@ pl_pip_setsrc (char *option)
       char *msg = ENGLISH ? "pip doesn't support `-scope=project`. SKIP changing source!"
                           : "pip 不支持项目级换源，跳过换源";
       chsrc_error (msg);
-      // 不能直接退出，因为 combo dish 不能就此结束
+      // 不能直接退出，因为 combo target 不能就此结束
       return;
     }
 

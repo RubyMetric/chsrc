@@ -938,9 +938,9 @@ chsrc_backup (const char *path)
       return;
     }
 
-  /* combo dish 中多个 sub dish 可能操作同一配置文件。首个 sub dish
-   * 已经保留原始内容后，后续 sub dish 不应再覆盖该备份。 */
-  if (chsrc_in_dish_group_mode())
+  /* combo target 中多个 sub target 可能操作同一配置文件。首个 sub target
+   * 已经保留原始内容后，后续 sub target 不应再覆盖该备份。 */
+  if (chsrc_in_target_group_mode())
     {
       int depth = ProgStatus.ComboStackDepth - 1;
       XySeq *backed_up_paths = ProgStatus.ComboBackedUpPaths[depth];

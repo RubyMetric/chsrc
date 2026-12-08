@@ -6,17 +6,17 @@
 .\" Contributors  : Nul None <nul@none.org>
 .\"               |
 .\" Created On    : <2024-08-21>
-.\" Last Modified : <2026-08-22>
+.\" Last Modified : <2026-12-08>
 .\" ----------------------------------------------------------------
 
-.TH  chsrc  1  "2026-08-22"  "v0.2.7"  "RubyMetric chsrc"
+.TH  chsrc  1  "2026-12-08"  "v0.2.7"  "RubyMetric chsrc"
 
 .SH NAME
 chsrc - Change Source for every software on every platform from the command line
 
 .SH SYNOPSIS
 .SY chsrc
-<command> [options] [dish] [mirror]
+<command> [options] [target] [mirror]
 .YS
 
 
@@ -33,39 +33,39 @@ chsrc - Change Source for every software on every platform from the command line
 \fBlist\fR (或 \fBls\fR, 或 \fBl\fR)
 列出可用镜像源，和可换源菜品
 .TP
-.B list mirror/dish
+.B list mirror/target
 列出可用镜像源，或可换源菜品
 .B list os/lang/ware
 列出可换源的操作系统/编程语言/软件
 
 .SS 测速命令
 .TP
-.B measure/cesu \fI<dish>\fI
+.B measure/cesu \fI<target>\fI
 对该菜品所有源测速
 
 .SS 查看配置命令
 .TP
-.B list \fI<dish>\fR
+.B list \fI<target>\fR
 查看该菜品可用源与支持功能
 .TP
-.B get \fI<dish>\fR
+.B get \fI<target>\fR
 查看该菜品当前源的使用情况
 
 .SS 换源命令
 .TP
-.B set \fI<dish>\fR
+.B set \fI<target>\fR
 换源，自动测速后挑选最快源
 .TP
-.B set \fI<dish>\fR first
+.B set \fI<target>\fR first
 换源，使用维护团队测速第一的源
 .TP
-.B set \fI<dish>\fR \fI<mirror>\fR
-换源，指定使用某镜像站 (通过list <dish>查看)
+.B set \fI<target>\fR \fI<mirror>\fR
+换源，指定使用某镜像站 (通过list <target>查看)
 .TP
-.B set \fI<dish>\fR \fI<https://url>\fR
+.B set \fI<target>\fR \fI<https://url>\fR
 换源，用户自定义源URL
 .TP
-.B reset \fI<dish>\fR
+.B reset \fI<target>\fR
 重置，使用上游默认使用的源
 
 
@@ -76,7 +76,7 @@ chsrc - Change Source for every software on every platform from the command line
 Dry Run，模拟换源过程，命令仅打印并不运行
 .TP
 \fB-scope\fR
-设置换源的作用域，可选值有：project|user|system|default (通过ls \fI<dish>\fR查看支持情况)
+设置换源的作用域，可选值有：project|user|system|default (通过ls \fI<target>\fR查看支持情况)
 .TP
 \fB-ipv6\fR
 使用IPv6测速

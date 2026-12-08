@@ -10,11 +10,9 @@
 #define OS_Omarchy_CN       "https://pkgs.omarchy.cn"
 
 /** ------------------------------------------------------------
- * omarchy dish (换 OPR 专属仓库)
- *
  * Omarchy 的 Arch 主仓库由 Omarchy 按通道管理：stable/rc 使用快照镜像
  * （stable-mirror/rc-mirror.omarchy.org），edge 使用滚动镜像（mirror.omarchy.org）。
- * 本 dish 只负责 [omarchy] 段 (OPR)；OPR 的官方中国镜像由阿里云 CDN 提供。
+ * 本 recipe 只负责 [omarchy] 段 (OPR)；OPR 的官方中国镜像由阿里云 CDN 提供。
  * ------------------------------------------------------------*/
 
 /* 测速链接固定用 stable 的 omarchy.db：同通道 cn/org 内容一致，三通道体积相当(约 55-61 KB)，不代表当前通道 */
@@ -47,7 +45,7 @@ os_omarchy_prepare ()
     "Omarchy 4.5+ 中国区 Arch 镜像：将 /etc/omarchy/region 写为 cn，再运行 omarchy-refresh-pacman；它会覆盖本菜品设置，之后重跑 chsrc set omarchy omarchycn 即可。"
     "不带镜像站参数执行 chsrc set omarchy 会选用阿里云中国镜像。",
     "Only switches the OPR source; do not use chsrc set arch for the Arch main repositories. "
-    "For China on Omarchy 4.5+, write cn to /etc/omarchy/region and run omarchy-refresh-pacman; it overwrites this dish's setting, so rerun chsrc set omarchy omarchycn afterward. "
+    "For China on Omarchy 4.5+, write cn to /etc/omarchy/region and run omarchy-refresh-pacman; it overwrites this recipe's setting, so rerun chsrc set omarchy omarchycn afterward. "
     "Running chsrc set omarchy without a mirror selects the Aliyun China mirror.");
 
   def_sources_begin()
