@@ -375,20 +375,21 @@ void
 cli_print_dish_maintain_info (Target *dish, const char *input_dish_name, unsigned int indent)
 {
   char *indent_str = indent_level_to_string (indent);
-  if (dish->created_on)
-    {
-      char *msg = CHINESE ? "食谱创建: " : "Recipe Created On: ";
-      printf ("%s%s%s ", indent_str, bdblue(msg), dish->created_on);
-    }
 
   if (dish->last_updated)
     {
-      char *msg = CHINESE ? "食谱更新: " : "Recipe Last Updated: ";
-      printf ("%s%s\n", bdblue(msg), dish->last_updated);
+      char *msg = CHINESE ? "最后更新: " : "Recipe Last Updated: ";
+      printf ("%s%s ", bdblue(msg), dish->last_updated);
+    }
+
+  if (dish->created_on)
+    {
+      char *msg = CHINESE ? "创建时间: " : "Recipe Created On: ";
+      printf ("%s%s%s\n", indent_str, bdblue(msg), dish->created_on);
     }
 
   {
-    char *msg = CHINESE ? "主作者: " : "Authors: ";
+    char *msg = CHINESE ? "主要作者: " : "Authors: ";
     if (dish->authors && xy_seq_len(dish->authors) > 0)
       {
         printf ("%s%s", indent_str, bdblue(msg));
@@ -410,7 +411,7 @@ cli_print_dish_maintain_info (Target *dish, const char *input_dish_name, unsigne
   }
 
   {
-    char *msg = CHINESE ? "贡献者: " : "Contributors: ";
+    char *msg = CHINESE ? "参与贡献: " : "Contributors: ";
     if (dish->contributors && xy_seq_len(dish->contributors) > 0)
       {
         printf ("%s%s", indent_str, bdblue(msg));
