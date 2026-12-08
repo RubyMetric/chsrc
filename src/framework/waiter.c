@@ -524,8 +524,8 @@ callback_is_one_of_target_aliases (void *data, void *input)
  * 查询用户输入 `input` 是否与该 `menu` 中的某个 target 匹配
  *
  * @param[in]   menu    menu
- * @param[in]   input  用户输入的菜品名
- * @param[out]  target   返回匹配到的 Target 指针
+ * @param[in]   input   用户输入的目标名
+ * @param[out]  target  返回匹配到的 Target 指针
  *
  * @return 匹配到则返回true，未匹配到则返回false
  */
@@ -751,7 +751,7 @@ waiter_handle_Measure_Source (Target *target, const char *input, char *option)
     {
       if (!comboTarget_at_least_1_subTarget_has_source_from_mirror (target, option))
         {
-          char *default_msg = "该套餐的所有子菜品都不支持你指定的镜像站";
+          char *default_msg = "该combo target的所有子目标都不支持你指定的镜像站";
           chsrc_error (default_msg);
           exit (Exit_UserCause);
         }
@@ -864,7 +864,7 @@ waiter_handle_Set_Source (Target *target, const char *input, char *option)
         {
           if (!target->all_subTargets_use_same_source)
             {
-              char *default_msg = "该套餐不支持用户自定义源，因为该套餐的多个子菜品所需要的源不同，无法确定你提供的源到底适用于哪个子菜品，因此请尝试单独为每个子菜品指定源";
+              char *default_msg = "该 combo target 不支持用户自定义源，因为它的多个子目标所需要的源不同，无法确定你提供的源到底适用于哪个子目标，因此请尝试单独为每个子目标指定源";
               chsrc_error (default_msg);
               exit (Exit_Unsupported);
             }
@@ -873,7 +873,7 @@ waiter_handle_Set_Source (Target *target, const char *input, char *option)
         {
           if (!comboTarget_at_least_1_subTarget_has_source_from_mirror (target, mirror_code))
             {
-              char *default_msg = "该套餐的所有子菜品都不支持你指定的镜像站，请尝试使用其他镜像站或自定义源";
+              char *default_msg = "该 combo target 的所有子目标都不支持你指定的镜像站，请尝试使用其他镜像站或自定义源";
               chsrc_error (default_msg);
               exit (Exit_Unsupported);
             }
@@ -967,7 +967,7 @@ waiter_handle_user_command (Target *target, TargetCmd code, const char *input, c
       if (target_has_subTargets(target))
         {
           int sub_count = xy_seq_len(target->subTargets);
-          char *zh_msg = bdyellow(xy_strcat (5, "套餐 ", input, " 由 ", xy_int2str(sub_count), " 个子目标组成: "));
+          char *zh_msg = bdyellow(xy_strcat (5, "combo target ", input, " 由 ", xy_int2str(sub_count), " 个子目标组成: "));
           char *en_msg = bdyellow(xy_strcat (5, "Combo target '", input, "' consists of ", xy_int2str(sub_count), " sub targets\n"));
 
           for (size_t i=0; i<sub_count; i++)

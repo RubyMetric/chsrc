@@ -9,7 +9,7 @@
  !               | @NewbieXvwu
  !               |
  ! Created On    : <2023-12-28>
- ! Last Modified : <2026-08-19>
+ ! Last Modified : <2026-12-08>
  ! ---------------------------------------------------------- -->
 
 <div align="center">
@@ -59,14 +59,8 @@
 
 ---
 
-> [!NOTE]
-> 这也许是你可以参与的第一个现实世界中有用的C语言项目，[用 VS Code 一分钟内上手编译、运行、测试 chsrc](./doc/01-开发与构建.md)
->
-> 欢迎对 GitHub、Gitee 协作不熟悉的人以此为契机学习参与贡献, 欢迎任何编程初学者。[从开发到提交PR，我们覆盖全流程文档](./doc/)
----
-
 > [!IMPORTANT]
-> **`chsrc` 可换源 65+ 菜品。每个人仅仅贡献和维护自己熟悉的部分，回报是得到其他所有领域专家的帮助。** [欢迎成为 recipe 维护者](https://github.com/RubyMetric/chsrc/issues/275)
+> **`chsrc` 可换源 65+ 目标。每个人仅仅贡献和维护自己熟悉的部分，回报是得到其他所有领域专家的帮助。** 这也许是你可以参与的第一个现实世界中有用的C语言项目，[用 VS Code 一分钟内上手编译、运行、测试 chsrc](./doc/01-开发与构建.md)
 
 <br>
 
@@ -340,42 +334,6 @@ git clone https://gitee.com/RubyMetric/chsrc.git; cd chsrc; make
 ## 💡 使用
 
 ```bash
-名称:
-   chsrc - Change Source - (GPLv3+)
-
-使用:
-   chsrc <command> [options] [target] [mirror]
-
-命令:
-   help,  h                 打印此帮助，或 -h, --help
-   issue, i                 查看相关issue
-
-   list, ls, l              列出可用镜像站和可换源菜品
-   list  mirror|target        列出支持的: 镜像站/换源菜品
-   list  os|lang|ware       列出支持的: 操作系统/编程语言/软件
-   list   <target>            查看该菜品可用源与支持功能
-
-   measure, m, cesu <target>  对该菜品所有源测速
-
-   get, g <target>            查看该菜品当前源的使用情况
-
-   set, s <target>            换源，自动测速后挑选最快源
-   set    <target>  first     换源，使用维护团队测速第一的源
-   set    <target> <mirror>   换源，指定使用某镜像站 (通过list <target>查看)
-   set    <target>  <URL>     换源，用户自定义源URL
-   reset  <target>            重置，使用上游默认使用的源
-
-选项:
-   -dry                       Dry Run，模拟换源过程，命令仅打印并不运行
-   -scope=project|user|system 仅对本项目换源 / 用户级换源 / 系统级换源 (通过ls <target>查看)
-   -ipv6                      使用IPv6测速
-   -en(glish)                 使用英文输出
-   -no-color                  无颜色输出
-```
-
-<br>
-
-```bash
 自动测速，寻找最快者，换源
 
     $ chsrc set ruby
@@ -393,7 +351,7 @@ git clone https://gitee.com/RubyMetric/chsrc.git; cd chsrc; make
 
     $ chsrc set ruby https://gems.ruby-china.com/
 
-对支持 *项目级* 换源的菜品，可以避免全局（*系统级* 或 *用户级*）换源
+对支持 *项目级* 换源的目标，可以避免全局（*系统级* 或 *用户级*）换源
 
     $ chsrc set -scope=project bundler
     $ chsrc set -scope project pdm
@@ -401,110 +359,7 @@ git clone https://gitee.com/RubyMetric/chsrc.git; cd chsrc; make
 
 <br>
 
-## 编程语言开发
 
-```bash
-chsrc set ruby|rb|gem|bundler|rubygems
-
-chsrc set python | py | pypi # 同时换 pip, poetry, pdm, uv 这4个包管理器，也可以4个独立换源
-  chsrc set pip
-  chsrc set poetry
-  chsrc set pdm
-  chsrc set uv
-
-chsrc set rye
-
-chsrc set node | nodejs # 同时换 npm, yarn 和 pnpm 这3个包管理器，也可以3个独立换源
-  chsrc set npm
-  chsrc set yarn
-  chsrc set pnpm
-
-chsrc set nvm
-chsrc set bun
-
-chsrc set perl | cpan
-chsrc set php  | composer
-chsrc set lua  | luarocks
-
-chsrc set rust | cargo | crate
-chsrc set rustup
-
-chsrc set go
-chsrc set java    | maven | mvn | maven-daemon | mvnd | gradle
-chsrc set clojure | clojars
-chsrc set dart    | pub
-chsrc set flutter
-chsrc set haskell | hackage | cabal | stack
-chsrc set ocaml   | opam
-
-# 同时会为 bioconductor 换源
-chsrc set r | cran
-chsrc set julia
-```
-
-<br>
-
-## 操作系统
-
-```bash
-sudo chsrc set ubuntu
-sudo chsrc set zorinos
-sudo chsrc set linuxmint
-sudo chsrc set debian
-sudo chsrc set fedora
-# 同时支持 Leap 和 Tumbleweed
-sudo chsrc set opensuse
-sudo chsrc set kali
-sudo chsrc set arch
-sudo chsrc set archlinuxcn
-sudo chsrc set manjaro
-sudo chsrc set gentoo
-sudo chsrc set rocky | rockylinux
-sudo chsrc set alma  | almalinux
-sudo chsrc set alpine
-sudo chsrc set voidlinux
-sudo chsrc set solus
-sudo chsrc set ros   | ros2
-sudo chsrc set trisquel
-sudo chsrc set linuxlite
-sudo chsrc set raspi | raspberrypi
-sudo chsrc set armbian
-sudo chsrc set openwrt
-
-sudo chsrc set openeuler
-sudo chsrc set openanolis | anolis
-sudo chsrc set openkylin
-sudo chsrc set deepin
-
-chsrc set msys2 | msys
-
-# Android
-chsrc set termux
-
-# BSD
-sudo chsrc set freebsd
-sudo chsrc set openbsd
-sudo chsrc set netbsd
-```
-
-<br>
-
-## 软件
-
-```bash
-chsrc set winget
-chsrc set brew      | homebrew
-chsrc set cocoapods | cocoa | pod
-chsrc set dockerhub | docker
-chsrc set flathub   | flatpak
-chsrc set nix
-chsrc set guix
-chsrc set emacs  | elpa
-chsrc set tex    | ctan | latex | texlive | miktex
-chsrc set conda  | anaconda
-```
-
-<br>
 
 ## 📝 许可证
 

@@ -40,7 +40,7 @@
 
 ## 基本概念
 
-- `target`: 所要换源的菜品
+- `target`: 所要换源的目标
 - `combo target`: 一个 `target` 包含了多个子 `target`，比如 `Python` 包含了该语言的多个包管理器
 
 - `category`: 是 `target category` 的简写，即 `target` 所属的类别，可以是 **编程语言**，**操作系统**，**软件** 三类之一

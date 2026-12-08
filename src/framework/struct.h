@@ -178,7 +178,7 @@ Contributor;
 
 typedef struct Target
 {
-  /* 以 / 为分隔符的多个菜品别名 */
+  /* 以 / 为分隔符的多个目标别名 */
   char *aliases;
 
   void (*getfn)   (char *option);

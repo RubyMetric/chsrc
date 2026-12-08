@@ -104,10 +104,10 @@ like `$CHSRC list ware`,  qr/brew\s*homebrew/,   'chsrc list ware';
 
 =end comment
 =cut
-my $get_null = qr/chsrc: 请提供想要查看源的菜品名/u;
+my $get_null = qr/chsrc: 请提供想要查看源的目标名/u;
 like `$CHSRC get -no-color 2>&1`,  $get_null,    'chsrc get -no-color';
 
-my $fake_target_name = qr/暂不支持的换源菜品/;
+my $fake_target_name = qr/暂不支持的换源目标/;
 like `$CHSRC get fake_target_name 2>&1`,  $fake_target_name, 'chsrc get fake_target_name';
 
 
@@ -124,18 +124,18 @@ like `$CHSRC get fake_target_name 2>&1`,  $fake_target_name, 'chsrc get fake_tar
 my $URL = 'https://abc.com/';
 
 # uv combo
-my $set_uv_abcd = qr/该套餐的所有子菜品都不支持你指定的镜像站/;
+my $set_uv_abcd = qr/该 combo target 的所有子目标都不支持你指定的镜像站/;
 like `$CHSRC set uv abcd 2>&1`,  $set_uv_abcd, 'chsrc set uv abcd';
 
-my $set_uv_url = qr/该套餐不支持用户自定义源/;
+my $set_uv_url = qr/该 combo target 不支持用户自定义源/;
 like `$CHSRC set uv $URL 2>&1`,  $set_uv_url, "chsrc set uv $URL";
 
 # js combo
 my $set_js_url = qr/食谱更新.*\n食谱更新.*\n食谱更新/;
-# 如果有 npm, yarn, pnpm 这三个子菜品，再打开此测试
+# 如果有 npm, yarn, pnpm 这三个子目标，再打开此测试
 # like `$CHSRC set js $URL`,  $set_js_url, "chsrc set js $URL";
 
-my $measure_js = qr/js 由以下3个子菜品组成.*\nnpm\nyarn\npnpm/;
+my $measure_js = qr/js 由以下3个子目标组成.*\nnpm\nyarn\npnpm/;
 like `$CHSRC measure -no-color js`, $measure_js, 'chsrc measure -no-color js';
 
 my $list_js = qr/食谱创建.*食谱创建.*食谱创建.*/s;

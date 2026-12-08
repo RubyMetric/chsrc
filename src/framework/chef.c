@@ -530,7 +530,7 @@ chef_set_subTargets (Target *target, uint32_t count, ...)
 
   if (count < 1)
     {
-      chsrc_breakdown ("套餐必须至少有一个子菜品");
+      chsrc_breakdown ("组合目标中必须至少有一个子目标");
     }
 
   va_list args;

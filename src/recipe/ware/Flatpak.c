@@ -23,8 +23,7 @@ wr_flatpak_prepare ()
   recipe_deny_english(this);
   recipe_allow_user_define(this);
 
-  recipe_set_note (this, "对Flathub菜品进行测速的文件非常小，测速效果严重失真，若你知道可供测速的URL，欢迎参与贡献: chsrc issue",
-                       "The test file for Flathub is very small, causing inaccurate speed test results. If you know a URL suitable for speed testing, welcome to contribute: chsrc issue");
+  recipe_set_note (this, "对 Flathub 目标进行测速的文件非常小，测速效果严重失真，若你知道可供测速的URL，欢迎参与贡献: chsrc issue", "The test file for Flathub is very small, causing inaccurate speed test results. If you know a URL suitable for speed testing, welcome to contribute: chsrc issue");
 
   def_sources_begin()
   {&UpstreamProvider, "https://flathub.org/repo",                  DelegateToUpstream},

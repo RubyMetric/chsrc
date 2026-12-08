@@ -46,15 +46,15 @@
    help,  h                 打印此帮助，或 -h, --help
    issue, i                 查看相关issue
 
-   list, ls, l              列出可用镜像站和可换源菜品
-   list  mirror|target        列出支持的: 镜像站/换源菜品
+   list, ls, l              列出可用镜像站和可换源目标
+   list  mirror|target      列出支持的: 镜像站/换源目标
    list  os|lang|ware       列出支持的: 操作系统/编程语言/软件
-   list   <target>          查看该菜品可用源与支持功能
+   list   <target>          查看该目标可用源与支持功能
 
-   measure, m, cesu <target>  对该菜品所有源测速
-   measure, m, cesu <target> <mirror>  仅对该菜品的指定镜像站测速
+   measure, m, cesu <target>  对该目标所有源测速
+   measure, <target> <mirror> 仅对该目标的指定镜像站测速
 
-   get, g <target>            查看该菜品当前源的使用情况
+   get, g <target>            查看该目标当前源的使用情况
 
    set, s <target>            换源，自动测速后挑选最快源
    set    <target>  first     换源，使用维护团队测速第一的源
@@ -96,12 +96,12 @@ COMMANDS:
    issue, i                 See related issues
 
    list, ls, l              List available mirror sites and supported targets
-   list  mirror|target        List supported:  mirror sites/supported targets
+   list  mirror|target      List supported:  mirror sites/supported targets
    list  os|lang|ware       List supported: OSes/Programming Languages/Softwares
    list   <target>          View available sources and supporting features for <target>
 
    measure, m, cesu <target>  Measure velocity of all sources of <target>
-   measure, m, cesu <target> <mirror>  Measure velocity of the source from <mirror-code> of <target>
+   measure, <target> <mirror> Measure velocity of the source from <mirror> of <target>
 
    get, g <target>            View the current source state for <target>
 
