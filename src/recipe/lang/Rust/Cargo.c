@@ -2,12 +2,12 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  * ------------------------------------------------------------*/
 
-def_dish(pl_rust_cargo, "rust/cargo/crate/crates");
+def_target(pl_rust_cargo, "rust/cargo/crate/crates");
 
 void
 pl_rust_cargo_prepare (void)
 {
-  chef_prep_this_dish (pl_rust_cargo, gsr);
+  recipe_prepare_this (pl_rust_cargo, gsr);
 
   recipe_set_created_on   (this, "2023-08-30");
   recipe_set_last_updated (this, "2026-12-03");
@@ -65,7 +65,7 @@ pl_rust_cargo_note_get_src_default ()
   else
     chsrc_note2 ("Cargo 中未自定义源，显示默认源：");
 
-    Source default_source = chsrc_yield_source (&pl_rust_cargo_dish, "upstream");
+    Source default_source = chsrc_yield_source (&pl_rust_cargo_target, "upstream");
     say (default_source.url);
 }
 

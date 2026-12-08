@@ -2,12 +2,12 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  * ------------------------------------------------------------*/
 
-def_dish(os_ros, "ros/ros2");
+def_target(os_ros, "ros/ros2");
 
 void
 os_ros_prepare ()
 {
-  chef_prep_this_dish (os_ros, gs);
+  recipe_prepare_this (os_ros, gs);
 
   recipe_set_created_on   (this, "2023-09-03");
   recipe_set_last_updated (this, "2025-08-10");

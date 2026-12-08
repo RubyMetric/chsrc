@@ -2,12 +2,12 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  * ------------------------------------------------------------*/
 
-def_dish(os_debian, "debian");
+def_target(os_debian, "debian");
 
 void
 os_debian_prepare ()
 {
-  chef_prep_this_dish (os_debian, gsr);
+  recipe_prepare_this (os_debian, gsr);
 
   recipe_set_created_on   (this, "2023-09-02");
   recipe_set_last_updated (this, "2026-08-11");

@@ -2,12 +2,12 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  * ------------------------------------------------------------*/
 
-def_dish(pl_java, "java/maven/mvn/maven-daemon/mvnd/gradle");
+def_target(pl_java, "java/maven/mvn/maven-daemon/mvnd/gradle");
 
 void
 pl_java_prepare ()
 {
-  chef_prep_this_dish (pl_java, gsr);
+  recipe_prepare_this (pl_java, gsr);
 
   recipe_set_created_on   (this, "2023-08-31");
   recipe_set_last_updated (this, "2026-11-08");

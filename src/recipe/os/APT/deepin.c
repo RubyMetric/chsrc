@@ -2,12 +2,12 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  * ------------------------------------------------------------*/
 
-def_dish(os_deepin, "deepin");
+def_target(os_deepin, "deepin");
 
 void
 os_deepin_prepare ()
 {
-  chef_prep_this_dish (os_deepin, gsr);
+  recipe_prepare_this (os_deepin, gsr);
 
   recipe_set_created_on   (this, "2023-09-26");
   recipe_set_last_updated (this, "2025-08-10");

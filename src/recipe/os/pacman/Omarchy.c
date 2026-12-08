@@ -25,12 +25,12 @@ static MirrorSite OmarchyCN =
   {NotSkip, NA, NA, "https://pkgs.omarchy.cn/stable/x86_64/omarchy.db", ACCURATE}
 };
 
-def_dish(os_omarchy, "omarchy");
+def_target(os_omarchy, "omarchy");
 
 void
 os_omarchy_prepare ()
 {
-  chef_prep_this_dish (os_omarchy, gsr);
+  recipe_prepare_this (os_omarchy, gsr);
 
   recipe_set_created_on   (this, "2026-09-06");
   recipe_set_last_updated (this, "2026-11-06");

@@ -2,12 +2,12 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  * ------------------------------------------------------------*/
 
-def_dish(pl_dart, "dart/pub");
+def_target(pl_dart, "dart/pub");
 
 void
 pl_dart_prepare (void)
 {
-  chef_prep_this_dish (pl_dart, gsr);
+  recipe_prepare_this (pl_dart, gsr);
 
   recipe_set_created_on   (this, "2023-09-10");
   recipe_set_last_updated (this, "2025-07-11");

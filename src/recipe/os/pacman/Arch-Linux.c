@@ -2,7 +2,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  * ------------------------------------------------------------*/
 
-def_dish(os_arch, "arch/archlinux");
+def_target(os_arch, "arch/archlinux");
 
 #define OS_Pacman_MirrorList "/etc/pacman.d/mirrorlist"
 #define OS_Pacman_ArchLinuxCN_MirrorList "/etc/pacman.conf"
@@ -13,7 +13,7 @@ def_dish(os_arch, "arch/archlinux");
 void
 os_arch_prepare ()
 {
-  chef_prep_this_dish (os_arch, gsr);
+  recipe_prepare_this (os_arch, gsr);
 
   recipe_set_created_on   (this, "2023-09-05");
   recipe_set_last_updated (this, "2026-09-07");
@@ -119,12 +119,12 @@ os_arch_resetsrc (char *option)
  * archlinuxcn dish
  * ------------------------------------------------------------*/
 
-def_dish(os_archlinuxcn, "archlinuxcn/archcn");
+def_target(os_archlinuxcn, "archlinuxcn/archcn");
 
 void
 os_archlinuxcn_prepare ()
 {
-  chef_prep_this_dish (os_archlinuxcn, gs);
+  recipe_prepare_this (os_archlinuxcn, gs);
 
   recipe_set_created_on   (this, "2023-09-05");
   recipe_set_last_updated (this, "2025-09-12");

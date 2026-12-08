@@ -5,12 +5,12 @@
  * 同一级别的、根社区发布的系统
  * ------------------------------------------------------------*/
 
-def_dish(os_openkylin, "openkylin");
+def_target(os_openkylin, "openkylin");
 
 void
 os_openkylin_prepare ()
 {
-  chef_prep_this_dish (os_openkylin, gsr);
+  recipe_prepare_this (os_openkylin, gsr);
 
   recipe_set_created_on   (this, "2023-09-06");
   recipe_set_last_updated (this, "2025-08-10");

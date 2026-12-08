@@ -4,12 +4,12 @@
  * MiKTeX 和 TeX Live 都是流行的 LaTeX 发行版，但它们是不同的实现
  * ------------------------------------------------------------*/
 
-def_dish(wr_tex, "latex/ctan/tex/texlive/miktex/tlmgr/mpm");
+def_target(wr_tex, "latex/ctan/tex/texlive/miktex/tlmgr/mpm");
 
 void
 wr_tex_prepare ()
 {
-  chef_prep_this_dish (wr_tex, gs);
+  recipe_prepare_this (wr_tex, gs);
 
   recipe_set_created_on   (this, "2023-09-10");
   recipe_set_last_updated (this, "2025-08-09");

@@ -2,12 +2,12 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  * ------------------------------------------------------------*/
 
-def_dish(os_openwrt, "openwrt/opkg/LEDE");
+def_target(os_openwrt, "openwrt/opkg/LEDE");
 
 void
 os_openwrt_prepare ()
 {
-  chef_prep_this_dish (os_openwrt, gsr);
+  recipe_prepare_this (os_openwrt, gsr);
 
   recipe_set_created_on   (this, "2024-08-08");
   recipe_set_last_updated (this, "2025-08-10");

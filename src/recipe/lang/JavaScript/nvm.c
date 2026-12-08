@@ -2,12 +2,12 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  * ------------------------------------------------------------*/
 
-def_dish(pl_nvm, "nvm");
+def_target(pl_nvm, "nvm");
 
 void
 pl_nvm_prepare (void)
 {
-  chef_prep_this_dish (pl_nvm, gsr);
+  recipe_prepare_this (pl_nvm, gsr);
 
   recipe_set_created_on   (this, "2024-09-23");
   recipe_set_last_updated (this, "2025-06-19");
@@ -25,7 +25,7 @@ pl_nvm_prepare (void)
 
   recipe_set_note (this, "nvm 不支持 Fish shell", "nvm does not support Fish");
 
-  chef_use_other_dish_sources (this, &pl_nodejs_binary_dish);
+  chef_use_other_dish_sources (this, &pl_nodejs_binary_target);
 }
 
 
@@ -46,7 +46,7 @@ pl_nvm_getsrc (char *option)
 void
 pl_nvm_setsrc (char *option)
 {
-  Source source = chsrc_yield_source_and_confirm (&pl_nodejs_binary_dish, option);
+  Source source = chsrc_yield_source_and_confirm (&pl_nodejs_binary_target, option);
 
   char *w = xy_strcat (3, "export NVM_NODEJS_ORG_MIRROR=", source.url, "\n");
 

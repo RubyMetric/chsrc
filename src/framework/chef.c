@@ -11,34 +11,34 @@
  * 本文件的函数能够为一个 target 定义 recipe
  * ------------------------------------------------------------*/
 
-#define def_dish(t, aliases) void t##_getsrc(char *option);void t##_setsrc(char *option);void t##_resetsrc(char *option); Target t##_dish={aliases};
+#define def_target(t, aliases) void t##_getsrc(char *option);void t##_setsrc(char *option);void t##_resetsrc(char *option); Target t##_target={aliases};
 
 /* combo dish 不需要实现任何操作(除了preparefn)即可使用 */
-#define def_combo_dish(t, aliases) Target t##_dish={aliases};
+#define def_comboTarget(t, aliases) Target t##_target={aliases};
 
 /* 仅内部使用的 dish，只用来存储源信息，请参考 pl_nodejs_binary 以及 pl_pypi */
-#define def_sources_only_dish(t, name) Target t##_dish={"__internal__sources_only_dish__" name "__"}
+#define def_sources_only_target(t, name) Target t##_target={"__internal__sources_only_target__" name "__"}
 
 
 
-#define chef_allow_gsr(t) this->getfn = t##_getsrc; this->setfn = t##_setsrc; this->resetfn = t##_resetsrc;
-#define chef_allow_s(t)   this->getfn = NULL;       this->setfn = t##_setsrc; this->resetfn = NULL;
-#define chef_allow_sr(t)  this->getfn = NULL;       this->setfn = t##_setsrc; this->resetfn = t##_resetsrc;
-#define chef_allow_gs(t)  this->getfn = t##_getsrc; this->setfn = t##_setsrc; this->resetfn = NULL;
-#define chef_allow_NOOP(t)
-#define chef_prep_this_dish(t,op) Target *this = &t##_dish; this->prepared = true; chef_allow_##op(t);
+#define recipe_allow_gsr(t) this->getfn = t##_getsrc; this->setfn = t##_setsrc; this->resetfn = t##_resetsrc;
+#define recipe_allow_s(t)   this->getfn = NULL;       this->setfn = t##_setsrc; this->resetfn = NULL;
+#define recipe_allow_sr(t)  this->getfn = NULL;       this->setfn = t##_setsrc; this->resetfn = t##_resetsrc;
+#define recipe_allow_gs(t)  this->getfn = t##_getsrc; this->setfn = t##_setsrc; this->resetfn = NULL;
+#define recipe_allow_NOOP(t)
+#define recipe_prepare_this(t,op) Target *this = &t##_target; this->prepared = true; recipe_allow_##op(t);
 
 /* 简化 sources only dish 的编写 */
-#define chef_prep_this_sources_only_dish(t) Target *this = &t##_dish; this->prepared = true; chef_allow_NOOP(t);
+#define recipe_prep_this_sources_only_target(t) Target *this = &t##_target; this->prepared = true; recipe_allow_NOOP(t);
 
-#define chef_prep_this_combo_dish(t) Target *this = &t##_dish; this->prepared = true; chef_allow_NOOP(t);
+#define recipe_prepare_this_comboTarget(t) Target *this = &t##_target; this->prepared = true; recipe_allow_NOOP(t);
 
 /* 内部 sources only dish 的 preparefn 未通过 menu.c 的 add() 注册, 手动挂载 */
-#define chef_set_preparefn_for_sources_only_dish(t) t##_dish.preparefn = t##_prepare;
+#define chef_set_preparefn_for_sources_only_dish(t) t##_target.preparefn = t##_prepare;
 
 
-#define chef_use_this(t) Target *this = &t##_dish;
-#define chsrc_use_this_source(t) Target *this = &t##_dish; Source source = chsrc_yield_source_and_confirm (this, option);
+#define chef_use_this(t) Target *this = &t##_target;
+#define chsrc_use_this_source(t) Target *this = &t##_target; Source source = chsrc_yield_source_and_confirm (this, option);
 
 /**
  * 用于定义换源列表

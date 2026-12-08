@@ -2,12 +2,12 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  * ------------------------------------------------------------*/
 
-def_dish(pl_r, "r/cran");
+def_target(pl_r, "r/cran");
 
 void
 pl_r_prepare ()
 {
-  chef_prep_this_dish (pl_r, gs);
+  recipe_prepare_this (pl_r, gs);
 
   recipe_set_created_on   (this, "2023-09-21");
   recipe_set_last_updated (this, "2025-08-21");

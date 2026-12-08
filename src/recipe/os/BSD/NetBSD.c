@@ -2,12 +2,12 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  * ------------------------------------------------------------*/
 
-def_dish(os_netbsd, "netbsd");
+def_target(os_netbsd, "netbsd");
 
 void
 os_netbsd_prepare ()
 {
-  chef_prep_this_dish (os_netbsd, gs);
+  recipe_prepare_this (os_netbsd, gs);
 
   recipe_set_created_on   (this, "2023-09-05");
   recipe_set_last_updated (this, "2025-08-10");

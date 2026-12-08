@@ -2,12 +2,12 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  * ------------------------------------------------------------*/
 
-def_dish(pl_poetry, "poetry");
+def_target(pl_poetry, "poetry");
 
 void
 pl_poetry_prepare (void)
 {
-  chef_prep_this_dish (pl_poetry, gsr);
+  recipe_prepare_this (pl_poetry, gsr);
 
   recipe_set_created_on   (this, "2024-08-08");
   recipe_set_last_updated (this, "2025-07-11");
@@ -24,7 +24,7 @@ pl_poetry_prepare (void)
   recipe_allow_english(this);
   recipe_allow_user_define(this);
 
-  chef_use_other_dish_sources (this, &pl_pypi_dish);
+  chef_use_other_dish_sources (this, &pl_pypi_target);
 }
 
 void
@@ -40,7 +40,7 @@ pl_poetry_getsrc (char *option)
 void
 pl_poetry_setsrc (char *option)
 {
-  Source source = chsrc_yield_source_and_confirm (&pl_pypi_dish, option);
+  Source source = chsrc_yield_source_and_confirm (&pl_pypi_target, option);
 
   char *cmd = xy_2strcat ("poetry source add my_mirror ", source.url);
   chsrc_run (cmd, RunOpt_No_Last_New_Line);

@@ -9,12 +9,12 @@ static MirrorSite Api7 =
   {SKIP, ToFill, ToFill, NULL, ROUGH}
 };
 
-def_dish(pl_lua, "lua/luarocks");
+def_target(pl_lua, "lua/luarocks");
 
 void
 pl_lua_prepare ()
 {
-  chef_prep_this_dish (pl_lua, gs);
+  recipe_prepare_this (pl_lua, gs);
 
   recipe_set_created_on   (this, "2023-09-27");
   recipe_set_last_updated (this, "2025-08-22");

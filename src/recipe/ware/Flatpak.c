@@ -2,12 +2,12 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  * ------------------------------------------------------------*/
 
-def_dish(wr_flatpak, "flatpak/flathub");
+def_target(wr_flatpak, "flatpak/flathub");
 
 void
 wr_flatpak_prepare ()
 {
-  chef_prep_this_dish (wr_flatpak, gsr);
+  recipe_prepare_this (wr_flatpak, gsr);
 
   recipe_set_created_on   (this, "2023-09-11");
   recipe_set_last_updated (this, "2025-08-09");

@@ -31,7 +31,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  * ------------------------------------------------------------*/
 
-def_dish(<category>_<dish>);
+def_target(<category>_<dish>);
 
 /**
  * 定义专服务于该 dish 的镜像站，该例数据为虚拟填充
@@ -59,7 +59,7 @@ void
 <category>_<dish>_prepare (void)
 {
   // op 可以为 NOOP|s|sr|gsr|gs, 代表支持 Get Set Reset 三种操作
-  chef_prep_this_dish (<category>_<dish>, op);
+  recipe_prepare_this (<category>_<dish>, op);
 
   recipe_set_created_on   (this, "2024-08-09"); // 文件创建日期
   recipe_set_last_updated (this, "2025-08-12"); // 文件最后一次更新日期

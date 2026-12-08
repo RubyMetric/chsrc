@@ -2,12 +2,12 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  * ------------------------------------------------------------*/
 
-def_dish(os_almalinux, "alma/almalinux");
+def_target(os_almalinux, "alma/almalinux");
 
 void
 os_almalinux_prepare ()
 {
-  chef_prep_this_dish (os_almalinux, s);
+  recipe_prepare_this (os_almalinux, s);
 
   recipe_set_created_on   (this, "2024-06-12");
   recipe_set_last_updated (this, "2025-08-22");

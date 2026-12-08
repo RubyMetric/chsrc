@@ -2,14 +2,14 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  * ------------------------------------------------------------*/
 
-def_dish(wr_huggingface_cli, "huggingface-cli/huggingface/hf");
+def_target(wr_huggingface_cli, "huggingface-cli/huggingface/hf");
 
 
 
 void
 wr_huggingface_cli_prepare ()
 {
-  chef_prep_this_dish (wr_huggingface_cli, gsr);
+  recipe_prepare_this (wr_huggingface_cli, gsr);
 
   recipe_set_created_on   (this, "2026-10-26");
   recipe_set_last_updated (this, "2026-10-28");

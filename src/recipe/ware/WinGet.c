@@ -2,12 +2,12 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  * ------------------------------------------------------------*/
 
-def_dish(wr_winget, "winget");
+def_target(wr_winget, "winget");
 
 void
 wr_winget_prepare ()
 {
-  chef_prep_this_dish (wr_winget, gsr);
+  recipe_prepare_this (wr_winget, gsr);
 
   recipe_set_created_on   (this, "2024-06-07");
   recipe_set_last_updated (this, "2026-12-02");

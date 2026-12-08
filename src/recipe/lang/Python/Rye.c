@@ -4,12 +4,12 @@
  * 由于Rye已经有后继uv了，所以我们不把该管理器纳入Python group中
  * ------------------------------------------------------------*/
 
-def_dish(pl_rye, "rye");
+def_target(pl_rye, "rye");
 
 void
 pl_rye_prepare (void)
 {
-  chef_prep_this_dish (pl_rye, gsr);
+  recipe_prepare_this (pl_rye, gsr);
 
   recipe_set_created_on   (this, "2024-12-06");
   recipe_set_last_updated (this, "2025-08-09");
@@ -25,7 +25,7 @@ pl_rye_prepare (void)
   recipe_allow_english(this);
   recipe_allow_user_define(this);
 
-  chef_use_other_dish_sources (this, &pl_pypi_dish);
+  chef_use_other_dish_sources (this, &pl_pypi_target);
 }
 
 char *
@@ -54,7 +54,7 @@ void
 pl_rye_setsrc (char *option)
 {
   /* 并不在 Python combo 中，所以不考虑 dish group mode 情况，仅使用 PyPI 提供的源 */
-  Source source = chsrc_yield_source_and_confirm (&pl_pypi_dish, option);
+  Source source = chsrc_yield_source_and_confirm (&pl_pypi_target, option);
 
   const char *content = RAWSTR_pl_rye_config;
 

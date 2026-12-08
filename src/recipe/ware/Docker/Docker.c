@@ -19,12 +19,12 @@ Fit2Cloud =
   {SKIP, ToFill, ToFill, NULL, ROUGH}
 };
 
-def_dish(wr_docker, "docker/dockerhub");
+def_target(wr_docker, "docker/dockerhub");
 
 void
 wr_docker_prepare ()
 {
-  chef_prep_this_dish (wr_docker, gs);
+  recipe_prepare_this (wr_docker, gs);
 
   recipe_set_created_on   (this, "2024-06-08");
   recipe_set_last_updated (this, "2026-11-30");

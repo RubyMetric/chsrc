@@ -16,12 +16,12 @@ GoProxyIO =
   {NotSkip, NA, NA, "https://goproxy.io/github.com/aws/aws-sdk-go/@v/v1.45.2.zip", ACCURATE} // 30 MB
 };
 
-def_dish(pl_go, "go/golang/goproxy");
+def_target(pl_go, "go/golang/goproxy");
 
 void
 pl_go_prepare ()
 {
-  chef_prep_this_dish (pl_go, gsr);
+  recipe_prepare_this (pl_go, gsr);
 
   recipe_set_created_on   (this, "2023-08-30");
   recipe_set_last_updated (this, "2025-08-10");

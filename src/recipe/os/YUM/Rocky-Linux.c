@@ -2,12 +2,12 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  * ------------------------------------------------------------*/
 
-def_dish(os_rockylinux, "rocky/rockylinux");
+def_target(os_rockylinux, "rocky/rockylinux");
 
 void
 os_rockylinux_prepare ()
 {
-  chef_prep_this_dish (os_rockylinux, sr);
+  recipe_prepare_this (os_rockylinux, sr);
 
   recipe_set_created_on   (this, "2023-09-24");
   recipe_set_last_updated (this, "2025-08-10");

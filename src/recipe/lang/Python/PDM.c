@@ -2,12 +2,12 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  * ------------------------------------------------------------*/
 
-def_dish(pl_pdm, "pdm");
+def_target(pl_pdm, "pdm");
 
 void
 pl_pdm_prepare (void)
 {
-  chef_prep_this_dish (pl_pdm, gsr);
+  recipe_prepare_this (pl_pdm, gsr);
 
   recipe_set_created_on   (this, "2024-06-05");
   recipe_set_last_updated (this, "2025-07-11");
@@ -23,7 +23,7 @@ pl_pdm_prepare (void)
   recipe_allow_english(this);
   recipe_allow_user_define(this);
 
-  chef_use_other_dish_sources (this, &pl_pypi_dish);
+  chef_use_other_dish_sources (this, &pl_pypi_target);
 }
 
 
@@ -45,7 +45,7 @@ void
 pl_pdm_setsrc (char *option)
 {
   chsrc_ensure_program ("pdm");
-  Source source = chsrc_yield_source_and_confirm (&pl_pypi_dish, option);
+  Source source = chsrc_yield_source_and_confirm (&pl_pypi_target, option);
 
   char *cmd = NULL;
 

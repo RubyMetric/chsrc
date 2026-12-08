@@ -4,12 +4,12 @@
  * Trisquel基于Ubuntu开发，不含任何专有软件及专有固件，内核使用 Linux-libre
  * ------------------------------------------------------------*/
 
-def_dish(os_trisquel, "trisquel");
+def_target(os_trisquel, "trisquel");
 
 void
 os_trisquel_prepare ()
 {
-  chef_prep_this_dish (os_trisquel, gsr);
+  recipe_prepare_this (os_trisquel, gsr);
 
   recipe_set_created_on   (this, "2023-09-29");
   recipe_set_last_updated (this, "2025-08-10");

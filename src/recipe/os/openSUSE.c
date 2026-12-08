@@ -2,12 +2,12 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  * ------------------------------------------------------------*/
 
-def_dish(os_opensuse, "opensuse/opensuse-leap/opensuse-tumbleweed");
+def_target(os_opensuse, "opensuse/opensuse-leap/opensuse-tumbleweed");
 
 void
 os_opensuse_prepare ()
 {
-  chef_prep_this_dish (os_opensuse, s);
+  recipe_prepare_this (os_opensuse, s);
 
   recipe_set_created_on   (this, "2023-09-17");
   recipe_set_last_updated (this, "2025-08-10");

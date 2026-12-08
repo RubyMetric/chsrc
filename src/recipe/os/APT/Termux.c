@@ -2,12 +2,12 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  * ------------------------------------------------------------*/
 
-def_dish(os_termux, "termux");
+def_target(os_termux, "termux");
 
 void
 os_termux_prepare ()
 {
-  chef_prep_this_dish (os_termux, gsr);
+  recipe_prepare_this (os_termux, gsr);
 
   recipe_set_created_on   (this, "2025-03-04");
   recipe_set_last_updated (this, "2026-01-21");

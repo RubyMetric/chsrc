@@ -2,12 +2,12 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  * ------------------------------------------------------------*/
 
-def_dish(pl_npm, "npm");
+def_target(pl_npm, "npm");
 
 void
 pl_npm_prepare (void)
 {
-  chef_prep_this_dish (pl_npm, gsr);
+  recipe_prepare_this (pl_npm, gsr);
 
   recipe_set_created_on   (this, "2023-08-30");
   recipe_set_last_updated (this, "2026-08-12");
@@ -48,7 +48,7 @@ pl_npm_getsrc (char *option)
 void
 pl_npm_setsrc (char *option)
 {
-  Source source = chsrc_yield_source (&pl_npm_dish, option);
+  Source source = chsrc_yield_source (&pl_npm_target, option);
   if (chsrc_in_standalone_mode())
     chsrc_confirm_source(&source);
 

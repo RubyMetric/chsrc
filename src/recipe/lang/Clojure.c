@@ -2,12 +2,12 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  * ------------------------------------------------------------*/
 
-def_dish(pl_clojure, "clojure/clojars/cloj/lein");
+def_target(pl_clojure, "clojure/clojars/cloj/lein");
 
 void
 pl_clojure_prepare ()
 {
-  chef_prep_this_dish (pl_clojure, s);
+  recipe_prepare_this (pl_clojure, s);
 
   recipe_set_created_on   (this, "2023-09-10");
   recipe_set_last_updated (this, "2026-02-24");

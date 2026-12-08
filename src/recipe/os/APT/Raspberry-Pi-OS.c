@@ -4,12 +4,12 @@
  * Raspberry Pi OS 树莓派操作系统，以前称为 Raspbian
  * ------------------------------------------------------------*/
 
-def_dish(os_raspberrypi, "raspi/raspberrypi");
+def_target(os_raspberrypi, "raspi/raspberrypi");
 
 void
 os_raspberrypi_prepare ()
 {
-  chef_prep_this_dish (os_raspberrypi, gsr);
+  recipe_prepare_this (os_raspberrypi, gsr);
 
   recipe_set_created_on   (this, "2023-09-29");
   recipe_set_last_updated (this, "2025-08-10");

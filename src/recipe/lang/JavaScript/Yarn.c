@@ -2,12 +2,12 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  * ------------------------------------------------------------*/
 
-def_dish(pl_yarn, "yarn");
+def_target(pl_yarn, "yarn");
 
 void
 pl_yarn_prepare (void)
 {
-  chef_prep_this_dish (pl_yarn, gsr);
+  recipe_prepare_this (pl_yarn, gsr);
 
   recipe_set_created_on   (this, "2023-09-09");
   recipe_set_last_updated (this, "2025-07-11");
@@ -23,7 +23,7 @@ pl_yarn_prepare (void)
   recipe_allow_english(this);
   recipe_allow_user_define(this);
 
-  chef_use_other_dish_sources (this, &pl_npm_dish);
+  chef_use_other_dish_sources (this, &pl_npm_target);
 }
 
 static double
@@ -55,7 +55,7 @@ pl_yarn_getsrc (char *option)
 void
 pl_yarn_setsrc (char *option)
 {
-  Source source = chsrc_yield_source (&pl_npm_dish, option);
+  Source source = chsrc_yield_source (&pl_npm_target, option);
   if (chsrc_in_standalone_mode())
     chsrc_confirm_source(&source);
 

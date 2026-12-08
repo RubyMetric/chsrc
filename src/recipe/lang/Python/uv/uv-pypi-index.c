@@ -2,12 +2,12 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  * ------------------------------------------------------------*/
 
-def_dish(pl_uv_pypi_index, "uv-pypi-index");
+def_target(pl_uv_pypi_index, "uv-pypi-index");
 
 void
 pl_uv_pypi_index_prepare (void)
 {
-  chef_prep_this_dish (pl_uv_pypi_index, gsr);
+  recipe_prepare_this (pl_uv_pypi_index, gsr);
 
   recipe_set_created_on   (this, "2024-12-11");
   recipe_set_last_updated (this, "2026-08-19");
@@ -23,7 +23,7 @@ pl_uv_pypi_index_prepare (void)
   recipe_allow_english(this);
   recipe_allow_user_define(this);
 
-  chef_use_other_dish_sources (this, &pl_pypi_dish);
+  chef_use_other_dish_sources (this, &pl_pypi_target);
 }
 
 
@@ -59,7 +59,7 @@ pl_uv_pypi_index_getsrc (char *option)
         chsrc_note2 ("No source configured in uv, showing default upstream source:");
       else
         chsrc_note2 ("uv 中未配置源，显示默认上游源：");
-      Source default_source = chsrc_yield_source (&pl_pypi_dish, "upstream");
+      Source default_source = chsrc_yield_source (&pl_pypi_target, "upstream");
       println (default_source.url);
     }
 }

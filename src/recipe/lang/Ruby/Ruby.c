@@ -9,12 +9,12 @@ static MirrorSite RubyChina =
   {NotSkip, NA, NA, "https://gems.ruby-china.com/rubygems/gems/nokogiri-1.15.0-java.gem", ACCURATE} // 9.9 MB
 };
 
-def_dish(pl_ruby, "gem/ruby/rb/rubygem/rubygems/bundler");
+def_target(pl_ruby, "gem/ruby/rb/rubygem/rubygems/bundler");
 
 void
 pl_ruby_prepare (void)
 {
-  chef_prep_this_dish (pl_ruby, gsr);
+  recipe_prepare_this (pl_ruby, gsr);
 
   recipe_set_created_on   (this, "2023-08-29");
   recipe_set_last_updated (this, "2026-08-14");

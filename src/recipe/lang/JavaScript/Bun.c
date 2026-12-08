@@ -2,12 +2,12 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  * ------------------------------------------------------------*/
 
-def_dish(pl_bun, "bun");
+def_target(pl_bun, "bun");
 
 void
 pl_bun_prepare (void)
 {
-  chef_prep_this_dish (pl_bun, gsr);
+  recipe_prepare_this (pl_bun, gsr);
 
   recipe_set_created_on   (this, "2024-09-29");
   recipe_set_last_updated (this, "2026-10-23");
@@ -23,7 +23,7 @@ pl_bun_prepare (void)
   recipe_allow_english(this);
   recipe_allow_user_define(this);
 
-  chef_use_other_dish_sources (this, &pl_npm_dish);
+  chef_use_other_dish_sources (this, &pl_npm_target);
 }
 
 /**

@@ -9,12 +9,12 @@ static MirrorSite NpmMirror =
   {SKIP, NULL, NULL, NULL, ACCURATE}
 };
 
-def_sources_only_dish(pl_nodejs_binary, "nodejs-binary");
+def_sources_only_target(pl_nodejs_binary, "nodejs-binary");
 
 void
 pl_nodejs_binary_prepare (void)
 {
-  chef_prep_this_sources_only_dish (pl_nodejs_binary);
+  recipe_prep_this_sources_only_target (pl_nodejs_binary);
 
   recipe_set_created_on   (this, "2023-09-09");
   recipe_set_last_updated (this, "2026-08-12");

@@ -2,12 +2,12 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  * ------------------------------------------------------------*/
 
-def_dish(os_linuxlite, "linuxlite");
+def_target(os_linuxlite, "linuxlite");
 
 void
 os_linuxlite_prepare ()
 {
-  chef_prep_this_dish (os_linuxlite, gsr);
+  recipe_prepare_this (os_linuxlite, gsr);
 
   recipe_set_created_on   (this, "2023-09-29");
   recipe_set_last_updated (this, "2025-08-10");

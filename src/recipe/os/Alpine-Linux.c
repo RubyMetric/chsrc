@@ -2,12 +2,12 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  * ------------------------------------------------------------*/
 
-def_dish(os_alpine, "alpine");
+def_target(os_alpine, "alpine");
 
 void
 os_alpine_prepare ()
 {
-  chef_prep_this_dish (os_alpine, gs);
+  recipe_prepare_this (os_alpine, gs);
 
   recipe_set_created_on   (this, "2023-09-24");
   recipe_set_last_updated (this, "2026-07-22");

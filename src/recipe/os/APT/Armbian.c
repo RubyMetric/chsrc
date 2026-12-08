@@ -2,12 +2,12 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  * ------------------------------------------------------------*/
 
-def_dish(os_armbian, "armbian");
+def_target(os_armbian, "armbian");
 
 void
 os_armbian_prepare ()
 {
-  chef_prep_this_dish (os_armbian, gsr);
+  recipe_prepare_this (os_armbian, gsr);
 
   recipe_set_created_on   (this, "2024-06-14");
   recipe_set_last_updated (this, "2025-08-10");

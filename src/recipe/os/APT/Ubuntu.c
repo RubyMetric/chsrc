@@ -3,12 +3,12 @@
  * ------------------------------------------------------------*/
 
 /* Zorin OS 完全使用 Ubuntu 的换源方法，二者兼容 */
-def_dish(os_ubuntu, "ubuntu/zorinos");
+def_target(os_ubuntu, "ubuntu/zorinos");
 
 void
 os_ubuntu_prepare ()
 {
-  chef_prep_this_dish (os_ubuntu, gsr);
+  recipe_prepare_this (os_ubuntu, gsr);
 
   recipe_set_created_on   (this, "2023-08-30");
   recipe_set_last_updated (this, "2026-06-26");

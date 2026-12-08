@@ -2,12 +2,12 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  * ------------------------------------------------------------*/
 
-def_dish(os_gentoo, "gentoo");
+def_target(os_gentoo, "gentoo");
 
 void
 os_gentoo_prepare ()
 {
-  chef_prep_this_dish (os_gentoo, s);
+  recipe_prepare_this (os_gentoo, s);
 
   recipe_set_created_on   (this, "2023-09-05");
   recipe_set_last_updated (this, "2025-08-10");

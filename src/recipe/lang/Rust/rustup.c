@@ -5,12 +5,12 @@
 // Size: 20MB
 #define PL_Rustup_Speed_URL_Suffix
 
-def_dish(pl_rust_rustup, "rustup");
+def_target(pl_rust_rustup, "rustup");
 
 void
 pl_rust_rustup_prepare (void)
 {
-  chef_prep_this_dish (pl_rust_rustup, gsr);
+  recipe_prepare_this (pl_rust_rustup, gsr);
 
   recipe_set_created_on   (this, "2024-10-02");
   recipe_set_last_updated (this, "2026-09-06");

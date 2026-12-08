@@ -2,7 +2,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  * ------------------------------------------------------------*/
 
-def_dish(wr_nix, "nix");
+def_target(wr_nix, "nix");
 
 /**
  * 运行时检查到底是哪种安装方式
@@ -25,7 +25,7 @@ wr_nix_is_multi_user_installation_mode ()
 void
 wr_nix_prepare ()
 {
-  chef_prep_this_dish (wr_nix, s);
+  recipe_prepare_this (wr_nix, s);
 
   recipe_set_created_on   (this, "2023-09-26");
   recipe_set_last_updated (this, "2026-03-25");

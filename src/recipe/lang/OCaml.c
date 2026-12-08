@@ -2,12 +2,12 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  * ------------------------------------------------------------*/
 
-def_dish(pl_ocaml, "ocaml/opam");
+def_target(pl_ocaml, "ocaml/opam");
 
 void
 pl_ocaml_prepare ()
 {
-  chef_prep_this_dish (pl_ocaml, gs);
+  recipe_prepare_this (pl_ocaml, gs);
 
   recipe_set_created_on   (this, "2023-09-15");
   recipe_set_last_updated (this, "2025-08-10");
