@@ -323,6 +323,42 @@ measure_speed_for_every_source (Source sources[], int size, double speed_records
 
 
 /**
+ * 测速前检查 curl 是否可用
+ */
+static void
+check_curl_for_measure (void)
+{
+  bool exist_curl = chsrc_check_program_quietly_when_exist ("curl");
+  if (!exist_curl)
+    {
+      char *msg = CHINESE ? "没有curl命令，无法测速"
+                          : "No curl, unable to measure speed";
+      chsrc_error (msg);
+      exit (Exit_UserCause);
+    }
+
+  if (xy.on_windows)
+    {
+      char *curl_version = xy_run ("curl --version", 1);
+      /**
+       * https://github.com/RubyMetric/chsrc/issues/144
+       *
+       * Cygwin上，curl 的版本信息为:
+       *
+       *    curl 8.9.1 (x86_64-pc-cygwin)
+       *
+       */
+      if (strstr (curl_version, "pc-cygwin"))
+        {
+          char *msg = CHINESE ? "你使用的是Cygwin构建的curl，该版本的curl存在bug，请改用其他版本的curl"     : "You're using curl built by Cygwin which has a bug! Please use another curl!";
+          chsrc_error (msg);
+          exit (Exit_UserCause);
+        }
+    }
+}
+
+
+/**
  * 自动测速选择镜像站和源
  */
 Source
@@ -377,33 +413,7 @@ target_select_fastest_source (Target *target)
   if (2==size) only_one = true;
 
   /** --------------------------------------------- */
-  bool exist_curl = chsrc_check_program_quietly_when_exist ("curl");
-  if (!exist_curl)
-    {
-      char *msg = CHINESE ? "没有curl命令，无法测速"
-                          : "No curl, unable to measure speed";
-      chsrc_error (msg);
-      exit (Exit_UserCause);
-    }
-
-  if (xy.on_windows)
-    {
-      char *curl_version = xy_run ("curl --version", 1);
-      /**
-       * https://github.com/RubyMetric/chsrc/issues/144
-       *
-       * Cygwin上，curl 的版本信息为:
-       *
-       *    curl 8.9.1 (x86_64-pc-cygwin)
-       *
-       */
-      if (strstr (curl_version, "pc-cygwin"))
-        {
-          char *msg = CHINESE ? "你使用的是Cygwin构建的curl，该版本的curl存在bug，请改用其他版本的curl"     : "You're using curl built by Cygwin which has a bug! Please use another curl!";
-          chsrc_error (msg);
-          exit (Exit_UserCause);
-        }
-    }
+  check_curl_for_measure ();
   /* --------------------------------------------- */
 
   /* 总测速记录值 */
@@ -458,6 +468,52 @@ target_select_fastest_source (Target *target)
     }
 
   return source;
+}
+
+
+
+/**
+ * @brief 仅对指定镜像站的源进行测速，即 chsrc measure <target> <mirror>
+ *
+ * @note 与 target_select_fastest_source() 不同，这里不选择最快源，也不修改任何配置
+ */
+void
+target_measure_source_by_mirror_code (Target *target, const char *mirror_code)
+{
+  Source *found = NULL;
+  for (size_t i=0; i<target->sources_n; i++)
+    {
+      if (xy_streql_ci (target->sources[i].mirror->code, mirror_code))
+        {
+          found = &target->sources[i];
+          break;
+        }
+    }
+
+  if (!found)
+    {
+      char *msg1 = CHINESE ? "当前 " : "Currently ";
+      char *msg2 = CHINESE ? " 不存在镜像站 " : " has no source from mirror site ";
+      char *msg3 = CHINESE ? "，查看可用源请使用 chsrc list " : ", to see available sources, use chsrc list ";
+      chsrc_error (xy_strcat (6, msg1, target->aliases, msg2, mirror_code, msg3, target->aliases));
+      exit (Exit_UserCause);
+    }
+
+  if (in_dry_run_mode())
+    return;
+
+  check_curl_for_measure ();
+
+  char *msg = CHINESE ? "进行中" : "working";
+  xy_log_brkt (App_Name, bdpurple (CHINESE ? "测速" : "MEASURE"), msg);
+  br();
+
+  double speed_records[1];
+  measure_speed_for_every_source (found, 1, speed_records);
+  br();
+
+  char *url_msg = ENGLISH ? "URL of above source: " : "镜像源地址: ";
+  println (xy_2strcat (url_msg, green(found->url)));
 }
 
 

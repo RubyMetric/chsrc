@@ -52,6 +52,7 @@
    list   <target>          查看该菜品可用源与支持功能
 
    measure, m, cesu <target>  对该菜品所有源测速
+   measure, m, cesu <target> <mirror>  仅对该菜品的指定镜像站测速
 
    get, g <target>            查看该菜品当前源的使用情况
 
@@ -100,6 +101,7 @@ COMMANDS:
    list   <target>          View available sources and supporting features for <target>
 
    measure, m, cesu <target>  Measure velocity of all sources of <target>
+   measure, m, cesu <target> <mirror>  Measure velocity of the source from <mirror-code> of <target>
 
    get, g <target>            View the current source state for <target>
 

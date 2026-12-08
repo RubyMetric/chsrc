@@ -363,6 +363,11 @@ main (int argc, char const *argv[])
         }
       ProgMode.MeasureMode = true;
       target_name = argv[cli_arg_Target_pos];
+      char *mirrorCode = NULL;
+      if (argc >= cli_arg_Mirror_pos)
+        {
+          mirrorCode = xy_strdup (argv[cli_arg_Mirror_pos]);
+        }
 
       the_found_target = find_target (target_name);
       if (!the_found_target)
@@ -371,7 +376,7 @@ main (int argc, char const *argv[])
         }
       else
         {
-          waiter_handle_user_command (the_found_target, TargetCmd_Measure_Source, target_name, NULL);
+          waiter_handle_user_command (the_found_target, TargetCmd_Measure_Source, target_name, mirrorCode);
         }
       return Exit_OK;
     }

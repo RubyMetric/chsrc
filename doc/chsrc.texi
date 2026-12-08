@@ -95,6 +95,8 @@ Exit status:
 @item measure <target>
 @itemx cesu   <target>
 对该菜品所有源测速
+@item measure <target> <mirror>
+仅对该菜品的指定镜像站测速
 @end table
 
 @page

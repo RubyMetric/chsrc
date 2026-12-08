@@ -746,6 +746,36 @@ waiter_handle_List_Info (Target *target, const char *input, char *option)
 void
 waiter_handle_Measure_Source (Target *target, const char *input, char *option)
 {
+  /* 指定了镜像站代码: 仅测速该镜像站的源 */
+  if (option && target_has_subTargets(target))
+    {
+      if (!comboTarget_at_least_1_subTarget_has_source_from_mirror (target, option))
+        {
+          char *default_msg = "该套餐的所有子菜品都不支持你指定的镜像站";
+          chsrc_error (default_msg);
+          exit (Exit_UserCause);
+        }
+
+      for (size_t i=0; i<xy_seq_len(target->subTargets); i++)
+        {
+          Target *subTarget = xy_seq_at (target->subTargets, i);
+          subTarget->preparefn();
+          if (target_has_source_from_mirror (subTarget, option))
+            {
+              println (bdpurple(subTarget->aliases));
+              target_measure_source_by_mirror_code (subTarget, option);
+              br();
+            }
+        }
+      return;
+    }
+
+  if (option)
+    {
+      target_measure_source_by_mirror_code (target, option);
+      return;
+    }
+
   /* target group 不测速，让用户自己分别测速 */
   if (target_has_subTargets(target))
     {
@@ -926,8 +956,8 @@ waiter_handle_Reset_Source (Target *target, const char *input, char *option)
  * 某一个 target 的 authors 们 开始处理用户的某个请求
  *
  * @param  code    对 target 要执行的操作
- * @param  input   用户输入的原菜品字符串(为了在提示中还原用户的输入)
- * @param  option  额外的选项，可为NULL
+ * @param  input   用户输入的原目标字符串(为了在提示中还原用户的输入)
+ * @param  option  额外的选项/参数，可为NULL
  */
 void
 waiter_handle_user_command (Target *target, TargetCmd code, const char *input, char *option)
