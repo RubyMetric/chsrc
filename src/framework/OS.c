@@ -111,6 +111,36 @@ log_for_run_cmd_result (bool result, int exit_status, bool use_yellow_for_error)
 }
 
 
+/**
+ * 精简模式下，脚本执行的提示与结果，对应 `[chsrc 执行脚本] ...`
+ */
+static void
+log_for_execute_script (const char *details)
+{
+  xy_log_brkt (blue (App_Name), bdblue (CHINESE ? "执行脚本" : "EXECUTE SCRIPT"), details);
+  fflush (stdout);
+}
+
+static void
+log_for_execute_script_result (int exit_status)
+{
+  if (0 == exit_status)
+    {
+      char *msg = CHINESE ? YesMark " 执行成功" : YesMark " executed successfully";
+      xy_log_brkt (green (App_Name), bdgreen (CHINESE ? "执行脚本" : "EXECUTE SCRIPT"), green (msg));
+    }
+  else
+    {
+      char buf[16] = {0};
+      sprintf (buf, "%d", exit_status);
+      char *msg = CHINESE ? NoMark " 执行失败，退出状态: " : NoMark " executed unsuccessfully, exit status: ";
+      xy_log_brkt (yellow (App_Name), bdyellow (CHINESE ? "执行脚本" : "EXECUTE SCRIPT"),
+                   xy_2strcat (yellow (msg), bdyellow (buf)));
+    }
+  fflush (stdout);
+}
+
+
 
 #define Quiet_When_Exist    0x00
 #define Noisy_When_Exist    0x01
@@ -385,7 +415,7 @@ void
 chsrc_run_as_bash_file (const char *script_content)
 {
   chsrc_run_as_script_file (script_content, "bash_script", ".bash", "bash \"",
-                            CHINESE ? "即将执行 Bash 脚本内容:" : "The Bash script content will be executed:");
+                            CHINESE ? "执行 Bash 脚本，代码为:" : "Execute Bash script, code:");
 }
 
 
@@ -396,7 +426,7 @@ void
 chsrc_run_as_sh_file (const char *script_content)
 {
   chsrc_run_as_script_file (script_content, "sh_script", ".sh", "sh \"",
-                            CHINESE ? "即将执行 sh 脚本内容:" : "The sh script content will be executed:");
+                            CHINESE ? "执行 sh 脚本，代码为:" : "Execute sh script, code:");
 }
 
 
@@ -407,7 +437,7 @@ void
 chsrc_run_as_pwsh_file (const char *script_content)
 {
   chsrc_run_as_script_file (script_content, "pwsh_script", ".ps1", "pwsh -ExecutionPolicy Bypass -File \"",
-                            CHINESE ? "即将执行 PowerShell (v7以上) 脚本内容:" : "The PowerShell script content will be executed:");
+                            CHINESE ? "执行 PowerShell (v7及以上) 脚本，代码为:" : "Execute PowerShell (v7 or above) script, code:");
 }
 
 
@@ -418,7 +448,7 @@ void
 chsrc_run_as_powershellv5_file (const char *script_content)
 {
   chsrc_run_as_script_file (script_content, "psv5_script", ".ps1", "powershell -ExecutionPolicy Bypass -File \"",
-                            CHINESE ? "即将执行 PowerShell v5 脚本内容:" : "The PowerShell v5 script content will be executed:");
+                            CHINESE ? "执行 PowerShell v5 脚本，代码为:" : "Execute PowerShell v5 script, code:");
 }
 
 

@@ -322,7 +322,7 @@ chsrc_create_temp_file (const char *filename, const char *postfix, bool loud, ch
     ? xy_2strcat ("已创建临时文件: ", tmpfile)
     : xy_2strcat ("Temporary file created: ", tmpfile);
   if (loud) chsrc_succ2 (msg);
-  else chsrc_log2 (msg);
+  else if (in_verbose_mode () || in_dry_run_mode ()) chsrc_log2 (msg);
   free (msg);
 
   /**
@@ -491,8 +491,11 @@ static void
 chsrc_run_as_script_file (const char *script_content, const char *filename, const char *postfix,
                           const char *cmd_prefix, const char *msg)
 {
-  chsrc_note2 (msg);
+  log_for_execute_script (msg);
   println (faint(script_content));
+  /* Windows 的 CRT 不支持行缓冲，或 stdout 被重定向时为全缓冲，需手动刷新，保证先于子进程输出 */
+  fflush (stdout);
+
   if (in_dry_run_mode ())
     {
       char *script = xy_2strcat (filename, postfix);
@@ -508,15 +511,24 @@ chsrc_run_as_script_file (const char *script_content, const char *filename, cons
 
   char *tmpfile = NULL;
   FILE *f = chsrc_create_temp_file (filename, postfix, false, &tmpfile);
-  log_for_file_write (tmpfile, FileWriteOp_Createwrite);
+  if (in_verbose_mode ())
+    log_for_file_write (tmpfile, FileWriteOp_Createwrite);
   fwrite (script_content, strlen (script_content), 1, f);
   fclose (f);
 
   char *cmd = xy_strcat (3, cmd_prefix, tmpfile, "\"");
-  chsrc_run (cmd, RunOpt_Dont_Abort_On_Failure);
+  if (in_verbose_mode ())
+    {
+      chsrc_run (cmd, RunOpt_Dont_Abort_On_Failure);
+    }
+  else
+    {
+      log_for_execute_script_result (xy_system (cmd));
+    }
   free (cmd);
-  log_for_os_operation (CHINESE ? "删除临时脚本" : "DELETE TEMP SCRIPT", tmpfile);
   xy_file_remove (tmpfile);
+  if (in_verbose_mode ())
+    log_for_os_operation (CHINESE ? "删除临时脚本" : "DELETE TEMP SCRIPT", tmpfile);
   free (tmpfile);
 }
 
