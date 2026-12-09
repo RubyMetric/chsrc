@@ -4,7 +4,7 @@
 # Contributors  : Nul None <nul@none.org>
 #               |
 # Created On    : <2023-09-14>
-# Last Modified : <2026-08-14>
+# Last Modified : <2026-12-09>
 #
 # Build chsrc on Windows and upload it to GitHub: the 'pre' release
 # ---------------------------------------------------------------
@@ -32,24 +32,29 @@ jobs:
         msystem: UCRT64
         update: true
         install: |
+          make
           mingw-w64-ucrt-x86_64-gcc
-          mingw-w64-ucrt-x86_64-make
           mingw-w64-i686-gcc
-          mingw-w64-i686-make
 
     - name: 为 x64 构建
       run: |
-        mingw32-make.exe build-in-ci-release-mode
+        make build-in-ci-release-mode
         mv chsrc-ci-release.exe chsrc-x64-windows.exe
 
+# setup-msys2 默认会尝试把 MSYS2 安装到同一个目录，再调用一次会因目录已存在而失败
+# 所以不要再 uses 一次了
     - name: 为 x32 构建
       env:
         MSYSTEM: MINGW32
       run: |
+        echo "Compiler target: $(cc -dumpmachine)"
+        echo "Compiler: $(command -v cc)"
+        echo "Resource compiler: $(command -v windres)"
+
         # 清理上一步 x64 构建残留的 chsrc.res，避免 make 误判其已是最新而不重新生成，
         # 导致把 x64 的 chsrc.res 链接进 x32 构建从而报 file format not recognized
         rm -f chsrc.res
-        mingw32-make.exe build-in-ci-release-mode
+        make build-in-ci-release-mode
         mv chsrc-ci-release.exe chsrc-x86-windows.exe
 
     - name: 为 Android 构建
@@ -60,7 +65,7 @@ jobs:
         $compiler --version
         echo
 
-        mingw32-make.exe build-in-ci-release-mode CC=$compiler CROSS_BUILD_WINDOWS_FOR_ANDROID=1
+        make build-in-ci-release-mode CC=$compiler CROSS_BUILD_WINDOWS_FOR_ANDROID=1
         echo
 
         # 让我们看看里面有啥
