@@ -17,7 +17,7 @@
 #define def_comboTarget(t, aliases) Target t##_target={aliases};
 
 /* 仅内部使用的 target，只用来存储源信息，请参考 pl_nodejs_binary 以及 pl_pypi */
-#define def_sources_only_target(t, name) Target t##_target={"__internal__sources_only_target__" name "__"}
+#define def_sourcesOnlyTarget(t, name) Target t##_target={"__internal__sourcesOnlyTarget__" name "__"}
 
 
 

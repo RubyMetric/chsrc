@@ -9,7 +9,7 @@ static MirrorSite NpmMirror =
   {SKIP, NULL, NULL, NULL, ACCURATE}
 };
 
-def_sources_only_target(pl_nodejs_binary, "nodejs-binary");
+def_sourcesOnlyTarget(pl_nodejs_binary, "nodejs-binary");
 
 void
 pl_nodejs_binary_prepare (void)
