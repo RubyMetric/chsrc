@@ -10,8 +10,8 @@ pl_pdm_prepare (void)
   recipe_prepare_this (pl_pdm, gsr);
 
   recipe_set_created_on   (this, "2024-06-05");
-  recipe_set_last_updated (this, "2025-07-11");
-  recipe_set_revision_times (this, 5);
+  recipe_set_last_updated (this, "2026-12-09");
+  recipe_set_revision_times (this, 6);
 
   recipe_set_authors (this, 1, "@ccmywish");
   recipe_set_contributors (this, 0);
@@ -31,11 +31,13 @@ pl_pdm_prepare (void)
 void
 pl_pdm_getsrc (char *option)
 {
-  chsrc_MUST_exist_program ("pdm");
-  // @HELP 不加 --global 时，会检测到本项目的配置吗？
-  // 如果不行的话，就要分别改成 --global 和 --local
-  char *cmd = "pdm config pypi.url";
-  chsrc_run (cmd, RunOpt_Default);
+  if (chsrc_check_program_quietly_when_exist("pdm"))
+    {
+      // @HELP 不加 --global 时，会检测到本项目的配置吗？
+      // 如果不行的话，就要分别改成 --global 和 --local
+      char *cmd = "pdm config pypi.url";
+      chsrc_run (cmd, RunOpt_Default);
+    }
 }
 
 
@@ -45,7 +47,12 @@ pl_pdm_getsrc (char *option)
 void
 pl_pdm_setsrc (char *option)
 {
-  chsrc_MUST_exist_program ("pdm");
+  if (!chsrc_check_program_quietly_when_exist("pdm"))
+    {
+      // 不要退出程序，会影响 combo target 的完整执行
+      return;
+    }
+
   Source source = chsrc_yield_source_and_confirm (&pl_pypi_target, option);
 
   char *cmd = NULL;
