@@ -150,7 +150,7 @@ test-fw:
 	@{{BIN_fw}}
 
 test-tx-files-update:
-	@{{CC}} test/tx-files-update.c {{CFLAGS_debug_mode}} -o {{BIN_tx_files_update}}
+	@{{CC}} test/framework/tx-files-update.c {{CFLAGS_debug_mode}} -o {{BIN_tx_files_update}}
 	@{{BIN_tx_files_update}}
 
 fastcheck:

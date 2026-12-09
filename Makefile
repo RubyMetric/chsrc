@@ -11,7 +11,7 @@
 #               | @Mikachu2333
 #               |
 # Created On    : <2023-08-28>
-# Last Modified : <2026-12-05>
+# Last Modified : <2026-12-09>
 #
 # 请阅读 ./doc/01-开发与构建.md 来使用
 # --------------------------------------------------------------
@@ -253,8 +253,8 @@ test-fw:
 
 test-tx-files-update: CFLAGS += $(CFLAGS_debug)
 test-tx-files-update:
-	@$(CC) test/tx-files-update.c $(CFLAGS) $(LDLIBS_win) -o tx-files-update-test.out
-	@./tx-files-update-test.out
+	@$(CC) test/framework/tx-files-update.c $(CFLAGS) $(LDLIBS_win) -o tx-files-update-test
+	@./tx-files-update-test
 
 check: test
 
@@ -270,7 +270,7 @@ clean:
 	-@rm *.res  2>/dev/null
 	-@rm xy     2>/dev/null
 	-@rm fw     2>/dev/null
-	-@rm tx-files-update-test.out 2>/dev/null
+	-@rm tx-files-update   2>/dev/null
 	-@rm README.md.bak*    2>/dev/null
 
 	-@rm chsrc  					 2>/dev/null
