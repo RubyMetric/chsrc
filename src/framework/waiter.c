@@ -462,7 +462,7 @@ cli_print_target_maintain_info (Target *target, const char *input_target_name, u
   if (target->last_updated)
     {
       char *msg = CHINESE ? "最后更新: " : "Recipe Last Updated: ";
-      printf ("%s%s ", bdblue(msg), target->last_updated);
+      printf ("%s%s%s ", indent_str, bdblue(msg), target->last_updated);
     }
 
   if (target->revision_times > 0)
@@ -474,7 +474,7 @@ cli_print_target_maintain_info (Target *target, const char *input_target_name, u
   if (target->created_on)
     {
       char *msg = CHINESE ? "创建时间: " : "Recipe Created On: ";
-      printf ("%s%s%s\n", indent_str, bdblue(msg), target->created_on);
+      printf ("%s%s\n", bdblue(msg), target->created_on);
     }
 
   {
