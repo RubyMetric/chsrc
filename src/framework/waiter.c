@@ -322,6 +322,89 @@ cli_print_target_features (Target *target, const char *input_target_name)
 
 
 /**
+ * @brief 贡献者的去重标识: 优先 id，其次 email，最后 name
+ */
+static const char *
+contributor_identity (Contributor *c)
+{
+  if (c->id    && c->id[0])    return c->id;
+  if (c->email && c->email[0]) return c->email;
+  return c->name;
+}
+
+
+static void
+collect_unique_contributors (XySeq *from, XySeq *unique)
+{
+  if (!from) return;
+
+  for (size_t i=0; i<xy_seq_len(from); i++)
+    {
+      Contributor *c = xy_seq_at (from, i);
+      const char *key = contributor_identity (c);
+      bool dup = false;
+
+      for (size_t j=0; key && j<xy_seq_len(unique); j++)
+        {
+          const char *other = contributor_identity (xy_seq_at (unique, j));
+          if (other && xy_streql (key, other)) { dup = true; break; }
+        }
+      if (!dup) xy_seq_push (unique, c);
+    }
+}
+
+
+/**
+ * @param unique  是用来存储所有维护者的非重复序列
+ * @param visited 是用来记录已经处理过的 target 的序列，用于防止循环处理
+ */
+static void
+collect_target_maintainers (Target *target, XySeq *unique, XySeq *visited)
+{
+  if (!target) return;
+
+  for (size_t i=0; i<xy_seq_len(visited); i++)
+    {
+      if (xy_seq_at (visited, i) == target) return; /* 防止循环引用 */
+    }
+  /* 将当前 target 标记为已访问 */
+  xy_seq_push (visited, target);
+
+  collect_unique_contributors (target->authors,      unique);
+  collect_unique_contributors (target->contributors, unique);
+
+  /* 使用了其它 target 的源，则也要计入其维护者 */
+  collect_target_maintainers (target->sources_target, unique, visited);
+
+  if (target->subTargets)
+    {
+      for (size_t i=0; i<xy_seq_len(target->subTargets); i++)
+        {
+          collect_target_maintainers (xy_seq_at (target->subTargets, i), unique, visited);
+        }
+
+    }
+}
+
+
+/**
+ * @brief 计算一个 target 真正的全部维护人数
+ *
+ * 包含 authors 与 contributors，并递归计入其 sources_target 和 subTargets
+ * 的维护者，同一个人(按 id/email/name)只计一次
+ */
+static int
+get_target_total_maintainers_count (Target *target)
+{
+  XySeq *unique  = xy_seq_new ();
+  XySeq *visited = xy_seq_new ();
+
+  collect_target_maintainers (target, unique, visited);
+  return (int) xy_seq_len (unique);
+}
+
+
+/**
  * @brief 简略打印维护信息
  *
  * 用于 chsrc get/set/reset <target>
@@ -331,12 +414,12 @@ cli_print_target_maintain_info_briefly (Target *target, const char *input_target
 {
   if (target->last_updated)
     {
-      char *msg = ENGLISH ? "Recipe Last Updated: " : "食谱更新: ";
+      char *msg = ENGLISH ? "Last Updated: " : "最后更新: ";
       printf ("%s%s  ", msg, purple(target->last_updated));
     }
 
-  char num[32]; sprintf(num, "%d", xy_seq_len(target->authors) + xy_seq_len(target->contributors));
-  char *msg = ENGLISH ? "Contributors: " : "后厨人数: ";
+  char num[32]; sprintf(num, "%d", get_target_total_maintainers_count (target));
+  char *msg = ENGLISH ? "Contributors: " : "维护人数: ";
   printf ("%s%s  ", msg, purple(num));
 
   msg = ENGLISH ? xy_strcat (3, "(See chsrc ls ",  input_target_name, ")")
