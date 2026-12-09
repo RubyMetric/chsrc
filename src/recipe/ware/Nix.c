@@ -91,7 +91,7 @@ wr_nix_setsrc (char *option)
     {
       config_file = system_scope_nix_config;
       // https://github.com/RubyMetric/chsrc/issues/337#issuecomment-3979352975
-      chsrc_ensure_root ();
+      chsrc_MUST_be_root ();
     }
   else
     {

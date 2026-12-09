@@ -32,7 +32,7 @@ os_manjaro_prepare ()
 void
 os_manjaro_setsrc (char *option)
 {
-  chsrc_ensure_root ();
+  chsrc_MUST_be_root ();
   char *cmd = "pacman-mirrors -i -c China -m rank";
   chsrc_run (cmd, RunOpt_Default);
 

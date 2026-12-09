@@ -48,7 +48,7 @@ os_raspberrypi_getsrc (char *option)
 void
 os_raspberrypi_setsrc (char *option)
 {
-  chsrc_ensure_root(); // HELP: 不确定是否需要
+  chsrc_MUST_be_root(); // HELP: 不确定是否需要
 
   chsrc_use_this_source (os_raspberrypi);
 

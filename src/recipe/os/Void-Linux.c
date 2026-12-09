@@ -47,7 +47,7 @@ os_voidlinux_getsrc (char *option)
 void
 os_voidlinux_setsrc (char *option)
 {
-  chsrc_ensure_root ();
+  chsrc_MUST_be_root ();
 
   chsrc_use_this_source (os_voidlinux);
 

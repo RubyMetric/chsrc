@@ -43,7 +43,7 @@ os_rockylinux_prepare ()
 void
 os_rockylinux_setsrc (char *option)
 {
-  chsrc_ensure_root ();
+  chsrc_MUST_be_root ();
 
   chsrc_use_this_source (os_rockylinux);
 

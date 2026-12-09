@@ -56,7 +56,7 @@ os_termux_getsrc (char *option)
 void
 os_termux_setsrc (char *option)
 {
-  // chsrc_ensure_root (); Termux下禁止使用root
+  // chsrc_MUST_be_root (); Termux下禁止使用root
 
   chsrc_use_this_source (os_termux);
 

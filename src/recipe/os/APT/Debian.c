@@ -113,7 +113,7 @@ os_debian_setsrc_for_deb822 (char *option)
 void
 os_debian_setsrc (char *option)
 {
-  chsrc_ensure_root ();
+  chsrc_MUST_be_root ();
 
   if (chsrc_check_file (OS_Debian_SourceList_DEB822))
     {

@@ -44,7 +44,7 @@ void
 os_freebsd_setsrc (char *option)
 {
   // 据 @ykla，FreeBSD不自带sudo，但是我们依然要保证是root权限
-  chsrc_ensure_root ();
+  chsrc_MUST_be_root ();
 
   chsrc_use_this_source (os_freebsd);
 

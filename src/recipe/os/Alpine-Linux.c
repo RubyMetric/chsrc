@@ -51,7 +51,7 @@ os_alpine_getsrc (char *option)
 void
 os_alpine_setsrc (char *option)
 {
-  // chsrc_ensure_root(); // HELP: 不确定是否需要root
+  // chsrc_MUST_be_root(); // HELP: 不确定是否需要root
 
   chsrc_use_this_source (os_alpine);
 

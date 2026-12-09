@@ -55,7 +55,7 @@ os_netbsd_getsrc (char *option)
 void
 os_netbsd_setsrc (char *option)
 {
-  chsrc_ensure_root ();
+  chsrc_MUST_be_root ();
 
   chsrc_use_this_source (os_netbsd);
 

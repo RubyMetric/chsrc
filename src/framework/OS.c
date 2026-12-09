@@ -283,8 +283,15 @@ chsrc_is_root (void)
 }
 
 
+/**
+ * @brief 确保当前用户具有 root 权限
+ *
+ * @note
+ *  1. 此函数具有强制性，检测不到就直接退出
+ *  2. 身份成立时不输出检测信息，不成立时才输出检测信息
+ */
 void
-chsrc_ensure_root ()
+chsrc_MUST_be_root ()
 {
   if (chsrc_is_root ())
     return;

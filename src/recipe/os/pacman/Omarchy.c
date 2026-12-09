@@ -79,7 +79,7 @@ os_omarchy_setsrc (char *option)
       exit (Exit_Unsupported);
     }
 
-  chsrc_ensure_root ();
+  chsrc_MUST_be_root ();
 
   chsrc_use_this_source (os_omarchy);
 
