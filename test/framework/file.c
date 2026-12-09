@@ -355,7 +355,7 @@ test_file_helpers (void)
   ProgMode.DryRunMode = false;
 
   char *unicode_file = NULL;
-  FILE *unicode_tmp = chsrc_make_tmpfile ("测试删除", ".txt", false, &unicode_file);
+  FILE *unicode_tmp = chsrc_create_temp_file ("测试删除", ".txt", false, &unicode_file);
   fclose (unicode_tmp);
   assert (xy_file_exist (unicode_file));
   assert (chsrc_delete_file (unicode_file));
