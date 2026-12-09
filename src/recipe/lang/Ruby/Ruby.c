@@ -17,7 +17,7 @@ pl_ruby_prepare (void)
   recipe_prepare_this (pl_ruby, gsr);
 
   recipe_set_created_on   (this, "2023-08-29");
-  recipe_set_last_updated (this, "2026-08-14");
+  recipe_set_last_updated (this, "2026-12-09");
   recipe_set_revision_times (this, 9);
 
   recipe_set_authors (this, 1, "@ccmywish");
@@ -55,7 +55,10 @@ void
 pl_ruby_getsrc (char *option)
 {
   chsrc_run ("gem sources", RunOpt_Default);
-  chsrc_run ("bundle config get mirror.https://rubygems.org", RunOpt_Default);
+  // 当还没有换源的时候，Bundler 会输出:
+  // You have not configured a value for `mirror.https://rubygems.org`
+  // 并返回错误退出码，我们不能此时终止我们的程序
+  chsrc_run ("bundle config get mirror.https://rubygems.org", RunOpt_Dont_Abort_On_Failure);
 }
 
 bool
