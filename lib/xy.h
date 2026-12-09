@@ -10,7 +10,7 @@
  *               | AnonTokio    <anontokio@163.com>
  *               |
  * Created On    : <2023-08-28>
- * Last Modified : <2026-12-07>
+ * Last Modified : <2026-12-09>
  *
  *
  *                     xy: 襄阳、咸阳
@@ -165,33 +165,41 @@ xy =
 
 
 
-
+#define xy_noop() ((void)0)
 /**
  *  assert() 会被 NDEBUG 关闭，但我们也没有必要强制开启它，还是留给用户定义
  */
 // #undef NDEBUG
-#define xy_noop() ((void)0)
-
 #define assert_str(a, b) assert (xy_streql ((a), (b)))
 
-#define xy_throw(reason) assert(!reason)
+static inline void
+xyPriv_breakdown (const char *file, int line, const char *func, const char *reason)
+{
+  fprintf (stderr, "xy.h(BREAKDOWN): %s\n", reason);
+  fprintf (stderr, "       LOCATION: %s:%d:%s()\n", file, line, func);
+  exit (EXIT_FAILURE);
+}
+
+#define xy_breakdown(reason) xyPriv_breakdown(__FILE__, __LINE__, __func__, reason)
+// 不再使用曾经的 assert 来实现
+// assert(!reason)
 
 /**
  * @depreacated 避免消极用语
  *
  * @flavor Perl, PHP, Raku
  */
-// #define die xy_throw
+// #define die xy_breakdown
 
 /**
  * @depreacated 避免消极用语
  */
-// #define xy_panic xy_throw
+// #define xy_panic xy_breakdown
 
-#define xy_unsupported()    xy_throw("Unsuppoted")
-#define xy_unimplemented()  xy_throw("Unimplemented temporarily")
-#define xy_unreached()      xy_throw("This code shouldn't be reached")
-#define xy_cant_be_null(p)  if(!p) xy_throw("This pointer can't be null")
+#define xy_unsupported()    xy_breakdown("Unsuppoted")
+#define xy_unimplemented()  xy_breakdown("Unimplemented temporarily")
+#define xy_unreached()      xy_breakdown("This code shouldn't be reached")
+#define xy_cant_be_null(p)  do { if(!p) xy_breakdown("This pointer can't be null"); } while(0)
 
 
 static inline void
@@ -230,7 +238,7 @@ static void xyPriv_println__const_str (const char *str) {printf ("%s\n", str);}
   bool:      xyPriv_print_bool, \
   char *:    xyPriv_print_str,  \
   const char *:   xyPriv_print_const_str, \
-  default:   xy_throw("Unsupported type for print()!") \
+  default:   xy_breakdown("Unsupported type for print()!") \
 )(x)
 
 /**
@@ -245,7 +253,7 @@ static void xyPriv_println__const_str (const char *str) {printf ("%s\n", str);}
   bool:      xyPriv_println__bool, \
   char *:    xyPriv_println__str,  \
   const char *:   xyPriv_println__const_str, \
-  default:   xy_throw("Unsupported type for println()/say()!") \
+  default:   xy_breakdown("Unsupported type for println()/say()!") \
 )(x)
 /* @flavor Raku, Perl */
 #define say println
@@ -2257,7 +2265,7 @@ xyPriv_detect_os ()
     }
 
   if (!(xy.on_msys || xy.on_cygwin_like || xy.on_windows || xy.on_linux || xy.on_android || xy.on_macos || xy.on_bsd))
-    xy_throw ("Unknown operating system");
+    xy_breakdown ("Unknown operating system");
 }
 
 
@@ -2385,8 +2393,8 @@ xy_seq_at (XySeq *seq, int n)
 {
   xy_cant_be_null (seq);
 
-  if (n < 0) xy_throw ("The XySeq index must be non-negative");
-  if (n >= seq->length) xy_throw ("The XySeq index is out of range");
+  if (n < 0) xy_breakdown ("The XySeq index must be non-negative");
+  if (n >= seq->length) xy_breakdown ("The XySeq index is out of range");
 
   if (0 == n) return seq->first_item ? seq->first_item->data : NULL;
 
