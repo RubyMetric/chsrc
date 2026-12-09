@@ -5,7 +5,7 @@
  ! Config Authors: @ccmywish
  ! Contributors  : Nil Null <nil@null.org>
  ! Created On    : <2025-07-22>
- ! Last Modified : <2026-12-08>
+ ! Last Modified : <2026-12-09>
  ! ---------------------------------------------------------- -->
 
 # [rawstr4c] input for chsrc
@@ -52,7 +52,7 @@
    list   <target>          查看该目标可用源与支持功能
 
    measure, m, cesu <target>  对该目标所有源测速
-   measure, <target> <mirror> 仅对该目标的指定镜像站测速
+   measure <target> <mirror>  仅对该目标的指定镜像站测速
 
    get, g <target>            查看该目标当前源的使用情况
 
@@ -102,7 +102,7 @@ COMMANDS:
    list   <target>          View available sources and supporting features for <target>
 
    measure, m, cesu <target>  Measure velocity of all sources of <target>
-   measure, <target> <mirror> Measure velocity of the source from <mirror> of <target>
+   measure <target> <mirror>  Measure velocity of the source from <mirror> of <target>
 
    get, g <target>            View the current source state for <target>
 

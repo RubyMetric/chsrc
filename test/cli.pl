@@ -4,7 +4,7 @@
 # Test Authors  : @ccmywish
 # Contributors  : Nil Null <nil@null.org>
 # Created On    : <2024-06-05>
-# Last Modified : <2026-08-20>
+# Last Modified : <2026-12-09>
 #
 # 测试 chsrc 可执行文件
 #
@@ -131,14 +131,14 @@ my $set_uv_url = qr/该 combo target 不支持用户自定义源/;
 like `$CHSRC set uv $URL 2>&1`,  $set_uv_url, "chsrc set uv $URL";
 
 # js combo
-my $set_js_url = qr/食谱更新.*\n食谱更新.*\n食谱更新/;
+my $set_js_url = qr/最后更新.*\n最后更新.*\n最后更新/;
 # 如果有 npm, yarn, pnpm 这三个子目标，再打开此测试
 # like `$CHSRC set js $URL`,  $set_js_url, "chsrc set js $URL";
 
 my $measure_js = qr/js 由以下3个子目标组成.*\nnpm\nyarn\npnpm/;
 like `$CHSRC measure -no-color js`, $measure_js, 'chsrc measure -no-color js';
 
-my $list_js = qr/食谱创建.*食谱创建.*食谱创建.*/s;
+my $list_js = qr/最后更新.*最后更新.*最后更新.*/s;
 like `$CHSRC list -no-color js`, $list_js, 'chsrc list -no-color js';
 
 like `$CHSRC set -scope 2>&1`,                 qr/缺少参数/,       'chsrc set -scope missing arg';
