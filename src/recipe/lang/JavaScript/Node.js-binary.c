@@ -14,7 +14,7 @@ def_sourcesOnlyTarget(pl_nodejs_binary, "nodejs-binary");
 void
 pl_nodejs_binary_prepare (void)
 {
-  recipe_prep_this_sources_only_target (pl_nodejs_binary);
+  recipe_prepare_this_sourcesOnlyTarget (pl_nodejs_binary);
 
   recipe_set_created_on   (this, "2023-09-09");
   recipe_set_last_updated (this, "2026-08-12");

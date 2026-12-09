@@ -1,12 +1,12 @@
 /** ------------------------------------------------------------
  * SPDX-License-Identifier: GPL-3.0-or-later
  * -------------------------------------------------------------
- * File Name     : chef.c
+ * File Name     : recipe.c
  * File Authors  : @ccmywish
  * Contributors  : @BingChunMoLi
  *               | @Mikachu2333
  * Created On    : <2025-08-09>
- * Last Modified : <2026-12-08>
+ * Last Modified : <2026-12-09>
  *
  * 本文件的函数能够为一个 target 定义 recipe
  * ------------------------------------------------------------*/
@@ -29,12 +29,12 @@
 #define recipe_prepare_this(t,op) Target *this = &t##_target; this->prepared = true; recipe_allow_##op(t);
 
 /* 简化 sources only target 的编写 */
-#define recipe_prep_this_sources_only_target(t) Target *this = &t##_target; this->prepared = true; recipe_allow_NOOP(t);
+#define recipe_prepare_this_sourcesOnlyTarget(t) Target *this = &t##_target; this->prepared = true; recipe_allow_NOOP(t);
 
 #define recipe_prepare_this_comboTarget(t) Target *this = &t##_target; this->prepared = true; recipe_allow_NOOP(t);
 
 /* 内部 sources only target 的 preparefn 未通过 menu.c 的 add() 注册, 手动挂载 */
-#define chef_set_preparefn_for_sources_only_target(t) t##_target.preparefn = t##_prepare;
+#define chsrc_set_preparefn_for_sourcesOnlyTarget(t) t##_target.preparefn = t##_prepare;
 
 
 #define chef_use_this(t) Target *this = &t##_target;

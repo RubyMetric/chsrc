@@ -249,6 +249,6 @@ chsrc_init_menu ()
   add (huggingface_cli);
 #undef add
 
-  chef_set_preparefn_for_sources_only_target (pl_pypi);
-  chef_set_preparefn_for_sources_only_target (pl_nodejs_binary);
+  chsrc_set_preparefn_for_sourcesOnlyTarget (pl_pypi);
+  chsrc_set_preparefn_for_sourcesOnlyTarget (pl_nodejs_binary);
 }

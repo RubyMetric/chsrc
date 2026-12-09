@@ -38,7 +38,7 @@
 #include "framework/OS.c"
 #include "framework/OS/tx-files-update.c"
 #include "framework/target.c"
-#include "framework/chef.c"
+#include "framework/recipe.c"
 #include "framework/source.c"
 
 /* 某些特殊 recipe 需要依赖 toml 解析库 */

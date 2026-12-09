@@ -26,7 +26,7 @@ just test / test-cli / fastcheck
 ## 架构速览
 
 - `src/chsrc-main.c` — 入口：`main()`、CLI 解析、输出显示
-- `src/framework/` — 核心骨架：`struct.h`（`Target`/`Source`/`MirrorSite`/Chef DSL 宏定义）、`core.c`（全局状态、测速）、`chef.c`（Chef DSL 实现）、`helper.c`（`hp_*` 辅助函数）、`mirror.c`（通用镜像站）
+- `src/framework/` — 核心骨架：`struct.h`（`Target`/`Source`/`MirrorSite`/Chef DSL 宏定义）、`core.c`（全局状态、测速）、`recipe.c`（Chef DSL 实现）、`helper.c`（`hp_*` 辅助函数）、`mirror.c`（通用镜像站）
 - `src/recipe/{lang,os,ware}/` — 按类别（`pl`/`os`/`wr`）组织的 recipe；新 recipe 须在 `src/recipe/menu.c` 中注册（`#include` + `add()`）才会出现在菜单中
 - `lib/xy.h` — 独立 C11 工具库（MIT）：字符串、系统检测、日志、数据结构、文件 I/O。约定 `return caller-free` 表示调用方必须释放返回值
 - 执行流程：`main()` → `chsrc_init_framework()` → 解析 CLI → 在 `pl`/`os`/`wr` 菜单中匹配 target → `preparefn()` → 按操作分派 `getfn`/`setfn`/`resetfn`
