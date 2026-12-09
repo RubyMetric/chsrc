@@ -7,7 +7,7 @@
  * Contributors  : @Mikachu2333
  *               |
  * Created On    : <2023-08-29>
- * Last Modified : <2026-12-08>
+ * Last Modified : <2026-12-09>
  *
  * 由 chsrc-main.c 拆分而来
  * ------------------------------------------------------------*/
@@ -486,9 +486,9 @@ cli_print_target_maintain_info (Target *target, const char *input_target_name, u
           {
             if (i > 0) printf (", ");
             Contributor *author = xy_seq_at (target->authors, i);
-            printf ("%s <%s>",
-                    author->name  ? author->name : "Unknown",
-                    author->email ? author->email : "unknown@example.com");
+            printf ("%s", author->name ? author->name : "Unknown");
+            if (in_verbose_mode ())
+              printf (" <%s>", author->email ? author->email : "unknown@example.com");
           }
         printf ("\n");
       }
@@ -508,7 +508,9 @@ cli_print_target_maintain_info (Target *target, const char *input_target_name, u
           {
             if (i > 0) printf (", ");
             Contributor *contributor = xy_seq_at (target->contributors, i);
-            printf ("%s <%s>", contributor->name, contributor->email );
+            printf ("%s", contributor->name);
+            if (in_verbose_mode ())
+              printf (" <%s>", contributor->email);
           }
         br();
       }
