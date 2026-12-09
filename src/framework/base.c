@@ -9,9 +9,9 @@
  *               | @Mikachu2333
  *               |
  * Created On    : <2023-08-29>
- * Last Modified : <2026-09-05>
+ * Last Modified : <2026-12-09>
  *
- * framework foundation
+ * framework base
  * ------------------------------------------------------------*/
 
 #if defined(__STDC__) && __STDC_VERSION__ < 201112L
@@ -198,13 +198,15 @@ chsrc_in_standalone_mode()
   #define chsrc_debug(dom,str)
 #endif
 #define chsrc_verbose(str) xy_info(App_Name "(VERBOSE)",str)
-/* 多语句必须括起来，否则在不带 { } 的 if else 等语句中会出错 */
-#define chsrc_breakdown(reason) { \
-  char *file = " (" __FILE__ ":"; \
-  char *line = xy_2strcat(xy_int2str(__LINE__), ")"); \
-  char *loc = xy_2strcat(file, line); \
-  xy_error(App_Name "(BREAKDOWN)", xy_2strcat(reason, loc)); \
-  exit(Exit_MaintainerCause); }
+
+#define chsrc_breakdown(reason) do { \
+  char *file = __FILE__ ":"; \
+  char *line = xy_int2str(__LINE__); \
+  char *func = xy_strcat(3, ":", __func__, "()"); \
+  char *loc  = xy_strcat(3, file, line, func); \
+  xy_error(App_Name "(BREAKDOWN)", reason); \
+  xy_error("        LOCATION", loc); \
+  exit(Exit_MaintainerCause); } while(0)
 
 
 /* 2系列都是带有括号的 */
