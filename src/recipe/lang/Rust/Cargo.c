@@ -156,7 +156,7 @@ pl_write_rust_config (const char *path, const char *url)
 void
 pl_rust_cargo_setsrc (char *option)
 {
-  chsrc_ensure_program ("cargo");
+  chsrc_MUST_exist_program ("cargo");
 
   chsrc_use_this_source (pl_rust_cargo);
 

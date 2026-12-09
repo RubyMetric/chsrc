@@ -34,7 +34,7 @@ pl_ocaml_prepare ()
 void
 pl_ocaml_check_cmd ()
 {
-  chsrc_ensure_program ("opam");
+  chsrc_MUST_exist_program ("opam");
 }
 
 

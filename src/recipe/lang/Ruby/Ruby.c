@@ -79,7 +79,7 @@ pl_ruby_remove_gem_source (const char *source)
 void
 pl_ruby_setsrc (char *option)
 {
-  chsrc_ensure_program ("gem");
+  chsrc_MUST_exist_program ("gem");
 
   chsrc_use_this_source (pl_ruby);
 
@@ -96,7 +96,7 @@ pl_ruby_setsrc (char *option)
   pl_ruby_remove_gem_source (this->sources[0].url);
 
 
-  chsrc_ensure_program ("bundle");
+  chsrc_MUST_exist_program ("bundle");
 
   char *where = " --global ";
   if (chsrc_in_project_scope_mode())

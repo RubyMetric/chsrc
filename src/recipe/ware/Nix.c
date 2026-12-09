@@ -66,7 +66,7 @@ wr_nix_prepare ()
 void
 wr_nix_check_cmd ()
 {
-  chsrc_ensure_program ("nix-channel");
+  chsrc_MUST_exist_program ("nix-channel");
 }
 
 /**

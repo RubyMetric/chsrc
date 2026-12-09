@@ -56,7 +56,7 @@ pl_go_prepare ()
 void
 pl_go_getsrc (char *option)
 {
-  chsrc_ensure_program ("go");
+  chsrc_MUST_exist_program ("go");
   chsrc_run ("go env GOPROXY", RunOpt_Default);
 }
 
@@ -67,7 +67,7 @@ pl_go_getsrc (char *option)
 void
 pl_go_setsrc (char *option)
 {
-  chsrc_ensure_program ("go");
+  chsrc_MUST_exist_program ("go");
 
   chsrc_use_this_source (pl_go);
 

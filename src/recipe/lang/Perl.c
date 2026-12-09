@@ -50,7 +50,7 @@ pl_perl_prepare ()
 void
 pl_perl_check_cmd ()
 {
-  chsrc_ensure_program ("perl");
+  chsrc_MUST_exist_program ("perl");
 }
 
 void

@@ -37,7 +37,7 @@ pl_php_prepare ()
 void
 pl_php_check_cmd ()
 {
-  chsrc_ensure_program ("composer");
+  chsrc_MUST_exist_program ("composer");
 }
 
 /**

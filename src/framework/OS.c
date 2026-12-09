@@ -232,17 +232,19 @@ chsrc_check_program_quietly_when_exist (char *prog_name)
 
 
 /**
- * @brief 确保程序一定存在
+ * @brief 确保某命令行程序一定存在
+ *
+ * @warning
+ *  1. 此函数具有强制性，检测不到就直接退出
+ *  2. sub target 不要使用 `chsrc_MUST_` 系列函数，防止过早退出
  *
  * @note
- *  1. 此函数具有强制性，检测不到就直接退出
- *  2. 存在时不输出检测信息，不存在时才输出检测信息
- *
+ *  1. 存在时不输出检测信息，不存在时才输出检测信息
  */
 void
-chsrc_ensure_program (char *prog_name)
+chsrc_MUST_exist_program (char *prog_name)
 {
-  bool exist = query_program_exist (cmd_to_check_program(prog_name), prog_name, Quiet_When_Exist|Noisy_When_NonExist);
+  bool exist = chsrc_check_program_quietly_when_exist (prog_name);
   if (exist)
     {
       // OK, nothing should be done
@@ -286,9 +288,12 @@ chsrc_is_root (void)
 /**
  * @brief 确保当前用户具有 root 权限
  *
- * @note
+ * @warning
  *  1. 此函数具有强制性，检测不到就直接退出
- *  2. 身份成立时不输出检测信息，不成立时才输出检测信息
+ *  2. sub target 不要使用 `chsrc_MUST_` 系列函数，防止过早退出
+ *
+ * @note
+ *  1. 身份成立时不输出检测信息，不成立时才输出检测信息
  */
 void
 chsrc_MUST_be_root ()

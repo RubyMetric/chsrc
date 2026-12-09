@@ -56,7 +56,7 @@ main (int argc, char const *argv[])
   assert (chsrc_check_program ("curl"));
   assert (chsrc_check_program_quietly ("curl"));
   assert (chsrc_check_program_quietly_when_exist ("curl"));
-  chsrc_ensure_program ("curl");
+  chsrc_MUST_exist_program ("curl");
 
   chsrc_log (xy_2strcat ("CPU arch = ", chsrc_get_cpuarch ()));
   print ("chsrc: CPU cores = ");
