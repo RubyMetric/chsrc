@@ -67,7 +67,7 @@ static void
 run_ensure_root_child (const char *unused)
 {
   (void) unused;
-  chsrc_ensure_root ();
+  chsrc_MUST_be_root ();
 }
 
 static void
@@ -79,7 +79,7 @@ test_ensure_root (void)
 
   /* Dry Run 下不检查 root 权限，直接返回。 */
   ProgMode.DryRunMode = true;
-  chsrc_ensure_root ();
+  chsrc_MUST_be_root ();
   ProgMode.DryRunMode = false;
 }
 
@@ -97,7 +97,7 @@ main (int argc, char const *argv[])
   xy_init ();
   if (argc == 2 && xy_streql (argv[1], "--ensure-root"))
     {
-      chsrc_ensure_root ();
+      chsrc_MUST_be_root ();
       return Exit_OK;
     }
   if (argc == 3 && xy_streql (argv[1], "--test-must-file-failure"))
