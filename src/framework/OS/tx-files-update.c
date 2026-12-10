@@ -230,7 +230,7 @@ chsrc_update_files_transactionally (const FileUpdate_Plan_t *ops, size_t count, 
     }
   if (!any_changed) return TxFilesUpdate_Unchanged;
 
-  if (in_dry_run_mode ())
+  if (chsrc_in_dry_run_mode ())
     {
       for (size_t i = 0; i < count; i++)
         {
