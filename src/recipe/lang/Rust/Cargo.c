@@ -2,26 +2,27 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  * ------------------------------------------------------------*/
 
-def_dish(pl_rust_cargo, "rust/cargo/crate/crates");
+def_target(pl_rust_cargo, "rust/cargo/crate/crates");
 
 void
 pl_rust_cargo_prepare (void)
 {
-  chef_prep_this_dish (pl_rust_cargo, gsr);
+  recipe_prepare_this (pl_rust_cargo, gsr);
 
-  chef_set_recipe_created_on   (this, "2023-08-30");
-  chef_set_recipe_last_updated (this, "2026-12-03");
+  recipe_set_created_on   (this, "2023-08-30");
+  recipe_set_last_updated (this, "2026-12-03");
+  recipe_set_revision_times (this, 5);
 
-  chef_set_chefs (this, 2, "@Mikachu2333", "@ccmywish");
-  chef_set_sauciers (this, 3, "@happy-game", "@AnonTokio", "@Yangmoooo");
+  recipe_set_authors (this, 2, "@Mikachu2333", "@ccmywish");
+  recipe_set_contributors (this, 3, "@happy-game", "@AnonTokio", "@Yangmoooo");
 
-  chef_set_scope_cap (this, ProjectScope, ScopeCap_Able_But_Not_Implemented);
-  chef_set_scope_cap (this, UserScope,    ScopeCap_Able_And_Implemented);
-  chef_set_scope_cap (this, SystemScope,  ScopeCap_Unable);
-  chef_set_default_scope (this, UserScope);
+  recipe_set_scope_cap (this, ProjectScope, ScopeCap_Able_But_Not_Implemented);
+  recipe_set_scope_cap (this, UserScope,    ScopeCap_Able_And_Implemented);
+  recipe_set_scope_cap (this, SystemScope,  ScopeCap_Unable);
+  recipe_set_default_scope (this, UserScope);
 
-  chef_deny_english (this);
-  chef_allow_user_define (this);
+  recipe_deny_english (this);
+  recipe_allow_user_define (this);
 
 
   // 以下都支持稀疏索引，我们换源时都将默认添加 `sparse+`。链接末尾的 `/` 不能缺少
@@ -65,7 +66,7 @@ pl_rust_cargo_note_get_src_default ()
   else
     chsrc_note2 ("Cargo 中未自定义源，显示默认源：");
 
-    Source_t default_source = chsrc_yield_source (&pl_rust_cargo_dish, "upstream");
+    Source default_source = chsrc_yield_source (&pl_rust_cargo_target, "upstream");
     say (default_source.url);
 }
 
@@ -98,7 +99,7 @@ pl_rust_cargo_getsrc (char *option)
 {
   char *cargo_config_file = pl_rust_cargo_config_file ();
 
-  enum XyStatError error;
+  XyStatError error;
   xy_stat_is_file (cargo_config_file, &error);
   if (XY_Stat_Not_Found == error)
     {
@@ -112,14 +113,14 @@ pl_rust_cargo_getsrc (char *option)
   char *formatted_content = xy_str_gsub (raw_content, " ", "");
   formatted_content = xy_str_gsub (formatted_content, "'", "\"");
 
-  XyStrFindResult_t result_has_mirror = xy_str_find (formatted_content, "replace-with");
+  XyStrFindResult result_has_mirror = xy_str_find (formatted_content, "replace-with");
   if (result_has_mirror.found)
     {
       char *mirror_name = xy_str_next_nonempty_line (formatted_content + result_has_mirror.end + 1);
       mirror_name = xy_str_delete_prefix (mirror_name, "=\"");
       mirror_name = xy_str_delete_suffix (mirror_name, "\"");
 
-      XyStrFindResult_t result_mirror = xy_str_find (formatted_content, xy_strcat (3, "[source.", mirror_name, "]"));
+      XyStrFindResult result_mirror = xy_str_find (formatted_content, xy_strcat (3, "[source.", mirror_name, "]"));
       if (!result_mirror.found)
         {
           pl_rust_cargo_note_get_src_default();
@@ -155,14 +156,14 @@ pl_write_rust_config (const char *path, const char *url)
 void
 pl_rust_cargo_setsrc (char *option)
 {
-  chsrc_ensure_program ("cargo");
+  chsrc_MUST_exist_program ("cargo");
 
   chsrc_use_this_source (pl_rust_cargo);
 
   char *default_content = RAWSTR_pl_rust_cargo_config;
   char *cargo_config_file = pl_rust_cargo_config_file ();
 
-  enum XyStatError error;
+  XyStatError error;
   xy_stat_is_file (cargo_config_file, &error);
   if (XY_Stat_Not_Found != error)
     {
@@ -170,7 +171,7 @@ pl_rust_cargo_setsrc (char *option)
 
       char *raw_content = chsrc_MUST_read_file (cargo_config_file);
 
-      XyStrFindResult_t result_has_mirror = xy_str_find (raw_content, "replace-with");
+      XyStrFindResult result_has_mirror = xy_str_find (raw_content, "replace-with");
       if (!result_has_mirror.found)
         {
           pl_write_rust_config (cargo_config_file, source.url);
@@ -183,7 +184,7 @@ pl_rust_cargo_setsrc (char *option)
       mirror_name = xy_str_delete_prefix (mirror_name, "=\"");
       mirror_name = xy_str_delete_suffix (mirror_name, "\"");
 
-      XyStrFindResult_t result_mirror = xy_str_find (raw_content, xy_strcat (3, "[source.", mirror_name, "]"));
+      XyStrFindResult result_mirror = xy_str_find (raw_content, xy_strcat (3, "[source.", mirror_name, "]"));
       if (!result_mirror.found)
         {
           pl_write_rust_config (cargo_config_file, source.url);

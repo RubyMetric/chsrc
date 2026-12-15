@@ -2,25 +2,26 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  * ------------------------------------------------------------*/
 
-def_dish(os_openwrt, "openwrt/opkg/LEDE");
+def_target(os_openwrt, "openwrt/opkg/LEDE");
 
 void
 os_openwrt_prepare ()
 {
-  chef_prep_this_dish (os_openwrt, gsr);
+  recipe_prepare_this (os_openwrt, gsr);
 
-  chef_set_recipe_created_on   (this, "2024-08-08");
-  chef_set_recipe_last_updated (this, "2025-08-10");
+  recipe_set_created_on   (this, "2024-08-08");
+  recipe_set_last_updated (this, "2025-08-10");
+  recipe_set_revision_times (this, 5);
 
-  chef_set_chefs (this, 1, "@ccmywish");
-  chef_set_sauciers (this, 2, "@Yangmoooo", "@happy-game");
+  recipe_set_authors (this, 1, "@ccmywish");
+  recipe_set_contributors (this, 2, "@Yangmoooo", "@happy-game");
 
-  chef_set_os_scope (this);
+  recipe_set_OS_scope (this);
 
-  chef_allow_english(this);
-  chef_allow_user_define(this);
+  recipe_allow_english(this);
+  recipe_allow_user_define(this);
 
-  chef_set_note(this, NULL, NULL);
+  recipe_set_note(this, NULL, NULL);
 
   def_sources_begin()
   {&UpstreamProvider, "https://downloads.openwrt.org", DelegateToUpstream},
@@ -54,7 +55,7 @@ os_openwrt_getsrc (char *option)
 void
 os_openwrt_setsrc (char *option)
 {
-  chsrc_ensure_root ();
+  chsrc_MUST_be_root ();
 
   chsrc_use_this_source (os_openwrt);
 

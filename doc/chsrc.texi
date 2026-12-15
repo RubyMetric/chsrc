@@ -6,7 +6,7 @@
 @c Contributors  : Nul None <nul@none.org>
 @c               |
 @c Created On    : <2024-08-22>
-@c Last Modified : <2026-08-22>
+@c Last Modified : <2026-12-07>
 @c --------------------------------------------------------------
 
 \input texinfo
@@ -38,7 +38,7 @@ For chsrc @value{Chsrc_Version}
 
 The tool and framework @command{chsrc} is a great helper to Change Source for every software on every platform from the command line. This texinfo documentation is published on @b{@value{Doc_Publish_Date}} for @command{chsrc} @b{@value{Chsrc_Version}}
 
-@exdent 使用: chsrc <command> [options] [dish] [mirror]
+@exdent 使用: chsrc <command> [options] [target] [mirror]
 
 Exit status:
 
@@ -80,10 +80,10 @@ Exit status:
 查看相关issue
 
 @item list (或 ls, 或 l)
-列出可用镜像源，和可换源菜品
+列出可用镜像源，和可换源目标
 
-@item list mirror/dish
-列出可用镜像源，或可换源菜品
+@item list mirror/target
+列出可用镜像源，或可换源目标
 
 @item list os/lang/ware
 列出可换源的操作系统/编程语言/软件
@@ -92,37 +92,39 @@ Exit status:
 
 @section 测速命令
 @table @samp
-@item measure <dish>
-@itemx cesu   <dish>
-对该菜品所有源测速
+@item measure <target>
+@itemx cesu   <target>
+对该目标所有源测速
+@item measure <target> <mirror>
+仅对该目标的指定镜像站测速
 @end table
 
 @page
 @section 查看配置命令
 @table @samp
-@item list <dish>
-查看该菜品可用源与支持功能
+@item list <target>
+查看该目标可用源与支持功能
 
-@item get <dish>
-查看该菜品当前源的使用情况
+@item get <target>
+查看该目标当前源的使用情况
 @end table
 
 
 @section 换源命令
 @table @samp
-@item set <dish>
+@item set <target>
 换源，自动测速后挑选最快源
 
-@item set <dish> first
+@item set <target> first
 换源，使用维护团队测速第一的源
 
-@item set <dish> <mirror>
-换源，指定使用某镜像站 (通过list <dish>查看)
+@item set <target> <mirror>
+换源，指定使用某镜像站 (通过list <target>查看)
 
-@item set <dish> https://url
+@item set <target> https://url
 换源，用户自定义源URL
 
-@item reset <dish>
+@item reset <target>
 重置，使用上游默认使用的源
 @end table
 
@@ -132,19 +134,22 @@ Exit status:
 @chapter 选项
 @table @samp
 @item -dry
-Dry Run，不修改任何文件或配置，仅打印将要执行的变更命令 (仅 set/reset)
+Dry Run，不修改任何文件或配置，仅打印将要执行的变更操作 (仅 set/reset)
 
 @item -ipv6
 使用IPv6测速
 
 @item -scope
-设置换源的作用域，可选值有：project|user|system|default (通过ls <dish>查看支持情况)
+设置换源的作用域，可选值有：project|user|system|default (通过ls <target>查看支持情况)
 
 @item -en(glish)
 使用英文输出
 
 @item -no-color
 无颜色输出
+
+@item -verbose
+显示详细日志
 @end table
 
 

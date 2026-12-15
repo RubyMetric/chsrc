@@ -2,26 +2,27 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  * ------------------------------------------------------------*/
 
-def_dish(pl_ocaml, "ocaml/opam");
+def_target(pl_ocaml, "ocaml/opam");
 
 void
 pl_ocaml_prepare ()
 {
-  chef_prep_this_dish (pl_ocaml, gs);
+  recipe_prepare_this (pl_ocaml, gs);
 
-  chef_set_recipe_created_on   (this, "2023-09-15");
-  chef_set_recipe_last_updated (this, "2025-08-10");
+  recipe_set_created_on   (this, "2023-09-15");
+  recipe_set_last_updated (this, "2025-08-10");
+  recipe_set_revision_times (this, 1);
 
-  chef_set_chefs (this, 1, "@ccmywish");
-  chef_set_sauciers (this, 1, "@hezonglun");
+  recipe_set_authors (this, 1, "@ccmywish");
+  recipe_set_contributors (this, 1, "@hezonglun");
 
-  chef_set_scope_cap (this, ProjectScope, ScopeCap_Unknown);
-  chef_set_scope_cap (this, UserScope,    ScopeCap_Able_And_Implemented);
-  chef_set_scope_cap (this, SystemScope,  ScopeCap_Unknown);
-  chef_set_default_scope (this, UserScope);
+  recipe_set_scope_cap (this, ProjectScope, ScopeCap_Unknown);
+  recipe_set_scope_cap (this, UserScope,    ScopeCap_Able_And_Implemented);
+  recipe_set_scope_cap (this, SystemScope,  ScopeCap_Unknown);
+  recipe_set_default_scope (this, UserScope);
 
-  chef_deny_english(this);
-  chef_allow_user_define(this);
+  recipe_deny_english(this);
+  recipe_allow_user_define(this);
 
   def_sources_begin()
   {&UpstreamProvider,  "https://opam.ocaml.org/", DelegateToUpstream},
@@ -33,7 +34,7 @@ pl_ocaml_prepare ()
 void
 pl_ocaml_check_cmd ()
 {
-  chsrc_ensure_program ("opam");
+  chsrc_MUST_exist_program ("opam");
 }
 
 

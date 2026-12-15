@@ -4,26 +4,27 @@
 
 #include "rawstr4c.h"
 
-def_dish(wr_anaconda, "conda/anaconda");
+def_target(wr_anaconda, "conda/anaconda");
 
 void
 wr_anaconda_prepare ()
 {
-  chef_prep_this_dish (wr_anaconda, gs);
+  recipe_prepare_this (wr_anaconda, gs);
 
-  chef_set_recipe_created_on   (this, "2023-09-10");
-  chef_set_recipe_last_updated (this, "2025-08-09");
+  recipe_set_created_on   (this, "2023-09-10");
+  recipe_set_last_updated (this, "2025-08-09");
+  recipe_set_revision_times (this, 4);
 
-  chef_set_chefs (this, 1, "@ccmywish");
-  chef_set_sauciers (this, 2, "@Yangmoooo", "@ReachForStar");
+  recipe_set_authors (this, 1, "@ccmywish");
+  recipe_set_contributors (this, 2, "@Yangmoooo", "@ReachForStar");
 
-  chef_set_scope_cap (this, ProjectScope, ScopeCap_Unable);
-  chef_set_scope_cap (this, UserScope,    ScopeCap_Able_And_Implemented);
-  chef_set_scope_cap (this, SystemScope,  ScopeCap_Unable);
-  chef_set_default_scope (this, UserScope);
+  recipe_set_scope_cap (this, ProjectScope, ScopeCap_Unable);
+  recipe_set_scope_cap (this, UserScope,    ScopeCap_Able_And_Implemented);
+  recipe_set_scope_cap (this, SystemScope,  ScopeCap_Unable);
+  recipe_set_default_scope (this, UserScope);
 
-  chef_deny_english(this);
-  chef_allow_user_define(this);
+  recipe_deny_english(this);
+  recipe_allow_user_define(this);
 
   def_sources_begin()
   {&UpstreamProvider, "https://repo.anaconda.com", DelegateToUpstream},
@@ -59,7 +60,7 @@ wr_anaconda_setsrc (char *option)
   char *w = xy_str_gsub (RAWSTR_wr_anaconda_condarc, "@1@", source.url);
 
   /* Windows 也是在这里 */
-  char *configfile = xy_2strcat (xy_os_home, "/.condarc");
+  char *configfile = xy_2strcat (xy_user_home, "/.condarc");
 
   if (xy.on_windows)
     {
@@ -79,7 +80,7 @@ wr_anaconda_setsrc (char *option)
   chsrc_note2 (xy_strcat (3, "请向 ", configfile, " 中手动添加:"));
   println (w);
 
-  chsrc_note2 ("然后运行 conda clean -i 清除索引缓存，保证用的是镜像站提供的索引");
+  chsrc_note2 ("然后执行 conda clean -i 清除索引缓存，保证用的是镜像站提供的索引");
 
   chsrc_note2 ("若还需要添加其他第三方源, 可参考: https://help.mirrors.cernet.edu.cn/anaconda/");
 

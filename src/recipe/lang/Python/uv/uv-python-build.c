@@ -10,10 +10,10 @@
  * 针对上游仓库 python-build-standalone 的镜像。
  */
 
-def_dish(pl_uv_python_build, "uv-python-build");
+def_target(pl_uv_python_build, "uv-python-build");
 
 // CNB (Cloud Native Build, 腾讯) 托管的 python-build-standalone releases 镜像
-static MirrorSite_t CnbUvPython =
+static MirrorSite CnbUvPython =
 {
   IS_DedicatedMirrorSite,
   "cnb", "CNB", "Cloud Native Build (腾讯)", "https://cnb.cool/",
@@ -23,21 +23,22 @@ static MirrorSite_t CnbUvPython =
 void
 pl_uv_python_build_prepare (void)
 {
-  chef_prep_this_dish (pl_uv_python_build, gsr);
+  recipe_prepare_this (pl_uv_python_build, gsr);
 
-  chef_set_recipe_created_on   (this, "2026-08-02");
-  chef_set_recipe_last_updated (this, "2026-08-19");
+  recipe_set_created_on   (this, "2026-08-02");
+  recipe_set_last_updated (this, "2026-08-19");
+  recipe_set_revision_times (this, 4);
 
-  chef_set_chefs (this, 2, "@Mikachu2333", "@ccmywish");
-  chef_set_sauciers (this, 0);
+  recipe_set_authors (this, 2, "@Mikachu2333", "@ccmywish");
+  recipe_set_contributors (this, 0);
 
-  chef_set_scope_cap (this, ProjectScope, ScopeCap_Able_And_Implemented);
-  chef_set_scope_cap (this, UserScope,    ScopeCap_Able_And_Implemented);
-  chef_set_scope_cap (this, SystemScope,  ScopeCap_Able_But_Not_Implemented);
-  chef_set_default_scope (this, UserScope);
+  recipe_set_scope_cap (this, ProjectScope, ScopeCap_Able_And_Implemented);
+  recipe_set_scope_cap (this, UserScope,    ScopeCap_Able_And_Implemented);
+  recipe_set_scope_cap (this, SystemScope,  ScopeCap_Able_But_Not_Implemented);
+  recipe_set_default_scope (this, UserScope);
 
-  chef_deny_english (this);
-  chef_allow_user_define (this);
+  recipe_deny_english (this);
+  recipe_allow_user_define (this);
 
   def_sources_begin ()
   {&UpstreamProvider, "https://github.com/astral-sh/python-build-standalone/releases/download",       DelegateToUpstream},
@@ -89,7 +90,7 @@ pl_uv_python_build_getsrc (char *option)
   else
     {
       chsrc_note2 ("uv 中未配置 python-install-mirror，显示默认上游源：");
-      Source_t default_source = chsrc_yield_source (&pl_uv_python_build_dish, "upstream");
+      Source default_source = chsrc_yield_source (&pl_uv_python_build_target, "upstream");
       println (default_source.url);
     }
 }
@@ -105,7 +106,7 @@ pl_uv_python_build_setsrc (char *option)
       return;
     }
 
-  enum XyStatError error;
+  XyStatError error;
   xy_stat_is_file (uv_config, &error);
   char *content = XY_Stat_Not_Found == error ? xy_strdup ("") : chsrc_MUST_read_file (uv_config);
 

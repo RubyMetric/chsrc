@@ -2,25 +2,26 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  * ------------------------------------------------------------*/
 
-def_dish(os_termux, "termux");
+def_target(os_termux, "termux");
 
 void
 os_termux_prepare ()
 {
-  chef_prep_this_dish (os_termux, gsr);
+  recipe_prepare_this (os_termux, gsr);
 
-  chef_set_recipe_created_on   (this, "2025-03-04");
-  chef_set_recipe_last_updated (this, "2026-01-21");
+  recipe_set_created_on   (this, "2025-03-04");
+  recipe_set_last_updated (this, "2026-01-21");
+  recipe_set_revision_times (this, 2);
 
-  chef_set_chefs (this, 1, "@ccmywish");
-  chef_set_sauciers (this, 0);
+  recipe_set_authors (this, 1, "@ccmywish");
+  recipe_set_contributors (this, 0);
 
-  chef_set_os_scope (this);
+  recipe_set_OS_scope (this);
 
-  chef_deny_english(this);
-  chef_allow_user_define(this);
+  recipe_deny_english(this);
+  recipe_allow_user_define(this);
 
-  chef_set_note(this, "该 recipe 存在对应的 bootstrapper", "This recipe has a corresponding bootstrapper");
+  recipe_set_note(this, "该 recipe 存在对应的 bootstrapper", "This recipe has a corresponding bootstrapper");
 
   def_sources_begin()
   {&UpstreamProvider, "https://packages.termux.org/apt/termux-main/", DelegateToUpstream},
@@ -55,7 +56,7 @@ os_termux_getsrc (char *option)
 void
 os_termux_setsrc (char *option)
 {
-  // chsrc_ensure_root (); Termux下禁止使用root
+  // chsrc_MUST_be_root (); Termux下禁止使用root
 
   chsrc_use_this_source (os_termux);
 

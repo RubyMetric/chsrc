@@ -29,7 +29,7 @@ test_shared_file_reader (void)
 #endif
 }
 
-#ifdef XY_Build_On_Windows
+#ifdef XY_Build_For_Windows
 static void
 test_shared_utf_conversion (void)
 {
@@ -76,7 +76,7 @@ main (int argc, char const *argv[])
 {
   xy_init ();
   test_shared_file_reader ();
-#ifdef XY_Build_On_Windows
+#ifdef XY_Build_For_Windows
   test_shared_utf_conversion ();
 #endif
 
@@ -209,7 +209,7 @@ main (int argc, char const *argv[])
   assert (!xy_stat_is_file (NULL, NULL));
   assert (!xy_stat_is_dir (NULL, NULL));
 
-  enum XyStatError error = XY_Stat_Ok;
+  XyStatError error = XY_Stat_Ok;
   assert (!xy_stat_is_file (NULL, &error) && XY_Stat_Invalid_Path == error);
   assert (xy_stat_is_file ("./doc/image/chsrc.png", &error) && XY_Stat_Ok == error);
   assert (!xy_stat_is_dir (NULL, &error) && XY_Stat_Invalid_Path == error);
@@ -228,44 +228,44 @@ main (int argc, char const *argv[])
   assert (!xy_stat_is_file ("./doc/image/xy-stat-nonexistent", &error) && XY_Stat_Not_Found == error);
   assert (!xy_stat_is_dir ("./doc/image/xy-stat-nonexistent", &error) && XY_Stat_Not_Found == error);
   assert (!xy_stat_is_file ("./doc/image/chsrc.png/missing", &error));
-#ifdef XY_Build_On_Windows
+#ifdef XY_Build_For_Windows
   assert (XY_Stat_Not_Found == error || XY_Stat_Not_Directory == error);
 #else
   assert (XY_Stat_Not_Directory == error);
 #endif
-  enum XyStatError component_error = error;
+  XyStatError component_error = error;
   assert (!xy_stat_is_dir ("./doc/image/chsrc.png/missing", &error) && component_error == error);
 
-#ifdef XY_Build_On_Windows
+#ifdef XY_Build_For_Windows
   assert (xy_path_exist ("NUL"));
   assert (!xy_stat_is_file ("NUL", &error) && XY_Stat_Not_File == error);
   assert (!xy_stat_is_dir ("NUL", &error) && XY_Stat_Not_Directory == error);
   assert (!xy_stat_is_file ("invalid<path", &error) && XY_Stat_Invalid_Path == error);
   assert (!xy_stat_is_dir ("invalid<path", &error) && XY_Stat_Invalid_Path == error);
-  assert (XY_Stat_Access_Denied == _xy_stat_error (ERROR_ACCESS_DENIED));
-  assert (XY_Stat_Link_Loop == _xy_stat_error (ERROR_CANT_RESOLVE_FILENAME));
-  assert (XY_Stat_Name_Too_Long == _xy_stat_error (ERROR_FILENAME_EXCED_RANGE));
-  assert (XY_Stat_IO_Error == _xy_stat_error (ERROR_IO_DEVICE));
-  assert (XY_Stat_Busy == _xy_stat_error (ERROR_SHARING_VIOLATION));
-  assert (XY_Stat_Resource_Limit == _xy_stat_error (ERROR_TOO_MANY_OPEN_FILES));
+  assert (XY_Stat_Access_Denied == xy_stat_error (ERROR_ACCESS_DENIED));
+  assert (XY_Stat_Link_Loop == xy_stat_error (ERROR_CANT_RESOLVE_FILENAME));
+  assert (XY_Stat_Name_Too_Long == xy_stat_error (ERROR_FILENAME_EXCED_RANGE));
+  assert (XY_Stat_IO_Error == xy_stat_error (ERROR_IO_DEVICE));
+  assert (XY_Stat_Busy == xy_stat_error (ERROR_SHARING_VIOLATION));
+  assert (XY_Stat_Resource_Limit == xy_stat_error (ERROR_TOO_MANY_OPEN_FILES));
 #else
   assert (xy_path_exist ("/dev/null"));
   assert (!xy_stat_is_file ("/dev/null", &error) && XY_Stat_Not_File == error);
   assert (!xy_stat_is_dir ("/dev/null", &error) && XY_Stat_Not_Directory == error);
-  assert (XY_Stat_Access_Denied == _xy_stat_error (EACCES));
-  assert (XY_Stat_Link_Loop == _xy_stat_error (ELOOP));
-  assert (XY_Stat_Name_Too_Long == _xy_stat_error (ENAMETOOLONG));
-  assert (XY_Stat_IO_Error == _xy_stat_error (EIO));
-  assert (XY_Stat_Busy == _xy_stat_error (EBUSY));
-  assert (XY_Stat_Resource_Limit == _xy_stat_error (EMFILE));
+  assert (XY_Stat_Access_Denied == xy_stat_error (EACCES));
+  assert (XY_Stat_Link_Loop == xy_stat_error (ELOOP));
+  assert (XY_Stat_Name_Too_Long == xy_stat_error (ENAMETOOLONG));
+  assert (XY_Stat_IO_Error == xy_stat_error (EIO));
+  assert (XY_Stat_Busy == xy_stat_error (EBUSY));
+  assert (XY_Stat_Resource_Limit == xy_stat_error (EMFILE));
 #endif
-  assert (XY_Stat_Query_Error == _xy_stat_error (ULONG_MAX));
+  assert (XY_Stat_Query_Error == xy_stat_error (ULONG_MAX));
 
   char *home_path = xy_normalize_path ("~");
-  assert_str (home_path, xy_os_home);
+  assert_str (home_path, xy_user_home);
   free (home_path);
 
-#ifdef XY_Build_On_Windows
+#ifdef XY_Build_For_Windows
   char *appdata = xy_env_get ("APPDATA");
   if (appdata)
     {
@@ -280,18 +280,26 @@ main (int argc, char const *argv[])
 #endif
   if (xy.on_windows)
     {
-      char *home_parent = xy_parent_dir ("~");
-      char *home_slash_parent = xy_parent_dir ("~/");
-      assert_str (home_slash_parent, home_parent);
-      free (home_slash_parent);
+      say (xy_normalize_path ("~"));
+      say (xy_normalize_path ("~/"));
+      // 除根目录外，xy_parent_dir() 返回的目录名不含尾斜杠
+      char *home_norm = xy_normalize_path ("~");
+      char *home_parent = xy_parent_dir (home_norm);
+      assert_str (home_parent, "C:\\Users");
       free (home_parent);
+      free (home_norm);
 
-      char *pwsh_profile = xy_win_powershell_profile;
-      char *powershell_profile = xy_win_powershellv5_profile;
-      assert (pwsh_profile && xy_str_end_with (pwsh_profile, "\\PowerShell\\Microsoft.PowerShell_profile.ps1"));
-      assert (powershell_profile && xy_str_end_with (powershell_profile, "\\WindowsPowerShell\\Microsoft.PowerShell_profile.ps1"));
-      free (pwsh_profile);
-      free (powershell_profile);
+      char *home_slash_norm = xy_normalize_path ("~/");
+      char *home_slash_parent = xy_parent_dir (home_slash_norm);
+      assert_str (home_slash_parent, "C:\\Users");
+      free (home_slash_parent);
+      free (home_slash_norm);
+      assert (xy_dir_exist ("C:\\Users"));
+
+      say (xy_Windows_powershell_profile);
+      say (xy_Windows_powershellv5_profile);
+      assert (xy_file_exist (xy_Windows_powershell_profile));
+      assert (true == xy_file_exist (xy_Windows_powershellv5_profile));
 
       char *spaced = xy_normalize_path ("C:\\a bc\\def\\");
       assert_str (spaced, "C:\\a bc\\def\\");
@@ -302,6 +310,11 @@ main (int argc, char const *argv[])
       assert_str (xy_parent_dir ("a/b c\\d/"), "a\\b c");
       assert_str (xy_parent_dir ("C:\\foo"), "C:\\");
       assert_str (xy_parent_dir ("C:\\"), "C:\\");
+      assert_str (xy_parent_dir ("C:/"), "C:\\");
+      assert_str (xy_parent_dir ("C:a"), "C:");
+      assert_str (xy_parent_dir ("C:abc"), "C:");
+      assert_str (xy_parent_dir ("C:"), "C:");
+      assert_str (xy_parent_dir ("C:a/b"), "C:a");
     }
   else
     {
@@ -334,7 +347,7 @@ main (int argc, char const *argv[])
 
 
 
-  XySeq_t *seq = xy_seq_new ();
+  XySeq *seq = xy_seq_new ();
   xy_seq_push (seq, "Hello");
   xy_seq_push (seq, "World");
   assert_str ("Hello", xy_seq_at (seq, 0));
@@ -345,7 +358,7 @@ main (int argc, char const *argv[])
   assert (1 == xy_seq_len (seq));
 
 
-  XyMap_t *map = xy_map_new ();
+  XyMap *map = xy_map_new ();
   xy_map_set (map, "Hello", "World");
   xy_map_set (map, "你好",  "世界");
   assert_str ("World", xy_map_get (map, "Hello"));

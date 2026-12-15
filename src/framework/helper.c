@@ -7,7 +7,7 @@
  * Created On    : <2025-07-14>
  * Last Modified : <2025-10-28>
  *
- * For chefs (recipe makers) and sometimes framewoker
+ * For recipe makers and sometimes framewoker
  * to do some work not releated to OS operations
  * ------------------------------------------------------------*/
 

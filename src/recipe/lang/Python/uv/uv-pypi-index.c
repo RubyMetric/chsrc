@@ -2,28 +2,29 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  * ------------------------------------------------------------*/
 
-def_dish(pl_uv_pypi_index, "uv-pypi-index");
+def_target(pl_uv_pypi_index, "uv-pypi-index");
 
 void
 pl_uv_pypi_index_prepare (void)
 {
-  chef_prep_this_dish (pl_uv_pypi_index, gsr);
+  recipe_prepare_this (pl_uv_pypi_index, gsr);
 
-  chef_set_recipe_created_on   (this, "2024-12-11");
-  chef_set_recipe_last_updated (this, "2026-08-19");
+  recipe_set_created_on   (this, "2024-12-11");
+  recipe_set_last_updated (this, "2026-08-19");
+  recipe_set_revision_times (this, 5);
 
-  chef_set_chefs (this, 3, "@happy-game", "@LinRanAstra", "@Mikachu2333");
-  chef_set_sauciers (this, 2, "@ccmywish", "@Kattos");
+  recipe_set_authors (this, 3, "@happy-game", "@LinRanAstra", "@Mikachu2333");
+  recipe_set_contributors (this, 2, "@ccmywish", "@Kattos");
 
-  chef_set_scope_cap (this, ProjectScope, ScopeCap_Able_And_Implemented);
-  chef_set_scope_cap (this, UserScope,    ScopeCap_Able_And_Implemented);
-  chef_set_scope_cap (this, SystemScope,  ScopeCap_Able_But_Not_Implemented);
-  chef_set_default_scope (this, UserScope);
+  recipe_set_scope_cap (this, ProjectScope, ScopeCap_Able_And_Implemented);
+  recipe_set_scope_cap (this, UserScope,    ScopeCap_Able_And_Implemented);
+  recipe_set_scope_cap (this, SystemScope,  ScopeCap_Able_But_Not_Implemented);
+  recipe_set_default_scope (this, UserScope);
 
-  chef_allow_english(this);
-  chef_allow_user_define(this);
+  recipe_allow_english(this);
+  recipe_allow_user_define(this);
 
-  chef_use_other_dish_sources (this, &pl_pypi_dish);
+  target_use_other_target_sources (this, &pl_pypi_target);
 }
 
 
@@ -59,7 +60,7 @@ pl_uv_pypi_index_getsrc (char *option)
         chsrc_note2 ("No source configured in uv, showing default upstream source:");
       else
         chsrc_note2 ("uv 中未配置源，显示默认上游源：");
-      Source_t default_source = chsrc_yield_source (&pl_pypi_dish, "upstream");
+      Source default_source = chsrc_yield_source (&pl_pypi_target, "upstream");
       println (default_source.url);
     }
 }
@@ -79,7 +80,7 @@ pl_uv_pypi_index_setsrc (char *option)
       return;
     }
 
-  enum XyStatError error;
+  XyStatError error;
   xy_stat_is_file (uv_config, &error);
   char *content = XY_Stat_Not_Found == error ? xy_strdup ("") : chsrc_MUST_read_file (uv_config);
 

@@ -5,16 +5,20 @@
  * File Authors  : @Mikachu2333
  * Contributors  : @ccmywish
  * Created On    : <2026-12-05>
- * Last Modified : <2026-12-06>
+ * Last Modified : <2026-12-07>
  *
  * File operation tests, included by ../fw.c
  * ------------------------------------------------------------*/
 
-/* 在子进程内触发失败，父进程检查退出码，确认 MUST 调用不会继续执行。 */
+/**
+ * @brief 在子进程内触发失败，由父进程检查退出码，确认 MUST 接口不会继续执行
+ *
+ * @param[in] operation 要测试的操作名（append/prepend/overwrite/mkdir/delete/read）
+ */
 static void
 test_must_file_failure (const char *operation)
 {
-  char *root = chsrc_make_tmpdir ("must-file", NULL);
+  char *root = chsrc_create_temp_dir ("must-file", NULL);
   assert (root);
   char *path = xy_path_join (root, "config");
   assert (chsrc_overwrite_file ("original", path));
@@ -53,7 +57,7 @@ capture_file_logs (int *saved_stdout)
   FILE *capture = tmpfile ();
   assert (capture);
   assert (0 == fflush (stdout));
-#ifdef XY_Build_On_Windows
+#ifdef XY_Build_For_Windows
   *saved_stdout = _dup (_fileno (stdout));
   assert (*saved_stdout >= 0);
   assert (0 == _dup2 (_fileno (capture), _fileno (stdout)));
@@ -69,7 +73,7 @@ static char *
 finish_file_logs (FILE *capture, int saved_stdout)
 {
   assert (0 == fflush (stdout));
-#ifdef XY_Build_On_Windows
+#ifdef XY_Build_For_Windows
   assert (0 == _dup2 (saved_stdout, _fileno (stdout)));
   assert (0 == _close (saved_stdout));
 #else
@@ -95,7 +99,7 @@ test_file_operation_logs (void)
   for (int english = 0; english <= 1; english++)
     {
       ProgMode.EnglishMode = english;
-      char *root = chsrc_make_tmpdir ("file-logs", NULL);
+      char *root = chsrc_create_temp_dir ("file-logs", NULL);
       assert (root);
       char *dir = xy_path_join (root, "parent/nested");
       char *path = xy_path_join (dir, "config");
@@ -124,8 +128,8 @@ test_file_operation_logs (void)
       assert (strstr (logs, english ? "[chsrc Planned APPEND] " : "[chsrc 计划追加文件内容] "));
       assert (strstr (logs, english ? "[chsrc Planned PREPEND] " : "[chsrc 计划文件开头插入] "));
       assert (strstr (logs, english ? "[chsrc Planned DELETE] " : "[chsrc 计划删除] "));
-      assert (strstr (logs, english ? "[chsrc Planned RUN] exit 99" : "[chsrc 计划运行] exit 99"));
-      assert (strstr (logs, english ? "[chsrc Planned RUN] exit 98" : "[chsrc 计划运行] exit 98"));
+      assert (strstr (logs, english ? "[chsrc Planned EXECUTE] exit 99" : "[chsrc 计划执行命令] exit 99"));
+      assert (strstr (logs, english ? "[chsrc Planned EXECUTE] exit 98" : "[chsrc 计划执行命令] exit 98"));
       assert (strstr (logs, english ? "[chsrc Planned CREATE TEMP SCRIPT] audit-script.txt" : "[chsrc 计划创建临时脚本] audit-script.txt"));
       assert (strstr (logs, english ? "[chsrc Planned WRITE] audit-script.txt" : "[chsrc 计划写入文件] audit-script.txt"));
       assert (strstr (logs, english ? "[chsrc Planned DELETE TEMP SCRIPT] audit-script.txt" : "[chsrc 计划删除临时脚本] audit-script.txt"));
@@ -150,11 +154,20 @@ test_file_operation_logs (void)
       free (logs);
 
       capture = capture_file_logs (&saved_stdout);
+      ProgStatus.ComboBackedUpPaths[0] = xy_seq_new ();
+      ProgStatus.ComboStackDepth = 1;
       ProgMode.DryRunMode = true;
       chsrc_backup (path);
+      chsrc_backup (path);
       ProgMode.DryRunMode = false;
+      ProgStatus.ComboStackDepth = 0;
+      ProgStatus.ComboBackedUpPaths[0] = NULL;
       logs = finish_file_logs (capture, saved_stdout);
-      assert (strstr (logs, english ? "[chsrc Planned BACKUP] " : "[chsrc 计划备份] "));
+      const char *planned_backup = english ? "[chsrc Planned BACKUP] " : "[chsrc 计划备份] ";
+      char *first_backup = strstr (logs, planned_backup);
+      assert (first_backup && !strstr (first_backup + 1, planned_backup));
+      assert (strstr (logs, english ? "Dry Run: backup already planned, skip duplicate backup: "
+                                    : "Dry Run: 已计划备份，跳过重复备份: "));
       assert (strstr (logs, path) && strstr (logs, backup));
       assert (!xy_path_exist (backup));
       assert_str (xy_file_read (path), "prefix original suffix");
@@ -170,7 +183,7 @@ test_file_operation_logs (void)
       free (logs);
 
       capture = capture_file_logs (&saved_stdout);
-      assert (chsrc_ensure_dir (dir));
+      assert (chsrc_ensure_dir (dir, true));
       logs = finish_file_logs (capture, saved_stdout);
       assert_str (logs, "");
       free (logs);
@@ -187,9 +200,9 @@ static void
 test_file_io (void)
 {
   char *err = NULL;
-  char *root = chsrc_make_tmpdir ("file-io", &err);
+  char *root = chsrc_create_temp_dir ("file-io", &err);
   assert (root && !err);
-#ifdef XY_Build_On_Windows
+#ifdef XY_Build_For_Windows
   char *dir = xy_path_join (root, "quoted ' & directory");
 #else
   char *dir = xy_path_join (root, "quoted ' \" $HOME `printf wrong` $(printf wrong)");
@@ -197,7 +210,7 @@ test_file_io (void)
   char *path = xy_path_join (dir, "nested/config");
   assert (NULL == xy_file_read (path));
   ProgMode.DryRunMode = true;
-  assert (chsrc_ensure_dir (dir));
+  assert (chsrc_ensure_dir (dir, true));
   assert (chsrc_overwrite_file ("dry", path));
   assert (chsrc_append_to_file ("dry", path));
   assert (chsrc_prepend_to_file ("dry", path));
@@ -214,10 +227,10 @@ test_file_io (void)
   ProgMode.DryRunMode = false;
   assert_str (xy_file_read (path), "text");
 
-  assert (chsrc_ensure_dir (dir));
-  assert (!chsrc_ensure_dir (path));
+  assert (chsrc_ensure_dir (dir, false));
+  assert (!chsrc_ensure_dir (path, false));
   char *blocked = xy_path_join (path, "child");
-  assert (!chsrc_ensure_dir (blocked));
+  assert (!chsrc_ensure_dir (blocked, false));
   assert (!chsrc_overwrite_file ("new", blocked));
   assert (!chsrc_append_to_file ("new", blocked));
   assert (!chsrc_prepend_to_file ("new", blocked));
@@ -257,7 +270,7 @@ test_file_io (void)
   assert (chsrc_prepend_to_file ("first", prepend_path));
   assert_str (xy_file_read (prepend_path), "first");
 
-#ifndef XY_Build_On_Windows
+#ifndef XY_Build_For_Windows
   /* 只写文件不能被 prepend 当成空文件覆盖。 */
   char *write_only = xy_path_join (dir, "write-only");
   assert (chsrc_overwrite_file ("original", write_only));
@@ -296,14 +309,14 @@ test_file_io (void)
 static void
 test_file_helpers (void)
 {
-  assert (chsrc_ensure_dir ("test"));
+  assert (chsrc_ensure_dir ("test", false));
 
   char *tmpfile_content = "Line2\n\nLine3\n";
   char *tmpfile_name = "test";
   char *tmpfile_ext = ".txt";
   char *tmpfile = "";
 
-  FILE *tmp = chsrc_make_tmpfile (tmpfile_name, tmpfile_ext, true, &tmpfile);
+  FILE *tmp = chsrc_create_temp_file (tmpfile_name, tmpfile_ext, true, &tmpfile);
   fwrite (tmpfile_content, sizeof (char), strlen (tmpfile_content), tmp);
   fclose (tmp);
 
@@ -342,7 +355,7 @@ test_file_helpers (void)
   ProgMode.DryRunMode = false;
 
   char *unicode_file = NULL;
-  FILE *unicode_tmp = chsrc_make_tmpfile ("测试删除", ".txt", false, &unicode_file);
+  FILE *unicode_tmp = chsrc_create_temp_file ("测试删除", ".txt", false, &unicode_file);
   fclose (unicode_tmp);
   assert (xy_file_exist (unicode_file));
   assert (chsrc_delete_file (unicode_file));

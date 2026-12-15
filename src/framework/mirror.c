@@ -27,7 +27,7 @@
  *
  * 排序部分参考 https://github.com/mirrorz-org/oh-my-mirrorz
  */
-MirrorSite_t MirrorZ =
+MirrorSite MirrorZ =
 {
   IS_GeneralMirrorSite,
   "mirrorz", "MirrorZ",  "校园网联合镜像站(MirrorZ)", "https://mirrors.cernet.edu.cn/",
@@ -45,7 +45,7 @@ Tuna =
  * @note SJTUG 共设两台服务器: 思源服务器同步新镜像，致远服务器兼容原 SJTU 镜像站
  *
  * @note 2025-03-17
- *   有些dish（例如flathub）思源站的兼容性不好，可以考虑将两个服务器分开测试
+ *   有些 target（例如flathub）思源站的兼容性不好，可以考虑将两个服务器分开测试
  */
 
 Sjtug_Zhiyuan =
@@ -223,7 +223,7 @@ Ha =
 /**
  * 商业公司提供的源
  */
-MirrorSite_t Ali =
+MirrorSite Ali =
 {
   IS_GeneralMirrorSite,
   "ali", "Ali OPSX Public", "阿里巴巴开源镜像站(公网)", "https://developer.aliyun.com/mirror/",

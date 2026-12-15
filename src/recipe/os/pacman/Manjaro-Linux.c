@@ -2,22 +2,23 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  * ------------------------------------------------------------*/
 
-def_dish(os_manjaro, "manjaro");
+def_target(os_manjaro, "manjaro");
 
 void
 os_manjaro_prepare ()
 {
-  chef_prep_this_dish (os_manjaro, s);
+  recipe_prepare_this (os_manjaro, s);
 
-  chef_set_recipe_created_on   (this, "2023-09-06");
-  chef_set_recipe_last_updated (this, "2025-08-10");
+  recipe_set_created_on   (this, "2023-09-06");
+  recipe_set_last_updated (this, "2025-08-10");
+  recipe_set_revision_times (this, 1);
 
-  chef_set_chefs (this, 1, "@G_I_Y");
-  chef_set_sauciers (this, 0);
+  recipe_set_authors (this, 1, "@G_I_Y");
+  recipe_set_contributors (this, 0);
 
-  chef_set_os_scope (this);
-  chef_deny_english(this);
-  chef_deny_user_define(this);
+  recipe_set_OS_scope (this);
+  recipe_deny_english(this);
+  recipe_deny_user_define(this);
 
   def_sources_begin()
   {&UpstreamProvider, NULL, DelegateToUpstream}
@@ -31,7 +32,7 @@ os_manjaro_prepare ()
 void
 os_manjaro_setsrc (char *option)
 {
-  chsrc_ensure_root ();
+  chsrc_MUST_be_root ();
   char *cmd = "pacman-mirrors -i -c China -m rank";
   chsrc_run (cmd, RunOpt_Default);
 

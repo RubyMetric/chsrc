@@ -7,7 +7,7 @@
  *                |
  * Created On     : <2024-06-14>
  * Major Revision :      4
- * Last Modified  : <2026-12-05>
+ * Last Modified  : <2026-12-07>
  * ------------------------------------------------------------*/
 
 #include "rawstr4c.h"
@@ -50,8 +50,12 @@
 
 
 /**
- * 当不存在该文件时，我们只能拼凑一个假的出来，但该函数目前只适用于 Ubuntu 和 Debian
- * 因为其它的 Debian 变体可能不使用 OS_Apt_SourceList，也可能并不适用 `VERSION_CODENAME`
+ * @brief 生成旧版 sources.list 占位文件（覆写 OS_Apt_SourceList）
+ *
+ * 目前只适用于 Ubuntu 和 Debian，因为其他 Debian 变体可能不使用
+ * OS_Apt_SourceList，也可能不使用 `VERSION_CODENAME`
+ *
+ * @param[in] debian_type OS_Is_Debian_Literally 或 OS_Is_Ubuntu
  */
 static void
 generate_debian_or_ubuntu_old_sourcelist (int debian_type)
@@ -121,8 +125,9 @@ generate_debian_or_ubuntu_old_sourcelist (int debian_type)
 
 
 /**
- * 确保旧版 sources.list 存在；若不存在则生成新的占位文件
+ * @brief 确保旧版 sources.list 存在；若不存在则生成新的占位文件
  *
+ * @param[in] debian_type OS_Is_Debian_Literally 或 OS_Is_Ubuntu
  * @return 调用前文件是否已存在
  */
 bool
@@ -143,7 +148,7 @@ ensure_debian_or_ubuntu_old_sourcelist (int debian_type)
  *       如果遇到无法拉取 HTTPS 源的情况，请先使用 HTTP 源并执行 apt install ca-certificates
  */
 void
-check_https_support (Source_t *source)
+check_https_support (Source *source)
 {
   bool has_ca = xy_file_exist ("/usr/share/doc/ca-certificates/copyright") || xy_file_exist ("/usr/sbin/update-ca-certificates");
   if (!has_ca && strncmp (source->url, "https://", 8) == 0)

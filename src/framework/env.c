@@ -13,7 +13,7 @@
 
 typedef enum EnvOp_t
 {
-  Env_OK,                /* 实际发生写入或删除 */
+  Env_OK,                /* 已完成操作，Dry Run 时表示已生成计划 */
   Env_Unchanged,         /* 所有目标持久化值已与期望一致，未备份、未写盘 */
   Env_NoPermission,      /* SystemScope 权限不足，未做任何修改 */
   Env_TargetUnwritable,  /* 目标文件/目录/注册表键不可写或备份创建失败 */
@@ -108,7 +108,7 @@ env_buf_reserve (EnvBuf_t *b, size_t extra)
   char *new_data = realloc (b->data, new_cap);
   if (!new_data)
     {
-      xy_throw ("Memory allocation failed in env_buf_reserve");
+      xy_breakdown ("Memory allocation failed in env_buf_reserve");
     }
   b->data = new_data;
   b->cap  = new_cap;
@@ -773,7 +773,7 @@ env_format_canonical_line (const char *name, const char *value, EnvDialect_t dia
  * - 第 1 处安全匹配原位替换为标准格式；
  * - 同文件后续重复安全匹配行剔除；
  * - value == NULL 删除所有安全匹配行；
- * - 未出现且 value != NULL 的变量追加在文件末尾（确保前导换行）；
+ * - 仅在生效的配置文件中追加缺失的变量，旧配置只同步已有定义；
  * - 遇到复杂动态行立即返回 Env_AmbiguousTarget 并携带精确文件路径与行号。
  */
 static EnvOp_t
@@ -785,12 +785,11 @@ env_transform_content (const char   *old_content,
                        const char   *display_path,
                        char        **out_new_content,
                        size_t       *out_new_len,
-                       bool         *out_changed,
+                       bool          append_missing,
                        char        **out_err)
 {
   *out_new_content = NULL;
   *out_new_len     = 0;
-  *out_changed     = false;
 
   bool *seen = xy_malloc0 (kv_count > 0 ? kv_count * sizeof (bool) : 1);
   EnvBuf_t out;
@@ -898,7 +897,7 @@ env_transform_content (const char   *old_content,
   /* 追加文件中尚未出现且非删除的变量 */
   for (size_t k = 0; k < kv_count; k++)
     {
-      if (NULL != kvs[k].value && !seen[k])
+      if (append_missing && NULL != kvs[k].value && !seen[k])
         {
           if (out.len > 0 && '\n' != out.data[out.len - 1])
             {
@@ -913,8 +912,6 @@ env_transform_content (const char   *old_content,
 
   free (seen);
 
-  bool changed = (out.len != old_len) || (old_len > 0 && 0 != memcmp (old_content, out.data, old_len));
-  *out_changed     = changed;
   *out_new_len     = out.len;
   *out_new_content = env_buf_take (&out);
   return Env_OK;
@@ -925,7 +922,7 @@ env_transform_content (const char   *old_content,
  * POSIX Shell 检测与配置文件集合
  * ============================================================ */
 
-#ifndef XY_Build_On_Windows
+#ifndef XY_Build_For_Windows
 #include <sys/types.h>
 
 static PosixShell_t
@@ -963,23 +960,21 @@ env_shell_from_name (const char *raw_name, bool *out_known_unsupported)
 }
 
 static char *
-env_get_parent_comm (void)
+env_get_parent_comm (const char *proc_path)
 {
   pid_t ppid = getppid ();
   if (ppid <= 1)
     return NULL;
 
   /* Linux 优先直读 /proc/<ppid>/comm，零子进程开销且安静 */
-  char proc_path[64];
-  snprintf (proc_path, sizeof (proc_path), "/proc/%d/comm", (int) ppid);
   char *comm = xy_file_read (proc_path);
-  char *name = xy_str_strip (comm);
-  free (comm);
-  if (*name)
+  if (comm)
     {
-      return name;
+      char *name = xy_str_strip (comm);
+      free (comm);
+      if (*name) return name;
+      free (name);
     }
-  free (name);
 
   /* macOS / BSD 回退至 ps */
   char ps_cmd[96];
@@ -1006,7 +1001,9 @@ env_detect_posix_shell (void)
     return (PosixShell_t) Env_Test_Force_Shell;
 
   /* 1. 优先检查直接父进程名（支持用户在 bash 登录下临时进入交互式 zsh/fish/nu） */
-  char *ppid_comm = env_get_parent_comm ();
+  char proc_path[64];
+  snprintf (proc_path, sizeof (proc_path), "/proc/%d/comm", (int) getppid ());
+  char *ppid_comm = env_get_parent_comm (proc_path);
   if (ppid_comm)
     {
       bool unsupported_interactive = false;
@@ -1120,8 +1117,7 @@ typedef struct PosixFileSpec_t
 {
   const char  *display_path;
   EnvDialect_t dialect;
-  bool         create_if_missing;
-  bool         legacy_only; /* synchronize old definitions, exclude from effective-value queries */
+  bool         legacy_only; /* 只更新已有定义，不追加缺失变量 */
 }
 PosixFileSpec_t;
 
@@ -1152,23 +1148,24 @@ env_user_file_specs (PosixShell_t shell, PosixFileSpec_t *specs)
           free (path);
           if (readable) { active = i; break; }
         }
-      specs[n++] = (PosixFileSpec_t) { xy_strdup ("~/.bashrc"), EnvDialect_PosixShell, true };
-      specs[n++] = (PosixFileSpec_t) { xy_strdup (login_paths[active]), EnvDialect_PosixShell, true };
+      specs[n++] = (PosixFileSpec_t) { xy_strdup ("~/.bashrc"), EnvDialect_PosixShell, false };
+      specs[n++] = (PosixFileSpec_t) { xy_strdup (login_paths[active]), EnvDialect_PosixShell, false };
       for (size_t i = 0; i < 3; i++)
         if (i != active)
-          specs[n++] = (PosixFileSpec_t) { xy_strdup (login_paths[i]), EnvDialect_PosixShell, false, true };
+          specs[n++] = (PosixFileSpec_t) { xy_strdup (login_paths[i]), EnvDialect_PosixShell, true };
     }
   else if (PosixShell_Zsh == shell)
     {
       const char *root = getenv ("ZDOTDIR");
       if (!root) root = "~";
       if (!*root) root = ".";
-      specs[n++] = (PosixFileSpec_t) { xy_path_join (root, ".zshrc"), EnvDialect_PosixShell, true };
-      specs[n++] = (PosixFileSpec_t) { xy_path_join (root, ".zprofile"), EnvDialect_PosixShell, true };
+      specs[n++] = (PosixFileSpec_t) { xy_path_join (root, ".zshrc"), EnvDialect_PosixShell, false };
+      specs[n++] = (PosixFileSpec_t) { xy_path_join (root, ".zprofile"), EnvDialect_PosixShell, false };
     }
   else if (PosixShell_Fish == shell)
     {
-      specs[n++] = (PosixFileSpec_t) { env_fish_path ("conf.d/chsrc.fish"), EnvDialect_Fish, true };
+      specs[n++] = (PosixFileSpec_t) { env_fish_path ("conf.d/chsrc.fish"), EnvDialect_Fish, false };
+      specs[n++] = (PosixFileSpec_t) { env_fish_path ("config.fish"), EnvDialect_Fish, true };
     }
   return n;
 }
@@ -1192,21 +1189,6 @@ env_commit_file_updates (const FileUpdate_Plan_t *ops, size_t count, char **out_
     }
 }
 
-static void
-env_free_prepared_ops (FileUpdate_Plan_t *ops, size_t count)
-{
-  if (!ops)
-    return;
-  for (size_t i = 0; i < count; i++)
-    {
-      if (ops[i].norm_path)   free (ops[i].norm_path);
-      if (ops[i].display_path) free ((void *) ops[i].display_path);
-      if (ops[i].old_content) free (ops[i].old_content);
-      if (ops[i].new_content) free (ops[i].new_content);
-    }
-  free (ops);
-}
-
 /* 可选配置只允许“普通文件”或“确实不存在”；查询失败和目录不能当作空配置。 */
 static EnvOp_t
 env_read_optional_file (const char *path, bool *existed, char **content, size_t *len,
@@ -1214,7 +1196,7 @@ env_read_optional_file (const char *path, bool *existed, char **content, size_t 
 {
   *content = NULL;
   *len = 0;
-  enum XyStatError error;
+  XyStatError error;
   *existed = xy_stat_is_file (path, &error);
   if (*existed && xy_file_read_bytes (path, content, len)) return Env_OK;
   if (!*existed && XY_Stat_Not_Found == error)
@@ -1271,326 +1253,127 @@ env_file_mentions_any_kv (const char *display_path, EnvDialect_t dialect,
   return found;
 }
 
+/* 由各 shell 的启动文件列表决定检查路径，保持与 get/set 的路径解析一致。 */
+static void
+env_check_other_shells (PosixShell_t current, const EnvKV_t *kvs, size_t count)
+{
+  const PosixShell_t shells[] = { PosixShell_Bash, PosixShell_Zsh, PosixShell_Fish };
+  for (size_t i = 0; i < xy_c_array_len (shells); i++)
+    {
+      if (shells[i] == current) continue;
+      PosixFileSpec_t specs[4];
+      size_t n = env_user_file_specs (shells[i], specs);
+      for (size_t j = 0; j < n; j++)
+        {
+          const char *path = specs[j].display_path;
+          if (!env_file_mentions_any_kv (path, specs[j].dialect, kvs, count)) continue;
+          char *msg = ENGLISH
+            ? xy_strcat (3, "Detected matching variable definition in ", path,
+                         ". Switch to that shell to update it as well")
+            : xy_strcat (3, "检测到 ", path, " 中也存在同名环境变量定义，若您同时使用该 Shell 可切换后同步更新");
+          chsrc_note2 (msg);
+          free (msg);
+        }
+      env_free_file_specs (specs, n);
+    }
+}
+
+/* 仅准备快照和新内容。是否需要备份、写入由事务层统一判断。 */
+static EnvOp_t
+env_prepare_update (FileUpdate_Plan_t *op, const PosixFileSpec_t *spec,
+                    const EnvKV_t *kvs, size_t count, char **out_err)
+{
+  op->display_path = spec->display_path;
+  op->norm_path = xy_normalize_path (op->display_path);
+  EnvOp_t rc = env_read_optional_file (op->norm_path, &op->existed, &op->old_content,
+                                       &op->old_len, out_err);
+  if (Env_OK != rc) return rc;
+
+  return env_transform_content (op->old_content, op->old_len, spec->dialect,
+                                kvs, count, op->display_path, &op->new_content,
+                                &op->new_len, !spec->legacy_only, out_err);
+}
+
 static EnvOp_t
 env_apply_posix (const EnvKV_t *kvs, size_t kv_count, PosixShell_t *out_shell, char **out_err)
 {
-  if (out_shell) *out_shell = PosixShell_Unknown;
-
-  /* SystemScope -> /etc/environment */
-  if (chsrc_in_system_scope_mode ())
+  PosixShell_t shell = PosixShell_Unknown;
+  EnvDialect_t dialect = EnvDialect_EtcEnv;
+  if (!chsrc_in_system_scope_mode ())
     {
-      const char *etc_path = Env_Test_Etc_Env_Path ? Env_Test_Etc_Env_Path : "/etc/environment";
-
-      if (!Env_Test_Etc_Env_Path && !chsrc_is_root () && !chsrc_in_dry_run_mode ())
+      shell = env_detect_posix_shell ();
+      if (PosixShell_Unknown == shell)
         {
-          if (out_err)
-            {
-              *out_err = ENGLISH
-                ? xy_strdup ("Use sudo before the command or switch to root to ensure the necessary permissions")
-                : xy_strdup ("请在命令前使用 sudo 或切换为root用户来保证必要的权限");
-            }
-          return Env_NoPermission;
+          if (out_err) *out_err = env_build_unknown_shell_error (kvs, kv_count);
+          return Env_AmbiguousTarget;
         }
-
-      for (size_t k = 0; k < kv_count; k++)
-        {
-          if (!env_validate_value (kvs[k].value, EnvDialect_EtcEnv, NULL))
-            {
-              if (out_err)
-                {
-                  *out_err = ENGLISH
-                    ? xy_strcat (3, "Value for `", kvs[k].name,
-                                 "` contains unsafe characters (whitespace, quotes, `#`, `$`, `` ` ``, `\\`, or newline) for /etc/environment")
-                    : xy_strcat (3, "变量 `", kvs[k].name,
-                                 "` 的值含有 /etc/environment 不安全字符（空白符、引号、`#`、`$`、反引号、反斜杠或换行）");
-                }
-              return Env_BadValue;
-            }
-        }
-
-      char  *norm_path   = xy_normalize_path (etc_path);
-      bool existed = false;
-      char *old_content = NULL;
-      size_t old_len = 0;
-      EnvOp_t read_result = env_read_optional_file (norm_path, &existed, &old_content, &old_len, out_err);
-      if (Env_OK != read_result)
-        {
-          free (norm_path);
-          return read_result;
-        }
-
-      char  *new_content = NULL;
-      size_t new_len     = 0;
-      bool   changed     = false;
-
-      EnvOp_t tr = env_transform_content (old_content, old_len, EnvDialect_EtcEnv,
-                                          kvs, kv_count, etc_path,
-                                          &new_content, &new_len, &changed, out_err);
-      if (Env_OK != tr)
-        {
-          free (old_content);
-          free (norm_path);
-          return tr;
-        }
-
-      if (!changed || (!existed && 0 == new_len))
-        {
-          free (old_content);
-          free (new_content);
-          free (norm_path);
-          return Env_Unchanged;
-        }
-
-      FileUpdate_Plan_t op = {
-        .display_path = etc_path, .norm_path = norm_path,
-        .existed = existed,
-        .old_content = old_content, .old_len = old_len,
-        .new_content = new_content, .new_len = new_len
-      };
-      EnvOp_t result = env_commit_file_updates (&op, 1, out_err);
-      free (old_content);
-      free (new_content);
-      free (norm_path);
-      return result;
-    }
-
-  /* UserScope */
-  PosixShell_t shell = env_detect_posix_shell ();
-  if (PosixShell_Unknown == shell)
-    {
-      if (out_err)
-        *out_err = env_build_unknown_shell_error (kvs, kv_count);
-      return Env_AmbiguousTarget;
+      dialect = PosixShell_Fish == shell ? EnvDialect_Fish : EnvDialect_PosixShell;
     }
   if (out_shell) *out_shell = shell;
 
-  EnvDialect_t user_dialect = (PosixShell_Fish == shell) ? EnvDialect_Fish : EnvDialect_PosixShell;
   for (size_t k = 0; k < kv_count; k++)
     {
-      if (!env_validate_value (kvs[k].value, user_dialect, NULL))
+      if (env_validate_value (kvs[k].value, dialect, NULL)) continue;
+      if (out_err)
         {
-          if (out_err)
+          const char *target = EnvDialect_EtcEnv == dialect ? "/etc/environment" : "Shell";
+          *out_err = ENGLISH
+            ? xy_strcat (4, "Value for `", kvs[k].name, "` contains unsafe characters for ", target)
+            : xy_strcat (5, "变量 `", kvs[k].name, "` 的值含有 ", target, " 不安全字符");
+        }
+      return Env_BadValue;
+    }
+
+  PosixFileSpec_t specs[4];
+  size_t count;
+  if (EnvDialect_EtcEnv == dialect)
+    {
+      const char *path = Env_Test_Etc_Env_Path ? Env_Test_Etc_Env_Path : "/etc/environment";
+      specs[0] = (PosixFileSpec_t) { xy_strdup (path), dialect, false };
+      count = 1;
+    }
+  else
+    count = env_user_file_specs (shell, specs);
+
+  FileUpdate_Plan_t ops[xy_c_array_len (specs)] = {0};
+  size_t prepared = 0;
+  EnvOp_t rc = Env_OK;
+  for (size_t i = 0; i < count; i++)
+    {
+      if (PosixShell_Fish == shell && specs[i].legacy_only)
+        {
+          /* 仅从 config.fish 移除已迁移的变量，新值写入 conf.d/chsrc.fish。 */
+          EnvKV_t *cleanup = xy_malloc0 (kv_count * sizeof (*cleanup));
+          size_t n = 0;
+          for (size_t k = 0; k < kv_count; k++)
             {
-              *out_err = ENGLISH
-                ? xy_strcat (3, "Value for `", kvs[k].name,
-                             "` contains unsafe shell characters (`\"`, `\\`, `$`, `` ` ``, or newline)")
-                : xy_strcat (3, "变量 `", kvs[k].name,
-                             "` 的值含有不安全字符（`\"`、`\\`、`$`、反引号或换行）");
+              if (env_is_migrated_legacy_fish_var (kvs[k].name))
+                cleanup[n++] = (EnvKV_t) { kvs[k].name, NULL };
+              else if (env_file_mentions_any_kv (specs[i].display_path, dialect, &kvs[k], 1))
+                chsrc_note2 (ENGLISH ? "Check config.fish for overrides of conf.d/chsrc.fish"
+                                     : "请检查 config.fish 中的同名变量是否覆盖 conf.d/chsrc.fish");
             }
-          return Env_BadValue;
+          if (n > 0) rc = env_prepare_update (&ops[prepared++], &specs[i], cleanup, n, out_err);
+          free (cleanup);
         }
+      else
+        rc = env_prepare_update (&ops[prepared++], &specs[i], kvs, kv_count, out_err);
+      if (Env_OK != rc) break;
     }
 
-  PosixFileSpec_t write_specs[4];
-  size_t          write_count = env_user_file_specs (shell, write_specs);
-  PosixFileSpec_t check_specs[5];
-  size_t          check_count = 0;
-
-  if (PosixShell_Bash == shell)
+  if (Env_OK == rc) rc = env_commit_file_updates (ops, prepared, out_err);
+  for (size_t i = 0; i < prepared; i++)
     {
-      check_specs[check_count++] = (PosixFileSpec_t) { "~/.zshrc",                    EnvDialect_PosixShell, false };
-      check_specs[check_count++] = (PosixFileSpec_t) { "~/.zprofile",                 EnvDialect_PosixShell, false };
-      check_specs[check_count++] = (PosixFileSpec_t) { "~/.config/fish/conf.d/chsrc.fish", EnvDialect_Fish,  false };
-      check_specs[check_count++] = (PosixFileSpec_t) { "~/.config/fish/config.fish",  EnvDialect_Fish,       false };
+      free (ops[i].norm_path);
+      free (ops[i].old_content);
+      free (ops[i].new_content);
     }
-  else if (PosixShell_Zsh == shell)
-    {
-      check_specs[check_count++] = (PosixFileSpec_t) { "~/.bashrc",                   EnvDialect_PosixShell, false };
-      check_specs[check_count++] = (PosixFileSpec_t) { "~/.bash_profile",             EnvDialect_PosixShell, false };
-      check_specs[check_count++] = (PosixFileSpec_t) { "~/.profile",                  EnvDialect_PosixShell, false };
-      check_specs[check_count++] = (PosixFileSpec_t) { "~/.config/fish/conf.d/chsrc.fish", EnvDialect_Fish,  false };
-      check_specs[check_count++] = (PosixFileSpec_t) { "~/.config/fish/config.fish",  EnvDialect_Fish,       false };
-    }
-  else if (PosixShell_Fish == shell)
-    {
-      check_specs[check_count++] = (PosixFileSpec_t) { "~/.bashrc",   EnvDialect_PosixShell, false };
-      check_specs[check_count++] = (PosixFileSpec_t) { "~/.zshrc",    EnvDialect_PosixShell, false };
-      check_specs[check_count++] = (PosixFileSpec_t) { "~/.profile",  EnvDialect_PosixShell, false };
-    }
-
-  /* 阶段 1：全部读取并在内存完成转换校验，任一文件遇复杂语法则零落盘中止 */
-  FileUpdate_Plan_t *ops = xy_malloc0 ((write_count + 1) * sizeof (FileUpdate_Plan_t));
-  size_t op_count = 0;
-
-  for (size_t i = 0; i < write_count; i++)
-    {
-      char *norm = xy_normalize_path (write_specs[i].display_path);
-      bool existed = false;
-      char *old_content = NULL;
-      size_t old_len = 0;
-      EnvOp_t read_result = env_read_optional_file (norm, &existed, &old_content, &old_len, out_err);
-      if (Env_OK != read_result)
-        {
-          free (norm);
-          env_free_prepared_ops (ops, op_count);
-          env_free_file_specs (write_specs, write_count);
-          return read_result;
-        }
-      if (!existed && !write_specs[i].create_if_missing)
-        {
-          free (old_content);
-          free (norm);
-          continue;
-        }
-
-      char  *new_content = NULL;
-      size_t new_len     = 0;
-      bool   changed     = false;
-
-      EnvOp_t tr = env_transform_content (old_content, old_len, write_specs[i].dialect,
-                                          kvs, kv_count, write_specs[i].display_path,
-                                          &new_content, &new_len, &changed, out_err);
-      if (Env_OK != tr)
-        {
-          free (old_content);
-          free (norm);
-          env_free_prepared_ops (ops, op_count);
-          env_free_file_specs (write_specs, write_count);
-          return tr;
-        }
-
-      ops[op_count].display_path = xy_strdup (write_specs[i].display_path);
-      ops[op_count].norm_path    = norm;
-      ops[op_count].existed      = existed;
-      ops[op_count].old_content  = old_content;
-      ops[op_count].old_len      = old_len;
-      ops[op_count].new_content  = new_content;
-      ops[op_count].new_len      = new_len;
-      op_count++;
-    }
-
-  env_free_file_specs (write_specs, write_count);
-
-  /* Fish 一次性迁移清理：从 ~/.config/fish/config.fish 精确移除 5 个迁移 dish 的历史同名行 */
-  EnvKV_t *non_legacy_fish_kvs = NULL;
-  size_t   non_legacy_count    = 0;
-
-  if (PosixShell_Fish == shell)
-    {
-      EnvKV_t *cleanup_kvs   = xy_malloc0 ((kv_count > 0 ? kv_count : 1) * sizeof (EnvKV_t));
-      size_t   cleanup_count = 0;
-      non_legacy_fish_kvs    = xy_malloc0 ((kv_count > 0 ? kv_count : 1) * sizeof (EnvKV_t));
-
-      for (size_t k = 0; k < kv_count; k++)
-        {
-          if (env_is_migrated_legacy_fish_var (kvs[k].name))
-            {
-              cleanup_kvs[cleanup_count++] = (EnvKV_t) { kvs[k].name, NULL };
-            }
-          else
-            {
-              non_legacy_fish_kvs[non_legacy_count++] = kvs[k];
-            }
-        }
-
-      if (cleanup_count > 0)
-        {
-          char       *fishrc_disp = env_fish_path ("config.fish");
-          char       *fishrc_norm = xy_normalize_path (fishrc_disp);
-          bool existed = false;
-          char *old_content = NULL;
-          size_t old_len = 0;
-          EnvOp_t read_result = env_read_optional_file (fishrc_norm, &existed, &old_content, &old_len, out_err);
-          if (Env_OK != read_result)
-            {
-              free (fishrc_norm);
-              free (fishrc_disp);
-              free (cleanup_kvs);
-              free (non_legacy_fish_kvs);
-              env_free_prepared_ops (ops, op_count);
-              return read_result;
-            }
-          if (existed)
-            {
-              char  *new_content = NULL;
-              size_t new_len     = 0;
-              bool   changed     = false;
-
-              EnvOp_t tr = env_transform_content (old_content, old_len, EnvDialect_Fish,
-                                                  cleanup_kvs, cleanup_count, fishrc_disp,
-                                                  &new_content, &new_len, &changed, out_err);
-              if (Env_OK != tr)
-                {
-                  free (old_content);
-                  free (fishrc_norm);
-                  free (fishrc_disp);
-                  free (cleanup_kvs);
-                  free (non_legacy_fish_kvs);
-                  env_free_prepared_ops (ops, op_count);
-                  return tr;
-                }
-
-              ops[op_count].display_path = xy_strdup (fishrc_disp);
-              ops[op_count].norm_path    = fishrc_norm;
-              ops[op_count].existed      = true;
-              ops[op_count].old_content  = old_content;
-              ops[op_count].old_len      = old_len;
-              ops[op_count].new_content  = new_content;
-              ops[op_count].new_len      = new_len;
-              op_count++;
-            }
-          else
-            {
-              free (old_content);
-              free (fishrc_norm);
-            }
-          free (fishrc_disp);
-        }
-      free (cleanup_kvs);
-    }
-
-  /* 阶段 2：全部暂存成功后逐文件替换，后续失败则回滚已提交目标。 */
-  EnvOp_t commit_result = env_commit_file_updates (ops, op_count, out_err);
-  if (Env_OK != commit_result)
-    {
-      free (non_legacy_fish_kvs);
-      env_free_prepared_ops (ops, op_count);
-      return commit_result;
-    }
-
-  /* 检查集提醒：若其他 Shell 配置文件中也定义了相同变量，仅提示不越界修改 */
-  for (size_t i = 0; i < check_count; i++)
-    {
-      char *fish_path = EnvDialect_Fish == check_specs[i].dialect
-        ? env_fish_path (strstr (check_specs[i].display_path, "conf.d/") ? "conf.d/chsrc.fish" : "config.fish")
-        : NULL;
-      const char *check_path = fish_path ? fish_path : check_specs[i].display_path;
-      if (env_file_mentions_any_kv (check_path, check_specs[i].dialect, kvs, kv_count))
-        {
-          char *msg = ENGLISH
-            ? xy_strcat (3, "Detected matching variable definition in ", check_path,
-                         "; switch to that shell if you also want chsrc to update it")
-            : xy_strcat (3, "检测到 ", check_path,
-                         " 中也存在同名环境变量定义，若您同时使用该 Shell 可切换后同步更新");
-          chsrc_note2 (msg);
-          free (msg);
-        }
-      free (fish_path);
-    }
-
-  if (PosixShell_Fish == shell && non_legacy_count > 0)
-    {
-      char *fish_path = env_fish_path ("config.fish");
-      if (env_file_mentions_any_kv (fish_path, EnvDialect_Fish,
-                                    non_legacy_fish_kvs, non_legacy_count))
-        {
-          char *msg = ENGLISH
-            ? xy_strcat (3, "Detected matching variable definition in ", fish_path, "; verify whether it overrides conf.d/chsrc.fish")
-            : xy_strcat (3, "检测到 ", fish_path, " 中也存在同名环境变量定义，请留意其加载顺序是否覆盖 conf.d/chsrc.fish");
-          chsrc_note2 (msg);
-          free (msg);
-        }
-      free (fish_path);
-    }
-
-  if (non_legacy_fish_kvs) free (non_legacy_fish_kvs);
-  env_free_prepared_ops (ops, op_count);
-  return Env_OK;
+  env_free_file_specs (specs, count);
+  if (Env_OK == rc && EnvDialect_EtcEnv != dialect)
+    env_check_other_shells (shell, kvs, kv_count);
+  return rc;
 }
 
-/**
- * 在单个文件中查询持久化变量值（文件内多次安全赋值以最后一次为准，与 Shell 顺序执行一致）
- */
 static EnvOp_t
 env_query_single_posix_file (const char *display_path, EnvDialect_t dialect,
                              const char *name, bool *out_found, char **out_val,
@@ -1700,10 +1483,7 @@ env_query_persisted_posix (const char *name, bool *out_found, char **out_val, ch
 
   PosixFileSpec_t specs[4];
   size_t          spec_count = env_user_file_specs (shell, specs);
-  if (PosixShell_Fish == shell)
-    {
-      specs[spec_count++] = (PosixFileSpec_t) { env_fish_path ("config.fish"), EnvDialect_Fish, false };
-    }
+
 
   const char *first_file = NULL;
   char       *agreed_val = NULL;
@@ -1711,7 +1491,7 @@ env_query_persisted_posix (const char *name, bool *out_found, char **out_val, ch
 
   for (size_t i = 0; i < spec_count; i++)
     {
-      if (specs[i].legacy_only) continue;
+      if (specs[i].legacy_only && PosixShell_Bash == shell) continue;
       bool  file_found = false;
       char *file_val   = NULL;
 
@@ -1762,11 +1542,11 @@ env_query_persisted_posix (const char *name, bool *out_found, char **out_val, ch
   return Env_OK;
 }
 
-#endif /* !XY_Build_On_Windows */
+#endif /* !XY_Build_For_Windows */
 
 
 /* Windows 字符串转换统一复用 xy.h；这里只处理 .reg 格式与注册表语义。 */
-#ifdef XY_Build_On_Windows
+#ifdef XY_Build_For_Windows
 
 typedef struct EnvRegSnapshot_t
 {
@@ -1989,7 +1769,7 @@ env_write_win_reg_backup (bool                    is_system,
   /* 每批保存本批修改前的值；组合操作按序号倒序恢复，后续新增变量也有删除标记。 */
   if (NULL == Env_Win_Backup_Dir)
     {
-      Env_Win_Backup_Dir = chsrc_make_tmpdir ("chsrc", out_err);
+      Env_Win_Backup_Dir = chsrc_create_temp_dir ("chsrc", out_err);
       if (NULL == Env_Win_Backup_Dir)
         return false;
     }
@@ -2068,17 +1848,6 @@ static EnvOp_t
 env_apply_windows (const EnvKV_t *kvs, size_t kv_count, char **out_err)
 {
   bool is_system = chsrc_in_system_scope_mode ();
-
-  if (is_system && !chsrc_is_root () && !chsrc_in_dry_run_mode ())
-    {
-      if (out_err)
-        {
-          *out_err = ENGLISH
-            ? xy_strdup ("Please run the terminal as Administrator to ensure the necessary permissions")
-            : xy_strdup ("请以管理员身份运行终端来保证必要的权限");
-        }
-      return Env_NoPermission;
-    }
 
   for (size_t k = 0; k < kv_count; k++)
     {
@@ -2365,7 +2134,7 @@ env_query_persisted_windows (const char *name, bool *out_found, char **out_val, 
   return Env_OK;
 }
 
-#endif /* XY_Build_On_Windows */
+#endif /* XY_Build_For_Windows */
 
 
 /* ============================================================
@@ -2376,7 +2145,7 @@ env_query_persisted_windows (const char *name, bool *out_found, char **out_val, 
  * @brief 持久化写入引擎的内部入口，供公开 API 与 `test/fw.c` 单元测试共用
  *
  * @details 与 `chsrc_set_env()` / `chsrc_set_env_block()` 的区别仅在于错误处理策略：
- *          本函数**不打印、不退出**，而是把完整的 `EnvOp_t` 状态原样返回，
+ *          本函数返回完整的 `EnvOp_t` 状态和错误文案，
  *          以便单元测试覆盖全部失败分支（公开 API 依赖它"遇错即退出"的行为）
  *
  * @param  raw_kvs   (name, value) 数组；`value == NULL` 表示删除
@@ -2413,6 +2182,16 @@ env_apply_kvs (const EnvKV_t *raw_kvs, size_t raw_count,
   if (0 == raw_count || NULL == raw_kvs)
     return Env_Unchanged;
 
+  if (chsrc_in_system_scope_mode () && !Env_Test_Etc_Env_Path)
+    {
+      char *msg = chsrc_root_permission_error ();
+      if (msg)
+        {
+          if (out_err) *out_err = xy_strdup (msg);
+          return Env_NoPermission;
+        }
+    }
+
   /* 1. 校验所有变量名 */
   for (size_t i = 0; i < raw_count; i++)
     {
@@ -2439,7 +2218,7 @@ env_apply_kvs (const EnvKV_t *raw_kvs, size_t raw_count,
       for (size_t j = 0; j < kv_count; j++)
         {
           if (
-#ifdef XY_Build_On_Windows
+#ifdef XY_Build_For_Windows
               xy_streql_ci (kvs[j].name, raw_kvs[i].name)
 #else
               xy_streql (kvs[j].name, raw_kvs[i].name)
@@ -2457,15 +2236,13 @@ env_apply_kvs (const EnvKV_t *raw_kvs, size_t raw_count,
         }
     }
 
-#ifdef XY_Build_On_Windows
+#ifdef XY_Build_For_Windows
   EnvOp_t rc = env_apply_windows (kvs, kv_count, out_err);
-  free (kvs);
-  return rc;
 #else
   EnvOp_t rc = env_apply_posix (kvs, kv_count, out_shell, out_err);
+#endif
   free (kvs);
   return rc;
-#endif
 }
 
 /**
@@ -2518,7 +2295,7 @@ env_query_persisted (const char *name, bool *out_found, char **out_val, char **o
 
   bool found = false;
   char *value = NULL;
-#ifdef XY_Build_On_Windows
+#ifdef XY_Build_For_Windows
   EnvOp_t rc = env_query_persisted_windows (name, &found, &value, out_err);
 #else
   EnvOp_t rc = env_query_persisted_posix (name, &found, &value, out_err);
@@ -2535,7 +2312,7 @@ env_emit_post_write_hint (PosixShell_t shell)
   if (chsrc_in_dry_run_mode ())
     return;
 
-#ifdef XY_Build_On_Windows
+#ifdef XY_Build_For_Windows
   (void) shell;
   char *msg = ENGLISH
     ? "Environment variables updated in Windows Registry. Please restart your terminal for changes to take effect."
@@ -2598,6 +2375,19 @@ env_abort_on_error (EnvOp_t op, char *err_msg)
  * Recipe 公开 API
  * ============================================================ */
 
+static EnvOp_t
+env_set_or_abort (const EnvKV_t *kvs, size_t count)
+{
+  PosixShell_t shell;
+  char *err = NULL;
+  EnvOp_t op = env_apply_kvs (kvs, count, &shell, &err);
+  if (Env_OK == op)
+    env_emit_post_write_hint (shell);
+  else if (Env_Unchanged != op)
+    env_abort_on_error (op, err);
+  return op;
+}
+
 /**
  * @brief 持久化写入或删除**单个**环境变量
  *
@@ -2622,7 +2412,7 @@ env_abort_on_error (EnvOp_t op, char *err_msg)
  *               以及所有平台的 `\r` `\n` 与控制字符）会被拒绝
  *
  * @return 只会是下面两种之一，其余状态不返回
- * @retval Env_OK          实际发生了写入或删除
+ * @retval Env_OK          已写入或删除，Dry Run 时表示已生成计划
  * @retval Env_Unchanged   目标值已与期望一致
  *
  * @warning 其余 `EnvOp_t` 状态（权限不足、目标不可写、非法名/值、无法确认 shell、
@@ -2633,33 +2423,16 @@ env_abort_on_error (EnvOp_t op, char *err_msg)
 static EnvOp_t
 chsrc_set_env (const char *name, const char *value)
 {
-  EnvKV_t      kv    = { name, value };
-  PosixShell_t shell = PosixShell_Unknown;
-  char        *err   = NULL;
-
-  EnvOp_t op = env_apply_kvs (&kv, 1, &shell, &err);
-  if (Env_OK == op)
-    {
-      if (err) free (err);
-      env_emit_post_write_hint (shell);
-      return Env_OK;
-    }
-  if (Env_Unchanged == op)
-    {
-      if (err) free (err);
-      return Env_Unchanged;
-    }
-
-  env_abort_on_error (op, err);
-  return op;
+  EnvKV_t kv = { name, value };
+  return env_set_or_abort (&kv, 1);
 }
 
 /**
- * @brief 一次性持久化写入或删除**多个**环境变量，供一个 dish 需要同时设置若干变量的场景使用
+ * @brief 一次性持久化写入或删除**多个**环境变量，供一个 recipe 需要同时设置若干变量的场景使用
  *
  * @details 语义上等价于对每个变量调用一次 `chsrc_set_env()`，但代价只有一份：
  *          单次备份、单次落盘、Windows 侧单次注册表写入序列与单次 `WM_SETTINGCHANGE`
- *          广播，且最多输出 1 次重启终端提示。同一 dish 内分多次调用本函数
+ *          广播，且最多输出 1 次重启终端提示。同一 recipe 内分多次调用本函数
  *          也不会互相抹掉对方已写入的变量（按变量名增量合并/删除）。
  *
  * @param name1 第 1 个变量名。传 `NULL` 表示空操作，直接返回 `Env_Unchanged`
@@ -2708,7 +2481,7 @@ chsrc_set_env_block (const char *name1, ...)
             {
               va_end (ap);
               free (kvs);
-              xy_throw ("Memory allocation failed in chsrc_set_env_block");
+              xy_breakdown ("Memory allocation failed in chsrc_set_env_block");
             }
           kvs = grown;
         }
@@ -2718,32 +2491,15 @@ chsrc_set_env_block (const char *name1, ...)
 
   va_end (ap);
 
-  PosixShell_t shell = PosixShell_Unknown;
-  char        *err   = NULL;
-
-  EnvOp_t op = env_apply_kvs (kvs, count, &shell, &err);
+  EnvOp_t op = env_set_or_abort (kvs, count);
   free (kvs);
-
-  if (Env_OK == op)
-    {
-      if (err) free (err);
-      env_emit_post_write_hint (shell);
-      return Env_OK;
-    }
-  if (Env_Unchanged == op)
-    {
-      if (err) free (err);
-      return Env_Unchanged;
-    }
-
-  env_abort_on_error (op, err);
   return op;
 }
 
 /**
  * @brief 读取并打印若干个环境变量的值，优先取持久化配置，缺失时回退到当前终端会话
  *
- * @details 这是 `chsrc get` 对环境变量型 dish 的展示入口。它先按当前平台与作用域解析
+ * @details 这是 `chsrc get` 对环境变量型 recipe 的展示入口。它先按当前平台与作用域解析
  *          真正的持久化落点（POSIX 逐行解析 shell rc 文件与 `/etc/environment`，
  *          Windows 读注册表），因此打印出的就是重启终端之后才会生效的值；
  *          若持久化配置中没有该变量，则以当前进程环境为准，方便用户在首次 `chsrc set` 之前
@@ -2796,7 +2552,7 @@ chsrc_get_env (const char *var1, ...)
             {
               va_end (ap);
               free (vars);
-              xy_throw ("Memory allocation failed in chsrc_get_env");
+              xy_breakdown ("Memory allocation failed in chsrc_get_env");
             }
           vars = grown;
         }

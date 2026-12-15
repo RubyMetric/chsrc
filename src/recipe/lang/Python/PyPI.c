@@ -4,7 +4,7 @@
 
 #include "rawstr4c.h"
 
-def_sources_only_dish(pl_pypi, "pypi");
+def_sourcesOnlyTarget(pl_pypi, "pypi");
 
 /**
  * @note 测速链接的这个前缀是 ${host}/pipi/web/pacakges/56/e4....
@@ -31,15 +31,16 @@ pl_pypi_smURL_constructor (const char *url, const char *user_data)
 void
 pl_pypi_prepare (void)
 {
-  chef_prep_this_sources_only_dish (pl_pypi);
+  recipe_prepare_this_sourcesOnlyTarget (pl_pypi);
 
-  chef_set_recipe_created_on   (this, "2023-09-03");
-  chef_set_recipe_last_updated (this, "2026-08-01");
+  recipe_set_created_on   (this, "2023-09-03");
+  recipe_set_last_updated (this, "2026-08-01");
+  recipe_set_revision_times (this, 5);
 
-  chef_set_chefs (this, 2, "@ccmywish", "@happy-game");
-  chef_set_sauciers (this, 4, "@ReachForStar", "@Kattos", "@Mikachu2333", "@Yangmoooo");
+  recipe_set_authors (this, 2, "@ccmywish", "@happy-game");
+  recipe_set_contributors (this, 4, "@ReachForStar", "@Kattos", "@Mikachu2333", "@Yangmoooo");
 
-  chef_allow_user_define(this);
+  recipe_allow_user_define(this);
 
   def_sources_begin()
   {&UpstreamProvider, "https://pypi.org/simple",                       FeedByPrepare},

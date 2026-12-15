@@ -2,26 +2,27 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  * ------------------------------------------------------------*/
 
-def_dish(wr_winget, "winget");
+def_target(wr_winget, "winget");
 
 void
 wr_winget_prepare ()
 {
-  chef_prep_this_dish (wr_winget, gsr);
+  recipe_prepare_this (wr_winget, gsr);
 
-  chef_set_recipe_created_on   (this, "2024-06-07");
-  chef_set_recipe_last_updated (this, "2026-12-02");
+  recipe_set_created_on   (this, "2024-06-07");
+  recipe_set_last_updated (this, "2026-12-02");
+  recipe_set_revision_times (this, 6);
 
-  chef_set_chefs (this, 1, "@ccmywish");
-  chef_set_sauciers (this, 2, "@Mikachu2333", "@izitn");
+  recipe_set_authors (this, 1, "@ccmywish");
+  recipe_set_contributors (this, 2, "@Mikachu2333", "@izitn");
 
-  chef_set_scope_cap (this, ProjectScope, ScopeCap_Unable);
-  chef_set_scope_cap (this, UserScope,    ScopeCap_Able_And_Implemented);
-  chef_set_scope_cap (this, SystemScope,  ScopeCap_Unable);
-  chef_set_default_scope (this, UserScope);
+  recipe_set_scope_cap (this, ProjectScope, ScopeCap_Unable);
+  recipe_set_scope_cap (this, UserScope,    ScopeCap_Able_And_Implemented);
+  recipe_set_scope_cap (this, SystemScope,  ScopeCap_Unable);
+  recipe_set_default_scope (this, UserScope);
 
-  chef_deny_english(this);
-  chef_allow_user_define(this);
+  recipe_deny_english(this);
+  recipe_allow_user_define(this);
 
   def_sources_begin()
   {&UpstreamProvider, "https://cdn.winget.microsoft.com/cache",    NULL},

@@ -1,5 +1,5 @@
-name: 🫡 我想要对 dish 换源!
-description: 想要对尚未支持的 dish 进行换源？
+name: 🫡 我想要对 target 换源!
+description: 想要对尚未支持的 target 进行换源？
 title: "提前找好方案怎么换源是chsrc用户的一大美德"
 # labels: [ ]
 type: Request
@@ -12,7 +12,7 @@ body:
   - type: textarea
     id: description
     attributes:
-      label: 描述新的换源菜品
+      label: 描述新的换源目标
       placeholder: 它是编程语言、操作系统还是一个普通软件？
     validations:
       required: true

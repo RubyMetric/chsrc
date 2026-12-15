@@ -2,26 +2,27 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  * ------------------------------------------------------------*/
 
-def_dish(pl_npm, "npm");
+def_target(pl_npm, "npm");
 
 void
 pl_npm_prepare (void)
 {
-  chef_prep_this_dish (pl_npm, gsr);
+  recipe_prepare_this (pl_npm, gsr);
 
-  chef_set_recipe_created_on   (this, "2023-08-30");
-  chef_set_recipe_last_updated (this, "2026-08-12");
+  recipe_set_created_on   (this, "2023-08-30");
+  recipe_set_last_updated (this, "2026-08-12");
+  recipe_set_revision_times (this, 3);
 
-  chef_set_chefs (this, 1, "@ccmywish");
-  chef_set_sauciers (this, 1, "@MrWillCom");
+  recipe_set_authors (this, 1, "@ccmywish");
+  recipe_set_contributors (this, 1, "@MrWillCom");
 
-  chef_set_scope_cap (this, ProjectScope, ScopeCap_Able_And_Implemented);
-  chef_set_scope_cap (this, UserScope,    ScopeCap_Able_And_Implemented);
-  chef_set_scope_cap (this, SystemScope,  ScopeCap_Unable);
-  chef_set_default_scope (this, UserScope);
+  recipe_set_scope_cap (this, ProjectScope, ScopeCap_Able_And_Implemented);
+  recipe_set_scope_cap (this, UserScope,    ScopeCap_Able_And_Implemented);
+  recipe_set_scope_cap (this, SystemScope,  ScopeCap_Unable);
+  recipe_set_default_scope (this, UserScope);
 
-  chef_allow_english(this);
-  chef_allow_user_define(this);
+  recipe_allow_english(this);
+  recipe_allow_user_define(this);
 
   def_sources_begin()
   {&UpstreamProvider, "https://registry.npmjs.org/",      FeedByPrepare}, /* @note 根据 pnpm 官网，有最后的斜线 */
@@ -48,7 +49,7 @@ pl_npm_getsrc (char *option)
 void
 pl_npm_setsrc (char *option)
 {
-  Source_t source = chsrc_yield_source (&pl_npm_dish, option);
+  Source source = chsrc_yield_source (&pl_npm_target, option);
   if (chsrc_in_standalone_mode())
     chsrc_confirm_source(&source);
 

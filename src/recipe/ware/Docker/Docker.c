@@ -4,7 +4,7 @@
 
 #include "rawstr4c.h"
 
-static MirrorSite_t DaoCloud =
+static MirrorSite DaoCloud =
 {
   IS_DedicatedMirrorSite,
   "daocloud", "DaoCloud","上海道客网络科技有限公司", "https://www.daocloud.io/",
@@ -19,26 +19,27 @@ Fit2Cloud =
   {SKIP, ToFill, ToFill, NULL, ROUGH}
 };
 
-def_dish(wr_docker, "docker/dockerhub");
+def_target(wr_docker, "docker/dockerhub");
 
 void
 wr_docker_prepare ()
 {
-  chef_prep_this_dish (wr_docker, gs);
+  recipe_prepare_this (wr_docker, gs);
 
-  chef_set_recipe_created_on   (this, "2024-06-08");
-  chef_set_recipe_last_updated (this, "2026-11-30");
+  recipe_set_created_on   (this, "2024-06-08");
+  recipe_set_last_updated (this, "2026-11-30");
+  recipe_set_revision_times (this, 10);
 
-  chef_set_chefs (this, 2, "@happy-game", "@ccmywish");
-  chef_set_sauciers (this, 1, "@LinRanAstra");
+  recipe_set_authors (this, 2, "@happy-game", "@ccmywish");
+  recipe_set_contributors (this, 1, "@LinRanAstra");
 
-  chef_set_scope_cap (this, ProjectScope, ScopeCap_Unable);
-  chef_set_scope_cap (this, UserScope,    ScopeCap_Able_And_Implemented);
-  chef_set_scope_cap (this, SystemScope,  ScopeCap_Unable);
-  chef_set_default_scope (this, UserScope);
+  recipe_set_scope_cap (this, ProjectScope, ScopeCap_Unable);
+  recipe_set_scope_cap (this, UserScope,    ScopeCap_Able_And_Implemented);
+  recipe_set_scope_cap (this, SystemScope,  ScopeCap_Unable);
+  recipe_set_default_scope (this, UserScope);
 
-  chef_deny_english(this);
-  chef_allow_user_define(this);
+  recipe_deny_english(this);
+  recipe_allow_user_define(this);
 
   def_sources_begin()
   {&UpstreamProvider, "https://hub.docker.com/", DelegateToUpstream},
@@ -71,7 +72,7 @@ wr_docker_getsrc (char *option)
 void
 wr_docker_setsrc (char *option)
 {
-  chsrc_ensure_root ();
+  chsrc_MUST_be_root ();
 
   chsrc_use_this_source (wr_docker);
 
@@ -137,7 +138,7 @@ wr_docker_setsrc (char *option)
       if (xy.on_linux)
         {
           /* 由于 systemctl restart docker 会导致所有容器停止，所以不自动重启 */
-          chsrc_alert2 ("请自行运行: sudo systemctl restart docker");
+          chsrc_alert2 ("请手动执行: sudo systemctl restart docker");
           chsrc_alert2 ("该命令会重启所有容器, 请在合适的时机执行");
         }
       else

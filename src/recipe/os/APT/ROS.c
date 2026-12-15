@@ -2,25 +2,26 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  * ------------------------------------------------------------*/
 
-def_dish(os_ros, "ros/ros2");
+def_target(os_ros, "ros/ros2");
 
 void
 os_ros_prepare ()
 {
-  chef_prep_this_dish (os_ros, gs);
+  recipe_prepare_this (os_ros, gs);
 
-  chef_set_recipe_created_on   (this, "2023-09-03");
-  chef_set_recipe_last_updated (this, "2025-08-10");
+  recipe_set_created_on   (this, "2023-09-03");
+  recipe_set_last_updated (this, "2025-08-10");
+  recipe_set_revision_times (this, 3);
 
-  chef_set_chefs (this, 1, "@G_I_Y");
-  chef_set_sauciers (this, 2, "@ccmywish", "@zouri");
+  recipe_set_authors (this, 1, "@G_I_Y");
+  recipe_set_contributors (this, 2, "@ccmywish", "@zouri");
 
-  chef_set_os_scope (this);
+  recipe_set_OS_scope (this);
 
-  chef_deny_english(this);
-  chef_allow_user_define(this);
+  recipe_deny_english(this);
+  recipe_allow_user_define(this);
 
-  chef_set_note(this, "该换源方案中，URL存在拼凑，因此不能手动使用某URL来换源", "In this switching method, URLs are constructed, so manual URL specification is not supported");
+  recipe_set_note(this, "该换源方案中，URL存在拼凑，因此不能手动使用某URL来换源", "In this switching method, URLs are constructed, so manual URL specification is not supported");
 
   def_sources_begin()
   {&UpstreamProvider, "http://packages.ros.org",     DelegateToUpstream},
@@ -52,7 +53,7 @@ os_ros_getsrc (char *option)
 void
 os_ros_setsrc (char *option)
 {
-  chsrc_ensure_root ();
+  chsrc_MUST_be_root ();
 
   chsrc_use_this_source (os_ros);
 

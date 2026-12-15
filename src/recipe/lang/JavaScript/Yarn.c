@@ -2,28 +2,29 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  * ------------------------------------------------------------*/
 
-def_dish(pl_yarn, "yarn");
+def_target(pl_yarn, "yarn");
 
 void
 pl_yarn_prepare (void)
 {
-  chef_prep_this_dish (pl_yarn, gsr);
+  recipe_prepare_this (pl_yarn, gsr);
 
-  chef_set_recipe_created_on   (this, "2023-09-09");
-  chef_set_recipe_last_updated (this, "2025-07-11");
+  recipe_set_created_on   (this, "2023-09-09");
+  recipe_set_last_updated (this, "2025-07-11");
+  recipe_set_revision_times (this, 4);
 
-  chef_set_chefs (this, 1, "@ccmywish");
-  chef_set_sauciers (this, 1, "@MrWillCom");
+  recipe_set_authors (this, 1, "@ccmywish");
+  recipe_set_contributors (this, 1, "@MrWillCom");
 
-  chef_set_scope_cap (this, ProjectScope, ScopeCap_Able_And_Implemented);
-  chef_set_scope_cap (this, UserScope,    ScopeCap_Able_And_Implemented);
-  chef_set_scope_cap (this, SystemScope,  ScopeCap_Unable);
-  chef_set_default_scope (this, UserScope);
+  recipe_set_scope_cap (this, ProjectScope, ScopeCap_Able_And_Implemented);
+  recipe_set_scope_cap (this, UserScope,    ScopeCap_Able_And_Implemented);
+  recipe_set_scope_cap (this, SystemScope,  ScopeCap_Unable);
+  recipe_set_default_scope (this, UserScope);
 
-  chef_allow_english(this);
-  chef_allow_user_define(this);
+  recipe_allow_english(this);
+  recipe_allow_user_define(this);
 
-  chef_use_other_dish_sources (this, &pl_npm_dish);
+  target_use_other_target_sources (this, &pl_npm_target);
 }
 
 static double
@@ -55,7 +56,7 @@ pl_yarn_getsrc (char *option)
 void
 pl_yarn_setsrc (char *option)
 {
-  Source_t source = chsrc_yield_source (&pl_npm_dish, option);
+  Source source = chsrc_yield_source (&pl_npm_target, option);
   if (chsrc_in_standalone_mode())
     chsrc_confirm_source(&source);
 
@@ -78,7 +79,7 @@ pl_yarn_setsrc (char *option)
           char *msg = ENGLISH ? "Yarn v1 doesn't support `-scope=project`. SKIP changing source!"
                               : "Yarn v1 不支持项目级换源，跳过换源";
           chsrc_error (msg);
-          // 不能直接退出，因为 combo dish 不能就此结束
+          // 不能直接退出，因为 combo target 不能就此结束
           return;
         }
       // 不再阻止换源命令输出到终端，即不再调用 xy_quiet_cmd()

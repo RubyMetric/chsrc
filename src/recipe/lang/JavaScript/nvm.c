@@ -2,7 +2,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  * ------------------------------------------------------------*/
 
-def_dish(pl_nvm, "nvm");
+def_target(pl_nvm, "nvm");
 
 static void
 pl_nvm_check_platform (void)
@@ -20,27 +20,27 @@ pl_nvm_check_platform (void)
 void
 pl_nvm_prepare (void)
 {
-  chef_prep_this_dish (pl_nvm, gsr);
+  recipe_prepare_this (pl_nvm, gsr);
 
-  chef_set_recipe_created_on   (this, "2024-09-23");
-  chef_set_recipe_last_updated (this, "2026-10-28");
+  recipe_set_created_on   (this, "2024-09-23");
+  recipe_set_last_updated (this, "2026-12-15");
+  recipe_set_revision_times (this, 2);
 
-  chef_set_chefs (this, 1, "@ccmywish");
-  chef_set_sauciers (this, 1, "@Mikachu2333");
+  recipe_set_authors (this, 1, "@ccmywish");
+  recipe_set_contributors (this, 1, "@Mikachu2333");
 
-  chef_set_scope_cap (this, ProjectScope, ScopeCap_Unable);
-  chef_set_scope_cap (this, UserScope,    ScopeCap_Able_And_Implemented);
-  chef_set_scope_cap (this, SystemScope,  ScopeCap_Able_And_Implemented);
-  chef_set_default_scope (this, UserScope);
+  recipe_set_scope_cap (this, ProjectScope, ScopeCap_Unable);
+  recipe_set_scope_cap (this, UserScope,    ScopeCap_Able_And_Implemented);
+  recipe_set_scope_cap (this, SystemScope,  ScopeCap_Able_And_Implemented);
+  recipe_set_default_scope (this, UserScope);
 
-  chef_allow_english (this);
-  chef_allow_user_define (this);
+  recipe_allow_english(this);
+  recipe_allow_user_define(this);
 
-  chef_set_note (this,
-    "官方 nvm (nvm-sh) 原生不支持 Fish，Fish 下需配合 bass 或 nvm.fish 等插件使用；Windows 下的 nvm-windows 机制不同，暂不支持",
-    "Official nvm (nvm-sh) does not natively support Fish (use with bass or nvm.fish); nvm-windows on Windows uses a different mechanism and is unsupported");
+  recipe_set_note (this, "nvm-sh 原生不支持 Fish，Windows 上的 nvm-windows 使用不同的换源方式",
+                         "nvm-sh lacks native Fish support. nvm-windows uses a different mirror setting");
 
-  chef_use_other_dish_sources (this, &pl_nodejs_binary_dish);
+  target_use_other_target_sources (this, &pl_nodejs_binary_target);
 }
 
 
@@ -61,8 +61,7 @@ void
 pl_nvm_setsrc (char *option)
 {
   pl_nvm_check_platform ();
-
-  Source_t source = chsrc_yield_source_and_confirm (&pl_nodejs_binary_dish, option);
+  Source source = chsrc_yield_source_and_confirm (&pl_nodejs_binary_target, option);
 
   char *url = hp_remove_trailing_slash (source.url);
   chsrc_set_env ("NVM_NODEJS_ORG_MIRROR", url);

@@ -9,9 +9,9 @@
  *               | @Mikachu2333
  *               |
  * Created On    : <2023-08-29>
- * Last Modified : <2026-10-29>
+ * Last Modified : <2026-12-09>
  *
- * framework foundation
+ * framework base
  * ------------------------------------------------------------*/
 
 #if defined(__STDC__) && __STDC_VERSION__ < 201112L
@@ -38,10 +38,11 @@ struct
 
   // 用户命令选项
   bool Ipv6Mode;
-  Scope_t Scope;
+  Scope Scope;
   bool EnglishMode;
   bool DryRunMode;
   bool NoColorMode;
+  bool VerboseMode;
 }
 ProgMode =
 {
@@ -51,7 +52,8 @@ ProgMode =
   .Scope = ImplementationDefinedScope,
   .EnglishMode = false,
   .DryRunMode = false,
-  .NoColorMode = false
+  .NoColorMode = false,
+  .VerboseMode = false
 };
 
 /* recipe 相关 mode */
@@ -69,6 +71,7 @@ bool chsrc_in_dry_run_mode(){return ProgMode.DryRunMode;}
 /* 仅 framework 相关 mode */
 static bool in_measure_mode(){return ProgMode.MeasureMode;}
 static bool in_ipv6_mode(){return ProgMode.Ipv6Mode;}
+static bool in_verbose_mode(){return ProgMode.VerboseMode;}
 
 
 
@@ -89,21 +92,21 @@ struct
 {
   ChgType_t chgtype; /* 换源实现的类型 */
 
-  /* 此时 chsrc_run() 不再是recipe中指定要运行的一个外部命令，而是作为一个功能实现的支撑 */
+  /* 此时 chsrc_run() 不再是recipe中指定要执行的一个外部命令，而是作为一个功能实现的支撑 */
   bool chsrc_run_faas;
   char *user_agent;
 
   /**
-   * combo dish 嵌套解析栈，该栈记录当前正在处理的 combo dish
+   * combo target 嵌套解析栈，该栈记录当前正在处理的 combo target
    *
-   * 用户只给一个 code/URL，但不同 sub dish 可能使用不同的源列表
+   * 用户只给一个 code/URL，但不同 sub target 可能使用不同的源列表
    */
-  Dish_t *ComboStack[MaxComboStackDepth];
-  XySeq_t *ComboBackedUpPaths[MaxComboStackDepth];
+  Target *ComboStack[MaxComboStackDepth];
+  XySeq *ComboBackedUpPaths[MaxComboStackDepth];
   int ComboStackDepth;
 
-  /* 多个 sub dish 使用同一个源 */
-  Source_t SharedSource[MaxComboStackDepth];
+  /* 多个 sub target 使用同一个源 */
+  Source SharedSource[MaxComboStackDepth];
 }
 ProgStatus =
 {
@@ -118,11 +121,11 @@ ProgStatus =
 /* Global Program Store */
 struct
 {
-  XySeq_t *mirror_sites;
-  XySeq_t *pl;
-  XySeq_t *os;
-  XySeq_t *wr;
-  XyMap_t *contributors; /* 所有贡献者 */
+  XySeq *mirror_sites;
+  XySeq *pl;
+  XySeq *os;
+  XySeq *wr;
+  XyMap *contributors; /* 所有贡献者 */
 }
 ProgStore =
 {
@@ -135,18 +138,18 @@ ProgStore =
 
 
 /**
- * Dish Group mode (相反则称为 standalone mode)
+ * Target Group mode (相反则称为 standalone mode)
  *
- *   1. 一个 dish group 包含了多个 dish
- *   2. 触发该运行模式的 dish 被称为 combo dish，其只是一个 virtual dish，
- *      类似 APT 中的 virtual package，而这个 combo dish 包含了多个 sub dish
+ *   1. 一个 target group 包含了多个 target
+ *   2. 触发该运行模式的 target 被称为 combo target，其只是一个 virtual target，
+ *      类似 APT 中的 virtual package，而这个 combo target 包含了多个 sub target
  *
  * 目前使用该模式的有3个:
  *   - Python, JavaScript，因为二者的包管理器存在多个
  *   - uv，因为其需要换不止一个源
  */
 bool
-chsrc_in_dish_group_mode (void)
+chsrc_in_target_group_mode (void)
 {
   return ProgStatus.ComboStackDepth > 0;
 }
@@ -154,7 +157,7 @@ chsrc_in_dish_group_mode (void)
 bool
 chsrc_in_standalone_mode()
 {
-  return !chsrc_in_dish_group_mode();
+  return !chsrc_in_target_group_mode();
 }
 
 
@@ -195,13 +198,15 @@ chsrc_in_standalone_mode()
   #define chsrc_debug(dom,str)
 #endif
 #define chsrc_verbose(str) xy_info(App_Name "(VERBOSE)",str)
-/* 多语句必须括起来，否则在不带 { } 的 if else 等语句中会出错 */
-#define chsrc_breakdown(reason) { \
-  char *file = " (" __FILE__ ":"; \
-  char *line = xy_2strcat(xy_int2str(__LINE__), ")"); \
-  char *loc = xy_2strcat(file, line); \
-  xy_error(App_Name "(BREAKDOWN)", xy_2strcat(reason, loc)); \
-  exit(Exit_MaintainerCause); }
+
+#define chsrc_breakdown(reason) do { \
+  char *file = __FILE__ ":"; \
+  char *line = xy_int2str(__LINE__); \
+  char *func = xy_strcat(3, ":", __func__, "()"); \
+  char *loc  = xy_strcat(3, file, line, func); \
+  xy_error(App_Name "(BREAKDOWN)", reason); \
+  xy_error("        LOCATION", loc); \
+  exit(Exit_MaintainerCause); } while(0)
 
 
 /* 2系列都是带有括号的 */

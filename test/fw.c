@@ -4,7 +4,7 @@
  * File Authors  : @ccmywish
  * Contributors  : @Mikachu2333
  * Created On    : <2024-12-14>
- * Last Modified : <2026-12-05>
+ * Last Modified : <2026-12-07>
  *
  * 该文件最好启用 DEBUG mode 编译
  * ------------------------------------------------------------*/
@@ -14,13 +14,13 @@
 
 #include "../src/framework/base.c"
 #include "../src/framework/OS.c"
-#include "../src/framework/file-update.c"
+#include "../src/framework/OS/tx-files-update.c"
 #include "../src/framework/env.c"
 
-#ifndef XY_Build_On_Windows
+#ifndef XY_Build_For_Windows
 static char Test_Home[] = "/tmp/chsrc_fw_env_XXXXXX";
 
-/* 必须在任何路径查询（包括 xy_os_home 的首次缓存）之前调用。 */
+/* 必须在任何路径查询（包括 xy_user_home 的首次缓存）之前调用。 */
 static void
 test_isolate_home (void)
 {
@@ -32,7 +32,7 @@ test_isolate_home (void)
 #endif
 
 
-#ifndef XY_Build_On_Windows
+#ifndef XY_Build_For_Windows
 static void
 test_env_zsh_startup_paths (void)
 {
@@ -69,13 +69,21 @@ static void
 test_env_posix_backend (void)
 {
   const char *tmp_home = Test_Home;
-  assert_str (xy_os_home, tmp_home);
+  if (getppid () > 1 && chsrc_check_program_quietly ("ps"))
+    {
+      char *missing = xy_path_join (tmp_home, "missing-comm");
+      char *parent = env_get_parent_comm (missing);
+      assert (parent && *parent);
+      free (parent);
+      free (missing);
+    }
+  assert_str (xy_user_home, tmp_home);
   char *expected_rc = xy_2strcat (tmp_home, "/.bashrc");
   char *actual_rc = xy_normalize_path ("~/.bashrc");
   assert_str (actual_rc, expected_rc);
   free (actual_rc);
   free (expected_rc);
-  Scope_t saved_scope   = ProgMode.Scope;
+  Scope saved_scope   = ProgMode.Scope;
   bool saved_dry        = ProgMode.DryRunMode;
 
   ProgMode.Scope = UserScope;
@@ -285,17 +293,25 @@ test_env_posix_backend (void)
 }
 #endif
 
-#ifdef XY_Build_On_Windows
+#ifdef XY_Build_For_Windows
 #include <process.h>
 #else
 #include <sys/wait.h>
 #endif
 
+/**
+ * @brief 在子进程中运行测试并获取退出码（Windows 通过重入标志，POSIX 通过 fork）
+ *
+ * @param[in] flag Windows 子进程重入使用的命令行标志
+ * @param[in] arg  传给子进程的可选参数，可为 NULL
+ * @param[in] fn   POSIX 子进程中直接调用的函数
+ * @return 子进程退出码
+ */
 static int
 run_child_exit_status (const char *flag, const char *arg, void (*fn) (const char *))
 {
   assert (0 == fflush (NULL));
-#ifdef XY_Build_On_Windows
+#ifdef XY_Build_For_Windows
   (void) fn;
   wchar_t program[32768];
   DWORD len = GetModuleFileNameW (NULL, program, 32768);
@@ -308,6 +324,7 @@ run_child_exit_status (const char *flag, const char *arg, void (*fn) (const char
     : _wspawnl (_P_WAIT, program, L"fw", wflag, (wchar_t *) NULL);
   free (warg);
   free (wflag);
+  assert (status >= 0);
   return (int) status;
 #else
   (void) flag;
@@ -329,7 +346,7 @@ static void
 run_ensure_root_child (const char *unused)
 {
   (void) unused;
-  chsrc_ensure_root ();
+  chsrc_MUST_be_root ();
 }
 
 static void
@@ -341,7 +358,7 @@ test_ensure_root (void)
 
   /* Dry Run 下不检查 root 权限，直接返回。 */
   ProgMode.DryRunMode = true;
-  chsrc_ensure_root ();
+  chsrc_MUST_be_root ();
   ProgMode.DryRunMode = false;
 }
 
@@ -359,13 +376,13 @@ main (int argc, char const *argv[])
       return 0;
     }
 
-#ifndef XY_Build_On_Windows
+#ifndef XY_Build_For_Windows
   test_isolate_home ();
 #endif
   xy_init ();
   if (argc == 2 && xy_streql (argv[1], "--ensure-root"))
     {
-      chsrc_ensure_root ();
+      chsrc_MUST_be_root ();
       return Exit_OK;
     }
   if (argc == 3 && xy_streql (argv[1], "--test-must-file-failure"))
@@ -374,10 +391,10 @@ main (int argc, char const *argv[])
       return Exit_OK;
     }
 
-  test_ensure_root ();
-
   test_file ();
   if (argc == 2 && xy_streql (argv[1], "--test-file-io")) return 0;
+
+  test_ensure_root ();
 
   br();
   chsrc_log  ("chsrc_log");
@@ -401,7 +418,7 @@ main (int argc, char const *argv[])
   assert (chsrc_check_program ("curl"));
   assert (chsrc_check_program_quietly ("curl"));
   assert (chsrc_check_program_quietly_when_exist ("curl"));
-  chsrc_ensure_program ("curl");
+  chsrc_MUST_exist_program ("curl");
 
   chsrc_log (xy_2strcat ("CPU arch = ", chsrc_get_cpuarch ()));
   print ("chsrc: CPU cores = ");
@@ -409,7 +426,7 @@ main (int argc, char const *argv[])
 
   // chsrc_run_in_inline_pwsh_shell ("Write-Host \"Hello from inline PowerShell\"");
 
-#ifdef XY_Build_On_Windows
+#ifdef XY_Build_For_Windows
   chsrc_get_env ("OS", "windir", NULL);
   chsrc_run_as_pwsh_file ("Write-Host \"Hello from PowerShell (v7) file\"");
   chsrc_run_as_powershellv5_file ("Write-Host \"Hello from PowerShell v5 file\"");
@@ -424,7 +441,7 @@ main (int argc, char const *argv[])
   test_env_posix_backend ();
 #endif
 
-#ifndef XY_Build_On_Windows
+#ifndef XY_Build_For_Windows
   /* Test_Home 只能来自上面的 mkdtemp 模板，失败时保留现场便于诊断。 */
   char *rm_cmd = xy_strcat (3, "rm -rf -- \"", Test_Home, "\"");
   assert (0 == system (rm_cmd));

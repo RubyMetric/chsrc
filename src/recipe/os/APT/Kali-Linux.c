@@ -2,25 +2,26 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  * ------------------------------------------------------------*/
 
-def_dish(os_kali, "kali");
+def_target(os_kali, "kali");
 
 void
 os_kali_prepare ()
 {
-  chef_prep_this_dish (os_kali, gsr);
+  recipe_prepare_this (os_kali, gsr);
 
-  chef_set_recipe_created_on   (this, "2023-09-29");
-  chef_set_recipe_last_updated (this, "2026-12-05");
+  recipe_set_created_on   (this, "2023-09-29");
+  recipe_set_last_updated (this, "2026-12-05");
+  recipe_set_revision_times (this, 5);
 
-  chef_set_chefs (this, 1, "@G_I_Y");
-  chef_set_sauciers (this, 3, "@Yangmoooo", "@happy-game", "@ccmywish");
+  recipe_set_authors (this, 1, "@G_I_Y");
+  recipe_set_contributors (this, 3, "@Yangmoooo", "@happy-game", "@ccmywish");
 
-  chef_set_os_scope (this);
+  recipe_set_OS_scope (this);
 
-  chef_deny_english(this);
-  chef_allow_user_define(this);
+  recipe_deny_english(this);
+  recipe_allow_user_define(this);
 
-  chef_set_note(this, NULL, NULL);
+  recipe_set_note(this, NULL, NULL);
 
   def_sources_begin()
   {&UpstreamProvider, "http://http.kali.org/kali",          DelegateToUpstream},
@@ -53,7 +54,7 @@ os_kali_getsrc (char *option)
 void
 os_kali_setsrc (char *option)
 {
-  chsrc_ensure_root ();
+  chsrc_MUST_be_root ();
 
   chsrc_use_this_source (os_kali);
 

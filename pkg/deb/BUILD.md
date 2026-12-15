@@ -77,7 +77,7 @@ sudo apt-get install -f  # 修复依赖问题
 ### 测试安装情况
 
 ```bash
-# 运行测试
+# 执行测试
 bash ./deb-installation-test.sh
 
 # 查看文档安装情况

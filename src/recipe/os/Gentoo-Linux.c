@@ -2,25 +2,26 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  * ------------------------------------------------------------*/
 
-def_dish(os_gentoo, "gentoo");
+def_target(os_gentoo, "gentoo");
 
 void
 os_gentoo_prepare ()
 {
-  chef_prep_this_dish (os_gentoo, s);
+  recipe_prepare_this (os_gentoo, s);
 
-  chef_set_recipe_created_on   (this, "2023-09-05");
-  chef_set_recipe_last_updated (this, "2025-08-10");
+  recipe_set_created_on   (this, "2023-09-05");
+  recipe_set_last_updated (this, "2025-08-10");
+  recipe_set_revision_times (this, 1);
 
-  chef_set_chefs (this, 1, "@G_I_Y");
-  chef_set_sauciers (this, 1, "@ccmywish");
+  recipe_set_authors (this, 1, "@G_I_Y");
+  recipe_set_contributors (this, 1, "@ccmywish");
 
-  chef_set_os_scope (this);
+  recipe_set_OS_scope (this);
 
-  chef_allow_english(this);
-  chef_deny_user_define(this);
+  recipe_allow_english(this);
+  recipe_deny_user_define(this);
 
-  chef_set_note(this, NULL, NULL);
+  recipe_set_note(this, NULL, NULL);
 
   def_sources_begin()
   {&UpstreamProvider, "rsync://rsync.gentoo.org/gentoo-portage", DelegateToUpstream},
@@ -39,7 +40,7 @@ os_gentoo_prepare ()
 void
 os_gentoo_setsrc (char *option)
 {
-  chsrc_ensure_root ();
+  chsrc_MUST_be_root ();
 
   chsrc_use_this_source (os_gentoo);
 

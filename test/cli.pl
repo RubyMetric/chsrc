@@ -4,7 +4,7 @@
 # Test Authors  : @ccmywish
 # Contributors  : Nil Null <nil@null.org>, @Mikachu2333
 # Created On    : <2024-06-05>
-# Last Modified : <2026-10-29>
+# Last Modified : <2026-12-09>
 #
 # 测试 chsrc 可执行文件
 #
@@ -105,11 +105,11 @@ like `$CHSRC list ware`,  qr/brew\s*homebrew/,   'chsrc list ware';
 
 =end comment
 =cut
-my $get_null = qr/chsrc: 请提供想要查看源的菜品名/u;
+my $get_null = qr/chsrc: 请提供想要查看源的目标名/u;
 like `$CHSRC get -no-color 2>&1`,  $get_null,    'chsrc get -no-color';
 
-my $fake_dish_name = qr/暂不支持的换源菜品/;
-like `$CHSRC get fake_dish_name 2>&1`,  $fake_dish_name, 'chsrc get fake_dish_name';
+my $fake_target_name = qr/暂不支持的换源目标/;
+like `$CHSRC get fake_target_name 2>&1`,  $fake_target_name, 'chsrc get fake_target_name';
 
 
 
@@ -117,7 +117,7 @@ like `$CHSRC get fake_dish_name 2>&1`,  $fake_dish_name, 'chsrc get fake_dish_na
 
 =begin comment
 
-测试 combo dish
+测试 combo target
 
 =end comment
 =cut
@@ -125,21 +125,21 @@ like `$CHSRC get fake_dish_name 2>&1`,  $fake_dish_name, 'chsrc get fake_dish_na
 my $URL = 'https://abc.com/';
 
 # uv combo
-my $set_uv_abcd = qr/该套餐的所有子菜品都不支持你指定的镜像站/;
+my $set_uv_abcd = qr/该 combo target 的所有子目标都不支持你指定的镜像站/;
 like `$CHSRC set uv abcd 2>&1`,  $set_uv_abcd, 'chsrc set uv abcd';
 
-my $set_uv_url = qr/该套餐不支持用户自定义源/;
+my $set_uv_url = qr/该 combo target 不支持用户自定义源/;
 like `$CHSRC set uv $URL 2>&1`,  $set_uv_url, "chsrc set uv $URL";
 
 # js combo
-my $set_js_url = qr/食谱更新.*\n食谱更新.*\n食谱更新/;
-# 如果有 npm, yarn, pnpm 这三个子菜品，再打开此测试
+my $set_js_url = qr/最后更新.*\n最后更新.*\n最后更新/;
+# 如果有 npm, yarn, pnpm 这三个子目标，再打开此测试
 # like `$CHSRC set js $URL`,  $set_js_url, "chsrc set js $URL";
 
-my $measure_js = qr/js 由以下3个子菜品组成.*\r?\nnpm\r?\nyarn\r?\npnpm/;
+my $measure_js = qr/js 由以下3个子目标组成.*\r?\nnpm\r?\nyarn\r?\npnpm/;
 like `$CHSRC measure -no-color js`, $measure_js, 'chsrc measure -no-color js';
 
-my $list_js = qr/食谱创建.*食谱创建.*食谱创建.*/s;
+my $list_js = qr/最后更新.*最后更新.*最后更新.*/s;
 like `$CHSRC list -no-color js`, $list_js, 'chsrc list -no-color js';
 
 =begin comment
@@ -157,6 +157,8 @@ like `$CHSRC ls -en -no-color rustup`,         qr/system scope.*supported and im
 if ($^O ne 'MSWin32') {
     my $tmp_home = tempdir (CLEANUP => 1);
     local $ENV{HOME} = $tmp_home;
+    local $ENV{XDG_CONFIG_HOME} = "$tmp_home/.config";
+    local $ENV{ZDOTDIR} = $tmp_home;
 
     # 未知 shell 精确拒绝执行
     {

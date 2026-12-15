@@ -36,10 +36,10 @@
 #include "framework/version.h"
 #include "framework/base.c"
 #include "framework/OS.c"
-#include "framework/file-update.c"
+#include "framework/OS/tx-files-update.c"
 #include "framework/env.c"
-#include "framework/dish.c"
-#include "framework/chef.c"
+#include "framework/target.c"
+#include "framework/recipe.c"
 #include "framework/source.c"
 
 /* 某些特殊 recipe 需要依赖 toml 解析库 */
@@ -47,54 +47,54 @@
 
 
 void
-chsrc_register_chefs_and_sauciers ()
+chsrc_register_all_contributors ()
 {
   /* 项目创建者 */
-  chef_register_contributor ("@ccmywish",       "曾奥然",          "ccmywish@qq.com",                NULL);
+  chsrc_register_contributor ("@ccmywish",       "曾奥然",          "ccmywish@qq.com",                NULL);
   // 该注释下一行的用户 ID 为 Gitee ID
-  chef_register_contributor ("@G_I_Y",          "郭恒",            "2085471348@qq.com",              NULL);
+  chsrc_register_contributor ("@G_I_Y",          "郭恒",            "2085471348@qq.com",              NULL);
 
   /* 项目协作者 */
-  chef_register_contributor ("@happy-game",     "Happy Game",     "happygame1024@gmail.com",        NULL);
-  chef_register_contributor ("@Mikachu2333",    "Mikachu2333",    "linkchou@yandex.com",            NULL);
+  chsrc_register_contributor ("@happy-game",     "Happy Game",     "happygame1024@gmail.com",        NULL);
+  chsrc_register_contributor ("@Mikachu2333",    "Mikachu2333",    "linkchou@yandex.com",            NULL);
 
   /* 所有贡献者 (按参与贡献时间排序) */
-  chef_register_contributor ("@Aaron-212",      "Aaron Ruan",     "aaron212cn@outlook.com",         NULL);
-  chef_register_contributor ("@chenrui333",     "Rui Chen",       "rui@chenrui.dev",                NULL);
-  chef_register_contributor ("@livelycode36",   "Shengwei Chen",  "414685209@qq.com",               NULL);
-  chef_register_contributor ("@rocascent",       "Peng Gao",      "gn3po4g@outlook.com",            NULL);
-  chef_register_contributor ("@BlockLune",      "BlockLune",      "blocklune@gmail.com",            NULL);
-  chef_register_contributor ("@MrWillCom",      "Mr. Will",       "mr.will.com@outlook.com",        NULL);
-  chef_register_contributor ("@Jerry-Terrasse", "Terrasse",       "terrasse@qq.com",                NULL);
-  chef_register_contributor ("@lontten",        "Lontten",        "lontten@163.com",                NULL);
-  chef_register_contributor ("@Word2VecT",      "Word2VecT",      "tangzinan@bupt.edu.cn",          NULL);
-  chef_register_contributor ("@wickdynex",      "Xuan",           "wick.dynex@qq.com",              NULL);
-  chef_register_contributor ("@Efterklang",     "GnixAij",        "gaojiaxing0220@gmail.com",       NULL);
-  chef_register_contributor ("@czyt",           "czyt",           "czyt.go@gmail.com",              NULL);
-  chef_register_contributor ("@XUANJI233",      "XUANJI233",      "xuanji233@outlook.com",          NULL);
-  chef_register_contributor ("@Yangmoooo",      "Yangmoooo",      "yangmoooo@outlook.com",          NULL);
-  chef_register_contributor ("@zouri",          "Zouri",          "guoshuaisun@outlook.com",        NULL);
-  chef_register_contributor ("@ReachForStar",   "徐永祥",          "1926885268@qq.com",              NULL);
-  chef_register_contributor ("@YU-7",           "YU-7",           "2747046473@qq.com",              NULL);
-  chef_register_contributor ("@juzeon",         "juzeon",         "skyjuzheng@gmail.com",           NULL);
-  chef_register_contributor ("@jialinlvcn",     "Jialin Lyu",     "jialinlvcn@aliyun.com",          NULL);
-  chef_register_contributor ("@Kattos",         "ccy",            "icuichengyi@gmail.com",          NULL);
-  chef_register_contributor ("@xrgzs",          "MadDogOwner",    "xiaoran@xrgzs.top",              NULL);
-  chef_register_contributor ("@sanchuanhehe",   "sanchuanhehe",   "wyihe5520@gmail.com",            NULL);
-  chef_register_contributor ("@techoc",         "Rui Yang",       "techoc@foxmail.com",             NULL);
-  chef_register_contributor ("@BingChunMoLi",   "BingChunMoLi",   "bingchunmoli@bingchunmoli.com",  NULL);
-  chef_register_contributor ("@wcbing",         "wcbing",         "i@wcbing.top",                   NULL);
+  chsrc_register_contributor ("@Aaron-212",      "Aaron Ruan",     "aaron212cn@outlook.com",         NULL);
+  chsrc_register_contributor ("@chenrui333",     "Rui Chen",       "rui@chenrui.dev",                NULL);
+  chsrc_register_contributor ("@livelycode36",   "Shengwei Chen",  "414685209@qq.com",               NULL);
+  chsrc_register_contributor ("@rocascent",       "Peng Gao",      "gn3po4g@outlook.com",            NULL);
+  chsrc_register_contributor ("@BlockLune",      "BlockLune",      "blocklune@gmail.com",            NULL);
+  chsrc_register_contributor ("@MrWillCom",      "Mr. Will",       "mr.will.com@outlook.com",        NULL);
+  chsrc_register_contributor ("@Jerry-Terrasse", "Terrasse",       "terrasse@qq.com",                NULL);
+  chsrc_register_contributor ("@lontten",        "Lontten",        "lontten@163.com",                NULL);
+  chsrc_register_contributor ("@Word2VecT",      "Word2VecT",      "tangzinan@bupt.edu.cn",          NULL);
+  chsrc_register_contributor ("@wickdynex",      "Xuan",           "wick.dynex@qq.com",              NULL);
+  chsrc_register_contributor ("@Efterklang",     "GnixAij",        "gaojiaxing0220@gmail.com",       NULL);
+  chsrc_register_contributor ("@czyt",           "czyt",           "czyt.go@gmail.com",              NULL);
+  chsrc_register_contributor ("@XUANJI233",      "XUANJI233",      "xuanji233@outlook.com",          NULL);
+  chsrc_register_contributor ("@Yangmoooo",      "Yangmoooo",      "yangmoooo@outlook.com",          NULL);
+  chsrc_register_contributor ("@zouri",          "Zouri",          "guoshuaisun@outlook.com",        NULL);
+  chsrc_register_contributor ("@ReachForStar",   "徐永祥",          "1926885268@qq.com",              NULL);
+  chsrc_register_contributor ("@YU-7",           "YU-7",           "2747046473@qq.com",              NULL);
+  chsrc_register_contributor ("@juzeon",         "juzeon",         "skyjuzheng@gmail.com",           NULL);
+  chsrc_register_contributor ("@jialinlvcn",     "Jialin Lyu",     "jialinlvcn@aliyun.com",          NULL);
+  chsrc_register_contributor ("@Kattos",         "ccy",            "icuichengyi@gmail.com",          NULL);
+  chsrc_register_contributor ("@xrgzs",          "MadDogOwner",    "xiaoran@xrgzs.top",              NULL);
+  chsrc_register_contributor ("@sanchuanhehe",   "sanchuanhehe",   "wyihe5520@gmail.com",            NULL);
+  chsrc_register_contributor ("@techoc",         "Rui Yang",       "techoc@foxmail.com",             NULL);
+  chsrc_register_contributor ("@BingChunMoLi",   "BingChunMoLi",   "bingchunmoli@bingchunmoli.com",  NULL);
+  chsrc_register_contributor ("@wcbing",         "wcbing",         "i@wcbing.top",                   NULL);
   // 该注释下一行的用户 ID 为 Gitee ID
-  chef_register_contributor ("@hezonglun",      "HeZongLun",      "hezonglun123456@outlook.com",    NULL);
-  chef_register_contributor ("@Young-Lord",     "LY",             "ly-niko@qq.com",                 NULL);
-  chef_register_contributor ("@LinRanAstra",    "LinRanAstra",    "i@linran.moe",                   NULL);
-  chef_register_contributor ("@usernameisnull", "MaBing",         "cumt_ttr@163.com",               NULL);
-  chef_register_contributor ("@AnonTokio",      "Anon Tokio",     "anontokio@163.com",              NULL);
-  chef_register_contributor ("@NewbieXvwu",     "Mingzhe Jiang",  "newbiexvwu@gmail.com",           NULL);
-  chef_register_contributor ("@daocoder",       "daocoder",       "daocoder@foxmail.com",           NULL);
-  chef_register_contributor ("@JIAFALSEDREAM",  "假发",           "jiafa@hello-happy.world",         NULL);
-  chef_register_contributor ("@yayoinoyume",    "YAYOI27",        "yayoi27@yayoi.uk",               NULL);
-  chef_register_contributor ("@izitn",          "izitn",          "izitn@hotmail.com",                     NULL);
+  chsrc_register_contributor ("@hezonglun",      "HeZongLun",      "hezonglun123456@outlook.com",    NULL);
+  chsrc_register_contributor ("@Young-Lord",     "LY",             "ly-niko@qq.com",                 NULL);
+  chsrc_register_contributor ("@LinRanAstra",    "LinRanAstra",    "i@linran.moe",                   NULL);
+  chsrc_register_contributor ("@usernameisnull", "MaBing",         "cumt_ttr@163.com",               NULL);
+  chsrc_register_contributor ("@AnonTokio",      "Anon Tokio",     "anontokio@163.com",              NULL);
+  chsrc_register_contributor ("@NewbieXvwu",     "Mingzhe Jiang",  "newbiexvwu@gmail.com",           NULL);
+  chsrc_register_contributor ("@daocoder",       "daocoder",       "daocoder@foxmail.com",           NULL);
+  chsrc_register_contributor ("@JIAFALSEDREAM",  "假发",           "jiafa@hello-happy.world",         NULL);
+  chsrc_register_contributor ("@yayoinoyume",    "YAYOI27",        "yayoi27@yayoi.uk",               NULL);
+  chsrc_register_contributor ("@izitn",          "izitn",          "izitn@hotmail.com",                     NULL);
 
   /**
    * AI贡献者：
@@ -127,18 +127,18 @@ main (int argc, char const *argv[])
 
   const char *command = argv[1];
 
-  // chsrc set <dish-name> <mirror-code>
+  // chsrc set <target-name> <mirror-code>
   //        1        2             3
-  int cli_arg_Dish_pos = 2;
-  int cli_arg_Mirror_pos = cli_arg_Dish_pos + 1;
-  const char *dish_name = NULL;
+  int cli_arg_Target_pos = 2;
+  int cli_arg_Mirror_pos = cli_arg_Target_pos + 1;
+  const char *target_name = NULL;
 
-  Dish_t *the_found_dish = NULL;
+  Target *the_found_target = NULL;
 
   /**
    * (1)
-   * chsrc set -scope=project -en dish mirror
-   *        1        2         3    4    5
+   * chsrc set -scope=project -en target mirror
+   *        1        2         3    4      5
    * argc = 5
    *
    * (2) 考虑到这种情况，i必须还是从1开始
@@ -177,7 +177,7 @@ main (int argc, char const *argv[])
                       return Exit_Unknown;
                     }
                   scope = argv[++i];
-                  cli_arg_Dish_pos++;
+                  cli_arg_Target_pos++;
                   cli_arg_Mirror_pos++;
                 }
               else
@@ -223,6 +223,10 @@ main (int argc, char const *argv[])
             {
               ProgMode.DryRunMode = true;
             }
+          else if (xy_streql (argv[i], "-verbose"))
+            {
+              ProgMode.VerboseMode = true;
+            }
           else if (xy_streql (argv[i], "-no-color") || xy_streql (argv[i], "-no-colour"))
             {
               ProgMode.NoColorMode = true;
@@ -245,7 +249,7 @@ main (int argc, char const *argv[])
               char *msg = ENGLISH ? "Unknown option: " : "未识别的命令行选项 ";
               chsrc_error (xy_2strcat (msg, argv[i])); return Exit_Unknown;
             }
-          cli_arg_Dish_pos++;
+          cli_arg_Target_pos++;
           cli_arg_Mirror_pos++;
         }
     }
@@ -285,9 +289,9 @@ main (int argc, char const *argv[])
           return Exit_Unknown;
         }
       char *dry_msg = ENGLISH ? "Enable [Dry Run] mode. "
-                                "No files or settings will be changed; only the commands that would run are printed "
+                                "No files or settings will be changed; only planned operations are printed "
                                 "(speed measurement is skipped)\n"
-                              : "开启Dry Run模式，不会修改任何文件或配置；仅打印将要执行的变更命令(跳过测速)\n";
+                              : "开启Dry Run模式，不会修改任何文件或配置；仅打印将要执行的变更操作(跳过测速)\n";
       chsrc_log (bdyellow(dry_msg));
     }
 
@@ -296,66 +300,66 @@ main (int argc, char const *argv[])
       || xy_streql (command, "l")
       || xy_streql (command, "ls"))
     {
-      if (argc < cli_arg_Dish_pos)
+      if (argc < cli_arg_Target_pos)
         {
           cli_print_all_mirror_sites ();
           br();
-          cli_print_supported_dishes ();
+          cli_print_supported_targets ();
         }
       else
         {
-          dish_name = argv[cli_arg_Dish_pos];
-          if (   xy_streql_ci (dish_name, "mirrors")
-              || xy_streql_ci (dish_name, "mirror"))
+          target_name = argv[cli_arg_Target_pos];
+          if (   xy_streql_ci (target_name, "mirrors")
+              || xy_streql_ci (target_name, "mirror"))
             {
               cli_print_all_mirror_sites ();
               return Exit_OK;
             }
 
-          else if (   xy_streql_ci (dish_name, "dishes")
-                   || xy_streql_ci (dish_name, "dish")
-                   || xy_streql_ci (dish_name, "dishs")) /* 防止有人错误拼写 */
+          else if (   xy_streql_ci (target_name, "targets")
+                   || xy_streql_ci (target_name, "target")
+                   || xy_streql_ci (target_name, "targetes")) /* 防止有人错误拼写 */
             {
-              cli_print_supported_dishes ();
+              cli_print_supported_targets ();
               return Exit_OK;
             }
 
-          else if (xy_streql_ci (dish_name, "os"))
+          else if (xy_streql_ci (target_name, "os"))
             {
               cli_print_menu ("os");
               return Exit_OK;
             }
 
-          else if (   xy_streql_ci (dish_name, "lang")
-                   || xy_streql_ci (dish_name, "pl")
-                   || xy_streql_ci (dish_name, "language"))
+          else if (   xy_streql_ci (target_name, "lang")
+                   || xy_streql_ci (target_name, "pl")
+                   || xy_streql_ci (target_name, "language"))
             {
               cli_print_menu ("pl");
               return Exit_OK;
             }
 
-          else if (   xy_streql_ci (dish_name, "ware")
-                   || xy_streql_ci (dish_name, "software"))
+          else if (   xy_streql_ci (target_name, "ware")
+                   || xy_streql_ci (target_name, "software"))
             {
               cli_print_menu ("wr");
               return Exit_OK;
             }
 
-          the_found_dish = find_dish (dish_name);
-          if (!the_found_dish)
+          the_found_target = find_target (target_name);
+          if (!the_found_target)
             {
               goto not_found;
             }
           else
             {
-              waiter_handle_user_command (the_found_dish, TargetCmd_List_Info, dish_name, NULL);
+              waiter_handle_user_command (the_found_target, TargetCmd_List_Info, target_name, NULL);
             }
         }
       return Exit_OK;
   }
 
-#define MSG_EN_USE_LIST_TARGETS "Use `chsrc list dishes` to see all supported dishes"
-#define MSG_ZH_USE_LIST_TARGETS "使用 chsrc list dishes 查看所有支持的菜品"
+#define MSG_EN_USE_LIST_TARGETS "Use `chsrc list targets` to see all supported targets"
+#define MSG_ZH_USE_LIST_TARGETS "使用 chsrc list targets 查看所有支持的目标"
 
   /* chsrc measure */
   else if (   xy_streql (command, "measure")
@@ -365,24 +369,29 @@ main (int argc, char const *argv[])
            || xy_streql (command, "ce")
            || xy_streql (command, "c"))
     {
-      if (argc < cli_arg_Dish_pos)
+      if (argc < cli_arg_Target_pos)
         {
-          char *msg = ENGLISH ? "Please provide the dish name you want to measure. " MSG_EN_USE_LIST_TARGETS
-                              : "请提供想要测速的菜品名。" MSG_ZH_USE_LIST_TARGETS;
+          char *msg = ENGLISH ? "Please provide the target name you want to measure. " MSG_EN_USE_LIST_TARGETS
+                              : "请提供想要测速的目标名。" MSG_ZH_USE_LIST_TARGETS;
           chsrc_error (msg);
           return Exit_Unknown;
         }
       ProgMode.MeasureMode = true;
-      dish_name = argv[cli_arg_Dish_pos];
+      target_name = argv[cli_arg_Target_pos];
+      char *mirrorCode = NULL;
+      if (argc >= cli_arg_Mirror_pos)
+        {
+          mirrorCode = xy_strdup (argv[cli_arg_Mirror_pos]);
+        }
 
-      the_found_dish = find_dish (dish_name);
-      if (!the_found_dish)
+      the_found_target = find_target (target_name);
+      if (!the_found_target)
         {
           goto not_found;
         }
       else
         {
-          waiter_handle_user_command (the_found_dish, TargetCmd_Measure_Source, dish_name, NULL);
+          waiter_handle_user_command (the_found_target, TargetCmd_Measure_Source, target_name, mirrorCode);
         }
       return Exit_OK;
     }
@@ -392,22 +401,22 @@ main (int argc, char const *argv[])
   else if (   xy_streql (command, "get")
            || xy_streql (command, "g"))
     {
-      if (argc < cli_arg_Dish_pos)
+      if (argc < cli_arg_Target_pos)
         {
-          char *msg = ENGLISH ? "Please provide the dish name you want to view the source. " MSG_EN_USE_LIST_TARGETS
-                              : "请提供想要查看源的菜品名。" MSG_ZH_USE_LIST_TARGETS;
+          char *msg = ENGLISH ? "Please provide the target name you want to view the source. " MSG_EN_USE_LIST_TARGETS
+                              : "请提供想要查看源的目标名。" MSG_ZH_USE_LIST_TARGETS;
           chsrc_error (msg);
           return Exit_Unknown;
         }
-      dish_name = argv[cli_arg_Dish_pos];
-      the_found_dish = find_dish (dish_name);
-      if (!the_found_dish)
+      target_name = argv[cli_arg_Target_pos];
+      the_found_target = find_target (target_name);
+      if (!the_found_target)
         {
           goto not_found;
         }
       else
         {
-          waiter_handle_user_command (the_found_dish, TargetCmd_Get_Source, dish_name, NULL);
+          waiter_handle_user_command (the_found_target, TargetCmd_Get_Source, target_name, NULL);
         }
       return Exit_OK;
     }
@@ -415,29 +424,29 @@ main (int argc, char const *argv[])
   /* chsrc set */
   else if (is_set)
     {
-      if (argc < cli_arg_Dish_pos)
+      if (argc < cli_arg_Target_pos)
         {
-          char *msg = ENGLISH ? "Please provide the dish name you want to set the source. " MSG_EN_USE_LIST_TARGETS
-                              : "请提供想要设置源的菜品名。" MSG_ZH_USE_LIST_TARGETS;
+          char *msg = ENGLISH ? "Please provide the target name you want to set the source. " MSG_EN_USE_LIST_TARGETS
+                              : "请提供想要设置源的目标名。" MSG_ZH_USE_LIST_TARGETS;
           chsrc_error (msg);
           return Exit_Unknown;
         }
 
-      dish_name = argv[cli_arg_Dish_pos];
+      target_name = argv[cli_arg_Target_pos];
       char *mirrorCode_or_url = NULL;
       if (argc >= cli_arg_Mirror_pos)
         {
           mirrorCode_or_url = xy_strdup (argv[cli_arg_Mirror_pos]);
         }
 
-      the_found_dish = find_dish (dish_name);
-      if (!the_found_dish)
+      the_found_target = find_target (target_name);
+      if (!the_found_target)
         {
           goto not_found;
         }
       else
         {
-          waiter_handle_user_command (the_found_dish, TargetCmd_Set_Source, dish_name, mirrorCode_or_url);
+          waiter_handle_user_command (the_found_target, TargetCmd_Set_Source, target_name, mirrorCode_or_url);
         }
       return Exit_OK;
     }
@@ -445,24 +454,24 @@ main (int argc, char const *argv[])
   /* chsrc reset */
   else if (is_reset)
     {
-      if (argc < cli_arg_Dish_pos)
+      if (argc < cli_arg_Target_pos)
         {
-          char *msg = ENGLISH ? "Please provide the dish name you want to reset the source. " MSG_EN_USE_LIST_TARGETS
-                              : "请提供想要重置源的菜品名。" MSG_ZH_USE_LIST_TARGETS;
+          char *msg = ENGLISH ? "Please provide the target name you want to reset the source. " MSG_EN_USE_LIST_TARGETS
+                              : "请提供想要重置源的目标名。" MSG_ZH_USE_LIST_TARGETS;
           chsrc_error (msg);
           return Exit_Unknown;
         }
 
       ProgMode.ResetMode = true;
-      dish_name = argv[cli_arg_Dish_pos];
-      the_found_dish = find_dish (dish_name);
-      if (!the_found_dish)
+      target_name = argv[cli_arg_Target_pos];
+      the_found_target = find_target (target_name);
+      if (!the_found_target)
         {
           goto not_found;
         }
       else
         {
-          waiter_handle_user_command (the_found_dish, TargetCmd_Reset_Source, dish_name, NULL);
+          waiter_handle_user_command (the_found_target, TargetCmd_Reset_Source, target_name, NULL);
         }
       return Exit_OK;
     }
@@ -486,10 +495,10 @@ main (int argc, char const *argv[])
     }
 
 not_found:
-  if (!the_found_dish)
+  if (!the_found_target)
     {
-      char *msg = ENGLISH ? "Unknown dish. "  MSG_EN_USE_LIST_TARGETS
-                          : "暂不支持的换源菜品。" MSG_ZH_USE_LIST_TARGETS;
+      char *msg = ENGLISH ? "Unknown target. "  MSG_EN_USE_LIST_TARGETS
+                          : "暂不支持的换源目标。" MSG_ZH_USE_LIST_TARGETS;
       chsrc_error (msg);
       return Exit_Unknown;
     }

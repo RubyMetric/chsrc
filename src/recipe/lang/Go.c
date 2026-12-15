@@ -2,7 +2,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  * ------------------------------------------------------------*/
 
-static MirrorSite_t GoProxyCN =
+static MirrorSite GoProxyCN =
 {
   IS_DedicatedMirrorSite,
   "goproxy.cn", "Goproxy.cn", "Goproxy.cn (七牛云)", "https://goproxy.cn/",
@@ -16,26 +16,27 @@ GoProxyIO =
   {NotSkip, NA, NA, "https://goproxy.io/github.com/aws/aws-sdk-go/@v/v1.45.2.zip", ACCURATE} // 30 MB
 };
 
-def_dish(pl_go, "go/golang/goproxy");
+def_target(pl_go, "go/golang/goproxy");
 
 void
 pl_go_prepare ()
 {
-  chef_prep_this_dish (pl_go, gsr);
+  recipe_prepare_this (pl_go, gsr);
 
-  chef_set_recipe_created_on   (this, "2023-08-30");
-  chef_set_recipe_last_updated (this, "2025-08-10");
+  recipe_set_created_on   (this, "2023-08-30");
+  recipe_set_last_updated (this, "2025-08-10");
+  recipe_set_revision_times (this, 7);
 
-  chef_set_chefs (this, 1, "@ccmywish");
-  chef_set_sauciers (this, 2, "@czyt", "@techoc");
+  recipe_set_authors (this, 1, "@ccmywish");
+  recipe_set_contributors (this, 2, "@czyt", "@techoc");
 
-  chef_set_scope_cap (this, ProjectScope, ScopeCap_Unknown);
-  chef_set_scope_cap (this, UserScope,    ScopeCap_Able_And_Implemented);
-  chef_set_scope_cap (this, SystemScope,  ScopeCap_Unable);
-  chef_set_default_scope (this, UserScope);
+  recipe_set_scope_cap (this, ProjectScope, ScopeCap_Unknown);
+  recipe_set_scope_cap (this, UserScope,    ScopeCap_Able_And_Implemented);
+  recipe_set_scope_cap (this, SystemScope,  ScopeCap_Unable);
+  recipe_set_default_scope (this, UserScope);
 
-  chef_deny_english(this);
-  chef_allow_user_define(this);
+  recipe_deny_english(this);
+  recipe_allow_user_define(this);
 
 
   def_sources_begin()
@@ -55,7 +56,7 @@ pl_go_prepare ()
 void
 pl_go_getsrc (char *option)
 {
-  chsrc_ensure_program ("go");
+  chsrc_MUST_exist_program ("go");
   chsrc_run ("go env GOPROXY", RunOpt_Default);
 }
 
@@ -66,7 +67,7 @@ pl_go_getsrc (char *option)
 void
 pl_go_setsrc (char *option)
 {
-  chsrc_ensure_program ("go");
+  chsrc_MUST_exist_program ("go");
 
   chsrc_use_this_source (pl_go);
 

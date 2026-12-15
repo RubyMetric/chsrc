@@ -2,25 +2,26 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  * ------------------------------------------------------------*/
 
-def_dish(os_debian, "debian");
+def_target(os_debian, "debian");
 
 void
 os_debian_prepare ()
 {
-  chef_prep_this_dish (os_debian, gsr);
+  recipe_prepare_this (os_debian, gsr);
 
-  chef_set_recipe_created_on   (this, "2023-09-02");
-  chef_set_recipe_last_updated (this, "2026-08-11");
+  recipe_set_created_on   (this, "2023-09-02");
+  recipe_set_last_updated (this, "2026-08-11");
+  recipe_set_revision_times (this, 13);
 
-  chef_set_chefs (this, 3, "@ccmywish", "@G_I_Y", "@daocoder");
-  chef_set_sauciers (this, 2, "@Yangmoooo", "@wcbing");
+  recipe_set_authors (this, 3, "@ccmywish", "@G_I_Y", "@daocoder");
+  recipe_set_contributors (this, 2, "@Yangmoooo", "@wcbing");
 
-  chef_set_os_scope (this);
+  recipe_set_OS_scope (this);
 
-  chef_deny_english(this);
-  chef_allow_user_define(this);
+  recipe_deny_english(this);
+  recipe_allow_user_define(this);
 
-  chef_set_note(this, NULL, NULL);
+  recipe_set_note(this, NULL, NULL);
 
   def_sources_begin()
   {&UpstreamProvider, "http://deb.debian.org/debian",          FeedByPrepare},
@@ -112,7 +113,7 @@ os_debian_setsrc_for_deb822 (char *option)
 void
 os_debian_setsrc (char *option)
 {
-  chsrc_ensure_root ();
+  chsrc_MUST_be_root ();
 
   if (chsrc_check_file (OS_Debian_SourceList_DEB822))
     {
@@ -144,7 +145,7 @@ os_debian_setsrc (char *option)
           else
             chsrc_warn2 ("旧版源配置文件中使用了 CDROM 源，已删除(但备份)该配置文件，重新配置");
 
-          /* 现在的情况是：系统中已经没有配置文件了（Dry Run 下仅模拟） */
+          /* 旧配置已删除（Dry Run 下仅模拟），重新生成占位文件 */
           generate_debian_or_ubuntu_old_sourcelist (OS_Is_Debian_Literally);
           sourcelist_exist = false;
         }

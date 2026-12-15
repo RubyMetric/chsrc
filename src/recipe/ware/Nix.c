@@ -2,7 +2,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  * ------------------------------------------------------------*/
 
-def_dish(wr_nix, "nix");
+def_target(wr_nix, "nix");
 
 /**
  * 运行时检查到底是哪种安装方式
@@ -25,29 +25,30 @@ wr_nix_is_multi_user_installation_mode ()
 void
 wr_nix_prepare ()
 {
-  chef_prep_this_dish (wr_nix, s);
+  recipe_prepare_this (wr_nix, s);
 
-  chef_set_recipe_created_on   (this, "2023-09-26");
-  chef_set_recipe_last_updated (this, "2026-03-25");
+  recipe_set_created_on   (this, "2023-09-26");
+  recipe_set_last_updated (this, "2026-03-25");
+  recipe_set_revision_times (this, 6);
 
-  chef_set_chefs (this, 1, "@ccmywish");
-  chef_set_sauciers (this, 0);
+  recipe_set_authors (this, 1, "@ccmywish");
+  recipe_set_contributors (this, 0);
 
-  chef_set_scope_cap (this, ProjectScope, ScopeCap_Unable);
-  chef_set_scope_cap (this, UserScope,    ScopeCap_Able_And_Implemented);
-  chef_set_scope_cap (this, SystemScope,  ScopeCap_Able_And_Implemented);
+  recipe_set_scope_cap (this, ProjectScope, ScopeCap_Unable);
+  recipe_set_scope_cap (this, UserScope,    ScopeCap_Able_And_Implemented);
+  recipe_set_scope_cap (this, SystemScope,  ScopeCap_Able_And_Implemented);
 
   if (wr_nix_is_multi_user_installation_mode ())
     {
-      chef_set_default_scope (this, SystemScope);
+      recipe_set_default_scope (this, SystemScope);
     }
   else
     {
-      chef_set_default_scope (this, UserScope);
+      recipe_set_default_scope (this, UserScope);
     }
 
-  chef_deny_english(this);
-  chef_allow_user_define(this);
+  recipe_deny_english(this);
+  recipe_allow_user_define(this);
 
   def_sources_begin()
   {&UpstreamProvider, "https://channels.nixos.org/", DelegateToUpstream},
@@ -65,7 +66,7 @@ wr_nix_prepare ()
 void
 wr_nix_check_cmd ()
 {
-  chsrc_ensure_program ("nix-channel");
+  chsrc_MUST_exist_program ("nix-channel");
 }
 
 /**
@@ -90,7 +91,7 @@ wr_nix_setsrc (char *option)
     {
       config_file = system_scope_nix_config;
       // https://github.com/RubyMetric/chsrc/issues/337#issuecomment-3979352975
-      chsrc_ensure_root ();
+      chsrc_MUST_be_root ();
     }
   else
     {
@@ -105,7 +106,7 @@ wr_nix_setsrc (char *option)
 
   chsrc_run ("nix-channel --update", RunOpt_Default);
 
-  chsrc_note2 ("若你使用的是NixOS，请确认你的系统版本<version>（如22.11），并手动运行:");
+  chsrc_note2 ("若你使用的是NixOS，请确认你的系统版本<version>（如22.11），并手动执行:");
   cmd = xy_strcat (3, "nix-channel --add ", source.url, "nixpkgs-<version> nixpkgs");
   p(cmd);
 

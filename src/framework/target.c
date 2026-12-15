@@ -1,28 +1,26 @@
 /** ------------------------------------------------------------
  * SPDX-License-Identifier: GPL-3.0-or-later
  * -------------------------------------------------------------
- * File Name     : dish.c
+ * File Name     : target.c
  * File Authors  : @ccmywish
  * Contributors  : @Mikachu2333
  *               |
  * Created On    : <2026-08-13>
- * Last Modified : <2026-09-05>
+ * Last Modified : <2026-12-08>
  *
- * dish 为主体的一些函数
+ * target 为主体的一些函数
  * ------------------------------------------------------------*/
 
 /**
- * @brief 获取 dish 的第一个别名
- *
- * 由 chefs_handle_XXX() 里的 group dish 递归时调用
+ * @brief 获取 target 的第一个别名
  */
 char *
-dish_get_first_alias (Dish_t *dish)
+target_get_first_alias (Target *target)
 {
-  if (!dish || !dish->aliases || *dish->aliases == '\0')
+  if (!target || !target->aliases || *target->aliases == '\0')
     return NULL;
 
-  char *alias = xy_strdup (dish->aliases);
+  char *alias = xy_strdup (target->aliases);
   char *separator = strchr (alias, '/');
   if (separator)
     *separator = '\0';
@@ -31,18 +29,43 @@ dish_get_first_alias (Dish_t *dish)
 
 
 
-bool
-dish_has_sub_dishes (Dish_t *dish)
+void
+target_set_subTargets (Target *target, uint32_t count, ...)
 {
-  return (dish->sub_dishes && xy_seq_len(dish->sub_dishes) > 1);
+  xy_cant_be_null (target);
+
+  target->subTargets = xy_seq_new ();
+
+  if (count < 1)
+    {
+      chsrc_breakdown ("组合目标中必须至少有一个子目标");
+    }
+
+  va_list args;
+  va_start (args, count);
+
+  for (uint32_t i = 0; i < count; i++)
+    {
+      Target *subTarget = va_arg (args, Target*);
+      xy_seq_push (target->subTargets, subTarget);
+    }
+  va_end (args);
 }
 
 
 
 bool
-dish_use_other_dish_sources (Dish_t *dish)
+target_has_subTargets (Target *target)
 {
-  if (dish->sources_dish)
+  return (target->subTargets && xy_seq_len(target->subTargets) > 1);
+}
+
+
+
+bool
+target_is_using_other_target_sources (Target *target)
+{
+  if (target->sources_target)
     {
       return true;
     }
@@ -55,13 +78,13 @@ dish_use_other_dish_sources (Dish_t *dish)
 
 
 void
-push_combo_stack (Dish_t *combo_dish)
+push_combo_stack (Target *comboTarget)
 {
   if (ProgStatus.ComboStackDepth >= MaxComboStackDepth)
-    chsrc_breakdown ("combo dish 嵌套层级过深");
+    chsrc_breakdown ("combo target 嵌套层级过深");
 
   int depth = ProgStatus.ComboStackDepth;
-  ProgStatus.ComboStack[depth] = combo_dish;
+  ProgStatus.ComboStack[depth] = comboTarget;
   ProgStatus.ComboBackedUpPaths[depth] = xy_seq_new ();
   ProgStatus.ComboStackDepth++;
 }
@@ -70,7 +93,7 @@ void
 pop_combo_stack (void)
 {
   if (ProgStatus.ComboStackDepth <= 0)
-    chsrc_breakdown ("combo dish 栈已为空");
+    chsrc_breakdown ("combo target 栈已为空");
 
   ProgStatus.ComboStackDepth--;
 }
@@ -83,8 +106,8 @@ current_combo_stack_depth ()
 }
 
 
-Dish_t *
-current_combo_dish ()
+Target *
+current_comboTarget ()
 {
   int depth = current_combo_stack_depth ();
 
@@ -97,25 +120,25 @@ current_combo_dish ()
 
 
 /**
- * @brief 判断 dish 是否拥有来自指定镜像站的源
+ * @brief 判断 target 是否拥有来自指定镜像站的源
  *
  * @note 支持两个 "伪 mirror code": `upstream` 与 `first`
  */
 bool
-dish_has_source_from_mirror (Dish_t *dish, const char *mirror_code)
+target_has_source_from_mirror (Target *target, const char *mirror_code)
 {
-  if (!dish || !dish->sources || !mirror_code)
+  if (!target || !target->sources || !mirror_code)
     return false;
 
   if (xy_streql_ci (mirror_code, "upstream"))
-    return dish->sources_n > 0;
+    return target->sources_n > 0;
 
   if (xy_streql_ci (mirror_code, "first"))
-    return dish->sources_n > 1;
+    return target->sources_n > 1;
 
-  for (int i=0; i < dish->sources_n; i++)
+  for (int i=0; i < target->sources_n; i++)
     {
-      if (xy_streql_ci (dish->sources[i].mirror->code, mirror_code))
+      if (xy_streql_ci (target->sources[i].mirror->code, mirror_code))
         return true;
     }
 
@@ -124,36 +147,36 @@ dish_has_source_from_mirror (Dish_t *dish, const char *mirror_code)
 
 
 /**
- * @brief 判断 dish 的兄弟 sub dish 是否拥有来自指定镜像站的源
+ * @brief 判断 target 的兄弟 sub target 是否拥有来自指定镜像站的源
  *
  * @example
  *
- *          / `dish`   current dish as a sub dish
- *   combo -  sibling 1 sub dish
- *          \ sibling 2 sub dish
+ *          / `target`   current target as a sub target
+ *   combo -  sibling 1 sub target
+ *          \ sibling 2 sub target
  */
 static bool
-subdish_sibling_has_source_from_mirror (Dish_t *dish, const char *mirror_code)
+subTarget_sibling_has_source_from_mirror (Target *target, const char *mirror_code)
 {
-  Dish_t *current = dish;
+  Target *current = target;
 
   if (ProgStatus.ComboStackDepth <= 0)
     return false;
 
-  Dish_t *combo = ProgStatus.ComboStack[ProgStatus.ComboStackDepth - 1];
-  if (!combo || !combo->sub_dishes)
+  Target *combo = ProgStatus.ComboStack[ProgStatus.ComboStackDepth - 1];
+  if (!combo || !combo->subTargets)
     return false;
 
-  for (size_t i=0; i < xy_seq_len(combo->sub_dishes); i++)
+  for (size_t i=0; i < xy_seq_len(combo->subTargets); i++)
     {
-      Dish_t *sub_dish = xy_seq_at (combo->sub_dishes, i);
-      if (sub_dish == current)
+      Target *subTarget = xy_seq_at (combo->subTargets, i);
+      if (subTarget == current)
         continue;
 
-      if (!sub_dish->prepared)
-        sub_dish->preparefn ();
+      if (!subTarget->prepared)
+        subTarget->preparefn ();
 
-      if (dish_has_source_from_mirror (sub_dish, mirror_code))
+      if (target_has_source_from_mirror (subTarget, mirror_code))
         return true;
     }
 
@@ -161,25 +184,25 @@ subdish_sibling_has_source_from_mirror (Dish_t *dish, const char *mirror_code)
 }
 
 /**
- * @brief 判断 combo dish 的所有 sub dish 是否至少有一个拥有来自指定镜像站的源
+ * @brief 判断 combo target 的所有 sub target 是否至少有一个拥有来自指定镜像站的源
  *
- * 用于 waiter_handle_Set_Source() 中对 combo dish 的总处理
+ * 用于 waiter_handle_Set_Source() 中对 combo target 的总处理
  */
 bool
-combo_at_least_one_sub_dish_has_source_from_mirror (Dish_t *combo_dish, const char *mirror_code)
+comboTarget_at_least_1_subTarget_has_source_from_mirror (Target *comboTarget, const char *mirror_code)
 {
-  if (!combo_dish || !combo_dish->sub_dishes)
+  if (!comboTarget || !comboTarget->subTargets)
     {
-      chsrc_breakdown ("该套餐没有子菜品");
+      chsrc_breakdown ("该 combo target 没有子目标");
     }
 
-  for (size_t i=0; i < xy_seq_len(combo_dish->sub_dishes); i++)
+  for (size_t i=0; i < xy_seq_len(comboTarget->subTargets); i++)
     {
-      Dish_t *sub_dish = xy_seq_at (combo_dish->sub_dishes, i);
-      if (!sub_dish->prepared)
-        sub_dish->preparefn ();
+      Target *subTarget = xy_seq_at (comboTarget->subTargets, i);
+      if (!subTarget->prepared)
+        subTarget->preparefn ();
 
-      if (dish_has_source_from_mirror (sub_dish, mirror_code))
+      if (target_has_source_from_mirror (subTarget, mirror_code))
         return true;
     }
 
@@ -189,18 +212,18 @@ combo_at_least_one_sub_dish_has_source_from_mirror (Dish_t *combo_dish, const ch
 
 
 /**
- * @brief 判断 `combo_dish` 是否包含指定的 `sub_dish`
+ * @brief 判断 `comboTarget` 是否包含指定的 `subTarget`
  */
 bool
-combo_has_sub_dish (Dish_t *combo_dish, Dish_t *sub_dish)
+comboTarget_has_subTarget (Target *comboTarget, Target *subTarget)
 {
-  if (!combo_dish || !dish_has_sub_dishes(combo_dish))
-    chsrc_breakdown ("该套餐定义有问题");
+  if (!comboTarget || !target_has_subTargets(comboTarget))
+    chsrc_breakdown ("该 combo target 的定义存在问题");
 
-  for (size_t i=0; i < xy_seq_len(combo_dish->sub_dishes); i++)
+  for (size_t i=0; i < xy_seq_len(comboTarget->subTargets); i++)
     {
-      Dish_t *d = xy_seq_at (combo_dish->sub_dishes, i);
-      if (d == sub_dish)
+      Target *d = xy_seq_at (comboTarget->subTargets, i);
+      if (d == subTarget)
         return true;
     }
 
@@ -209,18 +232,18 @@ combo_has_sub_dish (Dish_t *combo_dish, Dish_t *sub_dish)
 
 
 
-Source_t
-dish_select_source_by_mirror_code (Dish_t *dish, char *mirror_code)
+Source
+target_select_source_by_mirror_code (Target *target, char *mirror_code)
 {
-  char *dish_name = dish->aliases;
-  Source_t *sources = dish->sources;
-  size_t size = dish->sources_n;
+  char *target_name = target->aliases;
+  Source *sources = target->sources;
+  size_t size = target->sources_n;
 
   if (0==size)
     {
       char *msg1 = CHINESE ? "当前 " : "Currently ";
       char *msg2 = CHINESE ? " 无任何可用源，请联系维护者" : " doesn't have any source available. Please contact the maintainers";
-      chsrc_error (xy_strcat (3, msg1, dish_name, msg2));
+      chsrc_error (xy_strcat (3, msg1, target_name, msg2));
       exit (Exit_MaintainerCause);
     }
 
@@ -228,7 +251,7 @@ dish_select_source_by_mirror_code (Dish_t *dish, char *mirror_code)
     {
       char *msg1 = CHINESE ? "当前 " : "Currently ";
       char *msg2 = CHINESE ? " 仅存在上游默认源，请联系维护者" : " only the upstream source exists. Please contact the maintainers";
-      chsrc_error (xy_strcat (3, msg1, dish_name, msg2));
+      chsrc_error (xy_strcat (3, msg1, target_name, msg2));
       exit (Exit_MaintainerCause);
     }
 
@@ -247,7 +270,7 @@ dish_select_source_by_mirror_code (Dish_t *dish, char *mirror_code)
                            : "'s ONLY mirror available currently, thanks for their generous support";
       const char *name = CHINESE ? sources[1].mirror->name
                                  : sources[1].mirror->abbr;
-      chsrc_succ (xy_strcat (4, name, msg1, dish_name, msg2));
+      chsrc_succ (xy_strcat (4, name, msg1, target_name, msg2));
     }
 
   if (xy_streql_ci ("first", mirror_code))
@@ -259,7 +282,7 @@ dish_select_source_by_mirror_code (Dish_t *dish, char *mirror_code)
 
 
 
-  Source_t src = sources[0];
+  Source src = sources[0];
 
   bool exist = false;
 
@@ -278,7 +301,7 @@ dish_select_source_by_mirror_code (Dish_t *dish, char *mirror_code)
       bool mirror_site_exist = false;
       for (int i=0; i<xy_seq_len(ProgStore.mirror_sites); i++)
         {
-          MirrorSite_t *mir = xy_seq_at (ProgStore.mirror_sites, i);
+          MirrorSite *mir = xy_seq_at (ProgStore.mirror_sites, i);
           if (xy_streql_ci (mir->code, mirror_code))
             {
               mirror_site_exist = true;
@@ -302,7 +325,7 @@ dish_select_source_by_mirror_code (Dish_t *dish, char *mirror_code)
 
       char *msg = CHINESE ? "查看可使用源，请使用 chsrc list "
                           : "To see available sources, use chsrc list ";
-      chsrc_error (xy_2strcat (msg, dish_name));
+      chsrc_error (xy_2strcat (msg, target_name));
       exit (Exit_UserCause);
     }
   return src;

@@ -1,22 +1,72 @@
 /** ------------------------------------------------------------
  * SPDX-License-Identifier: GPL-3.0-or-later
  * -------------------------------------------------------------
- * File Name     : file-update.c
+ * File Name     : tx-files-update.c
  * File Authors  : @Mikachu2333
  * Contributors  : @ccmywish
  *               |
  * Created On    : <2026-11-12>
- * Last Modified : <2026-11-13>
+ * Last Modified : <2026-12-07>
  *
- * 通用文件更新测试：刻意不引入 env.c 或任何配置格式解析器。
+ * 事务性文件批量更新测试，只测底层的字节更新与回滚机制，不依赖具体配置格式。
  * ------------------------------------------------------------*/
 
-#define Chsrc_Version "chsrc-file-update-tester"
+#define Chsrc_Version "chsrc-tx-files-update-tester"
 #define CHSRC_TESTING
 
 #include "../src/framework/base.c"
 #include "../src/framework/OS.c"
-#include "../src/framework/file-update.c"
+
+/* 只在本测试的指定目标上模拟删除失败，临时文件仍按正常流程清理。 */
+static bool Test_Fail_Target_Delete = false;
+static char *Test_Last_Error = NULL;
+
+static void
+capture_transaction_error (const char *message)
+{
+  free (Test_Last_Error);
+  Test_Last_Error = xy_strdup (message);
+  chsrc_error2 (message);
+}
+
+#ifdef XY_Build_For_Windows
+static BOOL
+test_DeleteFileW (LPCWSTR path)
+{
+  const wchar_t *name = wcsrchr (path, L'\\');
+  if (Test_Fail_Target_Delete && name && 0 == wcscmp (name + 1, L"rollback-delete-failure"))
+    {
+      SetLastError (ERROR_ACCESS_DENIED);
+      return FALSE;
+    }
+  return DeleteFileW (path);
+}
+#define DeleteFileW test_DeleteFileW
+#else
+static int
+test_unlink (const char *path)
+{
+  const char *name = strrchr (path, '/');
+  if (Test_Fail_Target_Delete && name && xy_streql (name + 1, "rollback-delete-failure"))
+    {
+      errno = EACCES;
+      return -1;
+    }
+  return unlink (path);
+}
+#define unlink test_unlink
+#endif
+
+#undef chsrc_error2
+#define chsrc_error2(message) capture_transaction_error (message)
+#include "../src/framework/OS/tx-files-update.c"
+#undef chsrc_error2
+#define chsrc_error2(str) xy_error_brkt (App_Name, ENGLISH ? "ERROR" : "错误", str)
+#ifdef XY_Build_For_Windows
+#undef DeleteFileW
+#else
+#undef unlink
+#endif
 
 static char *Test_Root = NULL;
 
@@ -65,7 +115,7 @@ remove_file (const char *path)
   assert (0 == xy_file_remove (path));
 }
 
-#ifdef XY_Build_On_Windows
+#ifdef XY_Build_For_Windows
 
 static void
 remove_tree_w (const wchar_t *dir)
@@ -174,7 +224,7 @@ get_TestRootDir_entries_count (void)
 static void
 cleanup_test_root (void)
 {
-  /* Test_Root 只能来自上面的固定 mkdtemp 模板；失败时保留现场。 */
+  /* Test_Root 由 main() 中的 chsrc_create_temp_dir() 创建；断言失败时不会走到这里，方便保留现场排查。 */
   char *cleanup = xy_strcat (3, "rm -rf -- \"", Test_Root, "\"");
   assert (0 == system (cleanup));
   free (cleanup);
@@ -198,7 +248,7 @@ test_binary_update_and_noop (void)
   free (op.old_content);
 
   op = plan_file_update (path, desired, sizeof (desired));
-#ifndef XY_Build_On_Windows
+#ifndef XY_Build_For_Windows
   struct stat before, after;
   assert (0 == stat (path, &before));
 #endif
@@ -206,7 +256,7 @@ test_binary_update_and_noop (void)
   assert (TxFilesUpdate_Unchanged == chsrc_update_files_transactionally (&op, 1, &err));
   assert (NULL == err);
   assert (entries == get_TestRootDir_entries_count ());
-#ifndef XY_Build_On_Windows
+#ifndef XY_Build_For_Windows
   assert (0 == stat (path, &after));
   assert (before.st_ino == after.st_ino && before.st_mtime == after.st_mtime);
 #endif
@@ -245,7 +295,7 @@ test_dry_run_has_no_side_effects (void)
 static void
 test_backup_uses_literal_path (void)
 {
-#ifdef XY_Build_On_Windows
+#ifdef XY_Build_For_Windows
   char *path = new_path ("config & quoted ' name");
 #else
   char *path = new_path ("config $HOME ' \" `printf injected` $(printf injected)");
@@ -270,7 +320,7 @@ test_commit_rollback (void)
   char *second = new_path ("commit-second");
   overwrite_file_with_bytes (first, "first original\n", 15);
   overwrite_file_with_bytes (second, "second original\n", 16);
-#ifndef XY_Build_On_Windows
+#ifndef XY_Build_For_Windows
   assert (0 == chmod (first, 0640));
   struct stat st;
 #endif
@@ -282,13 +332,13 @@ test_commit_rollback (void)
   free (err);
   assert_file_with_bytes (first, "first original\n", 15);
   assert_file_with_bytes (second, "second original\n", 16);
-#ifndef XY_Build_On_Windows
+#ifndef XY_Build_For_Windows
   assert (0 == stat (first, &st));
   assert (0640 == (st.st_mode & 0777));
 #endif
   get_TestRootDir_entries_count ();
 
-  /* 新建文件在后续失败时回滚为不存在。 */
+  /* 批次里新建的文件，若后续项提交失败，回滚后应被删掉 */
   remove_file (first);
   free (ops[0].old_content);
   ops[0] = plan_file_update (first, "new\n", 4);
@@ -298,11 +348,11 @@ test_commit_rollback (void)
   assert_file_with_bytes (second, "second original\n", 16);
   get_TestRootDir_entries_count ();
   FileUpdate_Test_Fail_Commit = -1;
-#ifndef XY_Build_On_Windows
+#ifndef XY_Build_For_Windows
   mode_t old_mask = umask (0022);
 #endif
   assert (TxFilesUpdate_OK == chsrc_update_files_transactionally (ops, 2, &err));
-#ifndef XY_Build_On_Windows
+#ifndef XY_Build_For_Windows
   umask (old_mask);
   assert (0 == stat (first, &st));
   assert (0644 == (st.st_mode & 0777));
@@ -339,6 +389,51 @@ test_stale_snapshot_rejects_batch (void)
   free (second);
 }
 
+/**
+ * @brief 新建文件回滚删除失败时，应提示手动删除目标，不能把目标称为备份。
+ */
+static void
+test_new_file_rollback_failure_message (void)
+{
+  char *first = new_path ("rollback-delete-failure");
+  char *second = new_path ("after-delete-failure");
+  char *backup = xy_2strcat (first, ".bak");
+  overwrite_file_with_bytes (second, "old", 3);
+  bool was_english = ProgMode.EnglishMode;
+  for (int english = 0; english < 2; english++)
+    {
+      ProgMode.EnglishMode = english;
+      FileUpdate_Plan_t ops[] = { plan_file_update (first, "new", 3),
+                                 plan_file_update (second, "new", 3) };
+      char *err = NULL;
+      Test_Fail_Target_Delete = true;
+      FileUpdate_Test_Fail_Commit = 1;
+      assert (TxFilesUpdate_Failed == chsrc_update_files_transactionally (ops, 2, &err));
+      Test_Fail_Target_Delete = false;
+      FileUpdate_Test_Fail_Commit = -1;
+      assert (NULL != err);
+      assert (NULL != strstr (err, ENGLISH ? "rollback incomplete" : "回滚未完成"));
+      assert (NULL != Test_Last_Error);
+      assert (NULL != strstr (Test_Last_Error, ENGLISH ? "remove the newly created file manually"
+                                                       : "请手动删除新建文件"));
+      assert (NULL != strstr (Test_Last_Error, "rollback-delete-failure"));
+      assert (NULL == strstr (Test_Last_Error, ENGLISH ? "backup" : "备份"));
+      assert_file_with_bytes (first, "new", 3);
+      assert_file_with_bytes (second, "old", 3);
+      assert (!xy_path_exist (backup));
+      get_TestRootDir_entries_count ();
+      free (err);
+      free (Test_Last_Error);
+      Test_Last_Error = NULL;
+      free (ops[1].old_content);
+      remove_file (first);
+    }
+  ProgMode.EnglishMode = was_english;
+  free (backup);
+  free (first);
+  free (second);
+}
+
 static void
 test_duplicate_existing_targets (void)
 {
@@ -364,7 +459,67 @@ test_duplicate_existing_targets (void)
   free (path);
 }
 
-#ifndef XY_Build_On_Windows
+/**
+ * @brief 先遇到硬链接再遇到重复路径时，第三项仍必须跳过提交。
+ */
+static void
+test_duplicate_hardlink_targets (bool through_symlink)
+{
+  char *first = new_path (through_symlink ? "dedup-symlink-first" : "dedup-hardlink-first");
+  char *second = new_path (through_symlink ? "dedup-symlink-second" : "dedup-hardlink-second");
+  char *alias = NULL;
+  overwrite_file_with_bytes (first, "old", 3);
+#ifdef XY_Build_For_Windows
+  wchar_t *wfirst = xy_utf8_to_wstr (first);
+  wchar_t *wsecond = xy_utf8_to_wstr (second);
+  bool linked = CreateHardLinkW (wsecond, wfirst, NULL);
+  free (wfirst);
+  free (wsecond);
+#else
+  bool linked = 0 == link (first, second);
+#endif
+  if (!linked)
+    {
+      /* 与其他硬链接测试一致，文件系统不支持时跳过。 */
+      free (first);
+      free (second);
+      return;
+    }
+#ifndef XY_Build_For_Windows
+  if (through_symlink)
+    {
+      alias = new_path ("dedup-symlink-alias");
+      assert (0 == symlink (second, alias));
+    }
+#endif
+  FileUpdate_Plan_t ops[] = {
+    plan_file_update (first, "new", 3),
+    plan_file_update (second, "new", 3),
+    plan_file_update (alias ? alias : second, "new", 3)
+  };
+  char *err = NULL;
+  /* 若第三项被错误地提交，故障注入会让整个事务失败。 */
+  FileUpdate_Test_Fail_Commit = 2;
+  assert (TxFilesUpdate_OK == chsrc_update_files_transactionally (ops, 3, &err));
+  FileUpdate_Test_Fail_Commit = -1;
+  assert (NULL == err);
+  assert_file_with_bytes (first, "new", 3);
+  assert_file_with_bytes (second, "new", 3);
+#ifndef XY_Build_For_Windows
+  if (alias)
+    {
+      struct stat st;
+      assert (0 == lstat (alias, &st) && S_ISLNK (st.st_mode));
+      assert_file_with_bytes (alias, "new", 3);
+    }
+#endif
+  for (size_t i = 0; i < 3; i++) free (ops[i].old_content);
+  free (alias);
+  free (first);
+  free (second);
+}
+
+#ifndef XY_Build_For_Windows
 
 static void
 test_symlink_and_duplicate_targets (void)
@@ -403,7 +558,9 @@ test_symlink_and_duplicate_targets (void)
 
 #endif
 
-/* 两个不同路径指向同一个新建文件时，内容冲突必须整批拒绝。 */
+/**
+ * @brief 两个不同路径指向同一个新建文件时，内容冲突必须整批拒绝
+ */
 static void
 test_duplicate_new_paths (void)
 {
@@ -437,9 +594,11 @@ test_empty_content (void)
   free (path);
 }
 
-#ifndef XY_Build_On_Windows
+#ifndef XY_Build_For_Windows
 
-/* 悬空符号链接不能被跟随，也不能顺带创建其目标。 */
+/**
+ * @brief 悬空符号链接不能被跟随，也不能顺带创建其目标
+ */
 static void
 test_dangling_symlink_target (void)
 {
@@ -459,8 +618,10 @@ test_dangling_symlink_target (void)
   free (missing);
 }
 
-/* 硬链接的两个目录项必须合并为同一次提交：内容不同时拒绝整批，
- * 内容相同时分别替换两个目录项，避免漏写其中一个路径。 */
+/**
+ * @brief 指向同一文件的两个硬链接路径：新内容不同时整批拒绝，
+ *        新内容相同时必须分别替换两个目录项，不能合并，否则会漏改另一个路径
+ */
 static void
 test_hardlink_targets (void)
 {
@@ -469,7 +630,7 @@ test_hardlink_targets (void)
   overwrite_file_with_bytes (first, "old", 3);
   if (0 != link (first, second))
     {
-      /* 文件系统不支持硬链接时跳过。 */
+      /* 文件系统不支持硬链接时跳过 */
       free (first);
       free (second);
       return;
@@ -501,7 +662,9 @@ test_hardlink_targets (void)
   free (second);
 }
 
-/* 目标 basename 接近 NAME_MAX 时，临时文件不得再拼接目标名。 */
+/**
+ * @brief 目标文件名接近 NAME_MAX 时，临时文件使用固定短名，不会因拼接原文件名而超长
+ */
 static void
 test_long_basename_target (void)
 {
@@ -524,19 +687,44 @@ test_long_basename_target (void)
   free (path);
 }
 
+/**
+ * @brief 非法的新文件名必须在创建父目录前拒绝。
+ */
+static void
+test_invalid_new_basename (void)
+{
+  const char *suffixes[] = { "foo/", ".", ".." };
+  for (size_t i = 0; i < sizeof suffixes / sizeof suffixes[0]; i++)
+    {
+      char *parent = new_path ("invalid-new-parent");
+      char *path = xy_path_join (parent, suffixes[i]);
+      FileUpdate_Plan_t op = plan_file_update (path, "new", 3);
+      size_t entries = get_TestRootDir_entries_count ();
+      char *err = NULL;
+      assert (!xy_path_exist (parent));
+      assert (TxFilesUpdate_Failed == chsrc_update_files_transactionally (&op, 1, &err));
+      assert (NULL != err);
+      assert (!xy_path_exist (parent));
+      assert (entries == get_TestRootDir_entries_count ());
+      free (err);
+      free (path);
+      free (parent);
+    }
+}
+
 #endif
 
 /**
- * 创建父目录成功或目录已存在时返回 true；同名普通文件必须报错并保持内容。
+ * @brief 创建父目录成功或目录已存在时返回 true；同名普通文件必须报错并保持原内容
  */
 static void
 test_create_parent_dirs_result (void)
 {
   char *dir = new_path ("created-parent");
   char *path = xy_path_join (dir, "config");
-  assert (_chsrc_ensure_dir (dir, false));
+  assert (chsrc_ensure_dir (dir, false));
   assert (xy_dir_exist (dir));
-  assert (_chsrc_ensure_dir (dir, false));
+  assert (chsrc_ensure_dir (dir, false));
   assert (!xy_path_exist (path));
   free (path);
   free (dir);
@@ -544,7 +732,7 @@ test_create_parent_dirs_result (void)
   char *file = new_path ("occupied-parent");
   overwrite_file_with_bytes (file, "keep", 4);
   errno = 0;
-  assert (!_chsrc_ensure_dir (file, false));
+  assert (!chsrc_ensure_dir (file, false));
   assert (ENOTDIR == errno);
 
   path = xy_path_join (file, "config");
@@ -558,9 +746,54 @@ test_create_parent_dirs_result (void)
   free (file);
 }
 
-#ifdef XY_Build_On_Windows
+#ifdef XY_Build_For_Windows
 
-/* Windows 只读属性必须让写入在暂存阶段失败，不能先备份再破坏目标。 */
+/**
+ * @brief 同目录超过 13 个已有文件时，暂存、回滚及再次提交都应成功。
+ */
+static void
+test_large_same_directory_batch (void)
+{
+  enum { count = 32 };
+  FileUpdate_Plan_t ops[count];
+  for (size_t i = 0; i < count; i++)
+    {
+      char name[32];
+      snprintf (name, sizeof name, "large-batch-%zu", i);
+      char *path = new_path (name);
+      overwrite_file_with_bytes (path, "old", 3);
+      ops[i] = plan_file_update (path, "new", 3);
+    }
+
+  char *err = NULL;
+  FileUpdate_Test_Fail_Commit = count - 1;
+  assert (TxFilesUpdate_Failed == chsrc_update_files_transactionally (ops, count, &err));
+  FileUpdate_Test_Fail_Commit = -1;
+  assert (NULL != err && NULL != strstr (err, ops[count - 1].norm_path));
+  free (err);
+  for (size_t i = 0; i < count; i++)
+    {
+      assert_file_with_bytes (ops[i].norm_path, "old", 3);
+      char *backup = xy_2strcat (ops[i].norm_path, ".bak");
+      assert_file_with_bytes (backup, "old", 3);
+      free (backup);
+    }
+  get_TestRootDir_entries_count ();
+
+  assert (TxFilesUpdate_OK == chsrc_update_files_transactionally (ops, count, &err));
+  assert (NULL == err);
+  for (size_t i = 0; i < count; i++)
+    {
+      assert_file_with_bytes (ops[i].norm_path, "new", 3);
+      free (ops[i].old_content);
+      free (ops[i].norm_path);
+    }
+  get_TestRootDir_entries_count ();
+}
+
+/**
+ * @brief Windows 下目标文件带只读属性时，应在暂存阶段直接拒绝，不留备份也不修改原文件
+ */
 static void
 test_readonly_target_rejected (void)
 {
@@ -587,7 +820,9 @@ test_readonly_target_rejected (void)
 
 
 /**
- * Windows 路径沿用普通表示；超长组件通过正常失败结果报告，整批目标保持原样。
+ * @brief Windows 下文件名超长时事务失败，整批目标保持原样，暂存文件被清理。
+ *
+ * 不同长路径配置下，失败可能发生在暂存或提交阶段；提交前生成的用户备份允许保留。
  */
 static void
 test_path_limit_error (void)
@@ -601,7 +836,9 @@ test_path_limit_error (void)
   name[sizeof (name) - 1] = '\0';
   char *first = new_path ("before-path-error");
   char *too_long = new_path (name);
+  char *backup = xy_2strcat (first, ".bak");
   overwrite_file_with_bytes (first, "old", 3);
+  assert (!xy_path_exist (backup));
   FileUpdate_Plan_t ops[] = {
     plan_file_update (first, "new", 3),
     { .display_path = too_long, .norm_path = too_long,
@@ -612,27 +849,32 @@ test_path_limit_error (void)
   assert (TxFilesUpdate_Failed == chsrc_update_files_transactionally (ops, 2, &err));
   assert (NULL != err && NULL != strstr (err, too_long));
   assert_file_with_bytes (first, "old", 3);
-  assert (entries == get_TestRootDir_entries_count ());
+  assert (!xy_path_exist (too_long));
+  bool has_backup = xy_file_exist (backup);
+  if (has_backup) assert_file_with_bytes (backup, "old", 3);
+  /* 只允许新增该持久备份；计数函数还会检查没有 .chsrc- 临时文件残留。 */
+  assert (entries + (has_backup ? 1 : 0) == get_TestRootDir_entries_count ());
   free (err);
   free (ops[0].old_content);
+  free (backup);
   free (first);
   free (too_long);
 }
 
 /**
- * 从子目录解析驱动器根目录时，仍应得到根目录；不向根目录写入文件。
+ * @brief 验证解析驱动器根目录（如 C:\）时能正确返回根目录本身，不向根目录写文件
  */
 static void
 test_drive_root_resolution (void)
 {
   wchar_t *test_root = xy_utf8_to_wstr (Test_Root);
-  wchar_t *full = txfu_full_path (test_root);
+  wchar_t *full = txfu_to_full_path (test_root);
   free (test_root);
   assert (NULL != full);
   if (L':' == full[1])
     {
       wchar_t root[] = { full[0], L':', L'\\', L'\0' };
-      wchar_t *resolved = txfu_final_path (root, NULL);
+      wchar_t *resolved = txfu_to_final_path (root, NULL);
       assert (NULL != resolved && 0 == _wcsicmp (root, resolved));
       free (resolved);
     }
@@ -641,7 +883,9 @@ test_drive_root_resolution (void)
 
 #endif
 
-/* 缺失计划或把目录当作文件时，必须在写入前拒绝。 */
+/**
+ * @brief 计划为空或把目录当作目标文件时，应在写入前直接拒绝
+ */
 static void
 test_invalid_update_plans (void)
 {
@@ -663,9 +907,9 @@ int
 main (void)
 {
   char *tmp_err = NULL;
-  Test_Root = chsrc_make_tmpdir ("chsrc_file_update", &tmp_err);
+  Test_Root = chsrc_create_temp_dir ("chsrc_tx_files_update", &tmp_err);
   assert (NULL != Test_Root && NULL == tmp_err);
-#ifndef XY_Build_On_Windows
+#ifndef XY_Build_For_Windows
   assert (0 == setenv ("HOME", Test_Root, 1));
 #endif
   xy_init ();
@@ -674,28 +918,33 @@ main (void)
   test_backup_uses_literal_path ();
   test_dry_run_has_no_side_effects ();
   test_commit_rollback ();
+  test_new_file_rollback_failure_message ();
   test_stale_snapshot_rejects_batch ();
   test_duplicate_existing_targets ();
-#ifndef XY_Build_On_Windows
+  test_duplicate_hardlink_targets (false);
+#ifndef XY_Build_For_Windows
   test_symlink_and_duplicate_targets ();
+  test_duplicate_hardlink_targets (true);
 #endif
   test_duplicate_new_paths ();
   test_empty_content ();
   test_create_parent_dirs_result ();
-#ifndef XY_Build_On_Windows
+#ifndef XY_Build_For_Windows
   test_dangling_symlink_target ();
   test_hardlink_targets ();
   test_long_basename_target ();
+  test_invalid_new_basename ();
 #endif
-#ifdef XY_Build_On_Windows
+#ifdef XY_Build_For_Windows
   test_path_limit_error ();
   test_drive_root_resolution ();
   test_readonly_target_rejected ();
+  test_large_same_directory_batch ();
 #endif
   test_invalid_update_plans ();
   get_TestRootDir_entries_count ();
   cleanup_test_root ();
   free (Test_Root);
-  puts ("file-update: all test groups passed");
+  puts ("tx-files-update: all test groups passed");
   return 0;
 }

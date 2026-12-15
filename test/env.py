@@ -202,6 +202,35 @@ class EnvironmentTests(unittest.TestCase):
         self.assertFalse((self.home / '.profile').exists())
         self.assertTrue((self.home / '.bashrc').exists())
 
+    def test_dry_run_preserves_startup_files(self):
+        rc = self.home / '.bashrc'
+        original = b'export RUSTUP_DIST_SERVER=old\r\n'
+        rc.write_bytes(original)
+        for action in ('set', 'reset'):
+            args = [action, '-dry', '-en', '-no-color', 'rustup']
+            if action == 'set':
+                args.append('tuna')
+            result = self.run_cli(*args)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn('Planned OVERWRITE', result.stdout)
+            self.assertIn('Dry Run: no changes were made', result.stdout)
+            self.assertNotIn('restart your terminal', result.stdout)
+            self.assertEqual(rc.read_bytes(), original)
+            self.assertEqual(list(self.home.iterdir()), [rc])
+
+    def test_inactive_login_file_only_updates_existing_definitions(self):
+        (self.home / '.bash_profile').write_text('# active\n')
+        login = self.home / '.bash_login'
+        login.write_text('export RUSTUP_DIST_SERVER=old\n')
+        profile = self.home / '.profile'
+        profile.write_text('# unrelated\n')
+        result = self.run_cli('set', '-en', '-no-color', 'rustup', 'tuna')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('RUSTUP_DIST_SERVER="https://mirrors.tuna.tsinghua.edu.cn/rustup"', login.read_text())
+        self.assertNotIn('RUSTUP_UPDATE_ROOT', login.read_text())
+        self.assertEqual(profile.read_text(), '# unrelated\n')
+        self.assertFalse((self.home / '.profile.bak').exists())
+
     def test_bash_query_ignores_inactive_login_files(self):
         (self.home / '.bash_profile').write_text('export PUB_HOSTED_URL="https://active.example"\n')
         (self.home / '.bash_login').write_text('export PUB_HOSTED_URL="https://inactive.example"\n')
@@ -271,26 +300,27 @@ class EnvironmentTests(unittest.TestCase):
             if not shutil.which(shell):
                 continue
             self.env['SHELL'] = shutil.which(shell)
-            for dish, name in recipes:
-                with self.subTest(shell=shell, dish=dish):
+            for target, name in recipes:
+                with self.subTest(shell=shell, target=target):
                     self.env.pop(name, None)
-                    first = self.run_cli('set', '-en', '-no-color', dish, 'tuna')
+                    first = self.run_cli('set', '-en', '-no-color', target, 'tuna')
                     self.assertEqual(first.returncode, 0, first.stderr)
                     path = self.home / ('.bashrc' if shell == 'bash' else '.config/fish/conf.d/chsrc.fish')
                     before = path.read_bytes()
-                    again = self.run_cli('set', '-en', '-no-color', dish, 'tuna')
+                    again = self.run_cli('set', '-en', '-no-color', target, 'tuna')
                     self.assertEqual(again.returncode, 0, again.stderr)
                     self.assertEqual(path.read_bytes(), before)
-                    viewed = self.run_cli('get', '-en', '-no-color', dish)
+                    viewed = self.run_cli('get', '-en', '-no-color', target)
                     self.assertEqual(viewed.returncode, 0, viewed.stderr)
                     expected = next(line.split('=', 1)[1] for line in viewed.stdout.splitlines()
                                     if line.startswith(name + '='))
                     self.assertTrue(expected.startswith('https://mirrors.tuna.tsinghua.edu.cn/'))
                     args = (['bash', '--noprofile', '--rcfile', str(path), '-ic', 'printenv ' + name]
                             if shell == 'bash' else ['fish', '-c', 'printenv ' + name])
-                    actual = subprocess.run(args, env=self.env, capture_output=True, text=True, timeout=10)
+                    actual = subprocess.run(args, env=self.env, start_new_session=True,
+                                            capture_output=True, text=True, timeout=10)
                     self.assertEqual(actual.stdout.strip(), expected)
-                    reset = self.run_cli('reset', '-en', '-no-color', dish)
+                    reset = self.run_cli('reset', '-en', '-no-color', target)
                     self.assertEqual(reset.returncode, 0, reset.stderr)
                     self.assertNotIn(name, path.read_text())
 
@@ -308,7 +338,7 @@ class EnvironmentTests(unittest.TestCase):
                 self.assertTrue((root / '.zshrc').is_file())
                 self.assertTrue((root / '.zprofile').is_file())
                 actual = subprocess.run(['zsh', '-lic', 'printenv PUB_HOSTED_URL'], env=self.env,
-                                        capture_output=True, text=True, timeout=10)
+                                        start_new_session=True, capture_output=True, text=True, timeout=10)
                 self.assertEqual(actual.stdout.strip(), 'https://mirrors.tuna.tsinghua.edu.cn/dart-pub')
 
 

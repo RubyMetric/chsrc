@@ -2,29 +2,29 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  * ------------------------------------------------------------*/
 
-def_dish(wr_flatpak, "flatpak/flathub");
+def_target(wr_flatpak, "flatpak/flathub");
 
 void
 wr_flatpak_prepare ()
 {
-  chef_prep_this_dish (wr_flatpak, gsr);
+  recipe_prepare_this (wr_flatpak, gsr);
 
-  chef_set_recipe_created_on   (this, "2023-09-11");
-  chef_set_recipe_last_updated (this, "2025-08-09");
+  recipe_set_created_on   (this, "2023-09-11");
+  recipe_set_last_updated (this, "2025-08-09");
+  recipe_set_revision_times (this, 7);
 
-  chef_set_chefs (this, 1, "@ccmywish");
-  chef_set_sauciers (this, 1, "@jialinlvcn");
+  recipe_set_authors (this, 1, "@ccmywish");
+  recipe_set_contributors (this, 1, "@jialinlvcn");
 
-  chef_set_scope_cap (this, ProjectScope, ScopeCap_Unable);
-  chef_set_scope_cap (this, UserScope,    ScopeCap_Able_And_Implemented);
-  chef_set_scope_cap (this, SystemScope,  ScopeCap_Unable);
-  chef_set_default_scope (this, UserScope);
+  recipe_set_scope_cap (this, ProjectScope, ScopeCap_Unable);
+  recipe_set_scope_cap (this, UserScope,    ScopeCap_Able_And_Implemented);
+  recipe_set_scope_cap (this, SystemScope,  ScopeCap_Unable);
+  recipe_set_default_scope (this, UserScope);
 
-  chef_deny_english(this);
-  chef_allow_user_define(this);
+  recipe_deny_english(this);
+  recipe_allow_user_define(this);
 
-  chef_set_note (this, "对Flathub菜品进行测速的文件非常小，测速效果严重失真，若你知道可供测速的URL，欢迎参与贡献: chsrc issue",
-                       "The test file for Flathub is very small, causing inaccurate speed test results. If you know a URL suitable for speed testing, welcome to contribute: chsrc issue");
+  recipe_set_note (this, "对 Flathub 目标进行测速的文件非常小，测速效果严重失真，若你知道可供测速的URL，欢迎参与贡献: chsrc issue", "The test file for Flathub is very small, causing inaccurate speed test results. If you know a URL suitable for speed testing, welcome to contribute: chsrc issue");
 
   def_sources_begin()
   {&UpstreamProvider, "https://flathub.org/repo",                  DelegateToUpstream},
@@ -76,7 +76,7 @@ wr_flatpak_setsrc (char *option)
 
   char *repo_note = "Flathub 中部分软件由于重分发授权问题，需要从官方服务器下载，无法使用镜像站加速\n"
     "比如 NVIDIA 驱动、JetBrains 系列软件等\n"
-    "尝试运行 flatpak remote-modify flathub --url=https://flathub.org/repo";
+    "尝试执行 flatpak remote-modify flathub --url=https://flathub.org/repo";
   say (repo_note);
 
   char *cmd = xy_2strcat ("flatpak remote-modify flathub --url=", source.url);

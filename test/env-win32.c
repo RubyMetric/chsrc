@@ -5,9 +5,9 @@
 #define CHSRC_TESTING
 #include "../src/framework/base.c"
 #include "../src/framework/OS.c"
-#include "../src/framework/file-update.c"
+#include "../src/framework/OS/tx-files-update.c"
 
-#ifdef XY_Build_On_Windows
+#ifdef XY_Build_For_Windows
 static int Test_Write_Count, Test_Fail_Write = -1, Test_Broadcasts;
 static bool Test_Fail_Rollback;
 static struct { wchar_t *name; DWORD type, size; BYTE *data; } Test_Values[32];

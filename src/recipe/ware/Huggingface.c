@@ -2,28 +2,29 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  * ------------------------------------------------------------*/
 
-def_dish(wr_huggingface_cli, "huggingface-cli/huggingface/hf");
+def_target(wr_huggingface_cli, "huggingface-cli/huggingface/hf");
 
 
 
 void
 wr_huggingface_cli_prepare ()
 {
-  chef_prep_this_dish (wr_huggingface_cli, gsr);
+  recipe_prepare_this (wr_huggingface_cli, gsr);
 
-  chef_set_recipe_created_on   (this, "2026-10-26");
-  chef_set_recipe_last_updated (this, "2026-10-28");
+  recipe_set_created_on   (this, "2026-10-26");
+  recipe_set_last_updated (this, "2026-10-28");
+  recipe_set_revision_times (this, 2);
 
-  chef_set_chefs (this, 1, "@Mikachu2333");
-  chef_set_sauciers (this, 1, "@Mikachu2333");
+  recipe_set_authors (this, 1, "@Mikachu2333");
+  recipe_set_contributors (this, 1, "@Mikachu2333");
 
-  chef_set_scope_cap (this, ProjectScope, ScopeCap_Unable);
-  chef_set_scope_cap (this, UserScope,    ScopeCap_Able_And_Implemented);
-  chef_set_scope_cap (this, SystemScope,  ScopeCap_Able_And_Implemented);
-  chef_set_default_scope (this, UserScope);
+  recipe_set_scope_cap (this, ProjectScope, ScopeCap_Unable);
+  recipe_set_scope_cap (this, UserScope,    ScopeCap_Able_And_Implemented);
+  recipe_set_scope_cap (this, SystemScope,  ScopeCap_Able_And_Implemented);
+  recipe_set_default_scope (this, UserScope);
 
-  chef_deny_english(this);
-  chef_allow_user_define(this);
+  recipe_deny_english(this);
+  recipe_allow_user_define(this);
 
   def_sources_begin()
   {&UpstreamProvider, "https://huggingface.co", "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017/resolve/main/model.safetensors.index.json"}

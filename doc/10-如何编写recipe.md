@@ -40,19 +40,17 @@
 
 ## 基本概念
 
-- `dish`: 所要换源的菜品
-- `combo dish`: 一个 `dish` 包含了多个子 `dish`，比如 `Python` 包含了该语言的多个包管理器
+- `target`: 所要换源的目标
+- `combo target`: 一个 `target` 包含了多个子 `target`，比如 `Python` 包含了该语言的多个包管理器
 
-- `category`: 是 `dish category` 的简写，即 `dish` 所属的类别，可以是 **编程语言**，**操作系统**，**软件** 三类之一
+- `category`: 是 `target category` 的简写，即 `target` 所属的类别，可以是 **编程语言**，**操作系统**，**软件** 三类之一
 
     1. 在目录中，三者分别为 `lang`, `os`, `ware`
     2. 在代码中，三者前缀分别为 `pl`, `os`, `wr`
 
 - `mirror`: 是 `mirror site` 的简写，指镜像站，如清华大学开源软件镜像站
-- `source`: 该 `dish` 所能换的具体的源，由 `mirror` 提供服务，往往一个 `mirror` 会提供许多 `source`
-- `recipe`: 是为一个 `dish` 定义的具体换源方法，请参考 `src` 目录中的 `recipe` 目录
-
-- `chef DSL`：是 `chef Domain Specific Language` 的简写，这是一组以 `chef_` 开头的函数，用来定义维护者信息、可用源等元信息
+- `source`: 该 `target` 所能换的具体的源，由 `mirror` 提供服务，往往一个 `mirror` 会提供许多 `source`
+- `recipe`: 是为一个 `target` 定义的具体换源方法，请参考 `src` 目录中的 `recipe` 目录
 
 - **换源链接**: 指镜像站所提供的某一个具体的换源使用的URL
 - **测速链接**: 用来测速的URL，与 "换源链接" 不同，可分为 **精准测速** 和 **模糊测速**
@@ -60,7 +58,7 @@
     1. 在代码中，测速链接一般使用 `smURL` (即 `speed measure URL`) 或 `speed_measure_url` 来指代
     2. 在代码中，换源链接一般使用 `repoURL` (即 `repository URL`) 或直接用 `url` 来指代
 
-        - 为什么不用 `regurl`，因为使用术语 `repository` 的 dish 远多于使用术语 `registry` 的。
+        - 为什么不用 `regurl`，因为使用术语 `repository` 的 target 远多于使用术语 `registry` 的。
         - 为什么莫名其妙使用了大小写混合的API? 因为 `smurl` 和 `repourl` 的可读性太差
 
 - **镜像源**: 为了方便，**偶尔**我们将直接称`mirror`和/或`source`为**镜像源**，这只是一种方便性的称呼，可以统称二者，也可以根据上下文指代二者之一
@@ -69,7 +67,7 @@
 
 ## 编写 `recipe` 步骤
 
-1. 确定你要编写的 `dish` 的标准名称，创建 `Dish-Name.c` 文件
+1. 确定你要编写的 `target` 的标准名称，创建 `Target-Name.c` 文件
 
     大小写需严格按官方，若名称包含空格，需使用 `-` 代替空格
 
@@ -88,7 +86,7 @@
 
 6. 使用 chef DSL 定义 `_prepare()` 函数
 
-    该函数将填充 `dish` 所有的必要信息，包括维护信息、换源信息
+    该函数将填充 `target` 所有的必要信息，包括维护信息、换源信息
 
 7. [设置/修改 "换源链接" 和 "测速链接" (how?)](./11-如何设置换源链接与测速链接.md)
 
@@ -97,9 +95,9 @@
     - 通过环境变量持久化换源时，使用 `chsrc_set_env (name, value)` 写入单个变量，或用 `chsrc_set_env_block (name1, value1, ..., NULL)` 批量更新。变量值为 `NULL` 时删除该变量。
     - `chsrc_get_env (var1, ..., NULL)` 读取并显示持久化值，缺失时读取当前进程中的值。两者同时存在且不一致时会提示。
     - 仅提供手工配置指引的作用域可标记为 `ScopeCap_Able_But_Just_Docs`。
-    - 更新普通配置文件时，先在内存中解析并生成内容，再用 [事务性文件更新接口](./13-事务性文件更新.md) 批量提交。
+    - 更新普通配置文件时，先在内存中解析并生成内容，再用 [事务性文件更新接口](./13-事务性文件批量更新.md) 批量提交。
 
-9. 在 `recipe/menu.c` 中登记此 `dish`
+9. 在 `recipe/menu.c` 中登记此 `target`
 
 10. [编译、运行、测试 (how?)](./01-开发与构建.md)，若无问题可提交 Pull Request
 
@@ -117,15 +115,15 @@
 
 4. 所有修改系统状态的操作都必须经过 framework
 
-   `chsrc -dry` 依赖这一点。写 `recipe` 时（详见 [API 文档](./12-API.md)）：
+    `-dry` 依赖这一点。写 `recipe` 时（详见 [API 文档](./12-API.md)）：
 
-   - 执行命令用 `chsrc_run()`，不要直接 `system()`/`popen()`
-   - 写文件用 `chsrc_MUST_overwrite_file()`/`chsrc_MUST_append_to_file()`/`chsrc_MUST_prepend_to_file()`
-   - 备份文件用 `chsrc_backup()`
-   - 删除文件用 `chsrc_MUST_delete_file()`
-   - 创建目录用 `chsrc_MUST_ensure_dir()`
+    - 执行命令用 `chsrc_run()`，不要直接 `system()`/`popen()`
+    - 写文件用 `chsrc_MUST_overwrite_file()`/`chsrc_MUST_append_to_file()`/`chsrc_MUST_prepend_to_file()`，多文件事务更新用 `chsrc_update_files_transactionally()`
+    - 备份文件用 `chsrc_backup()`
+    - 删除文件用 `chsrc_MUST_delete_file()`
+    - 创建目录用 `chsrc_MUST_ensure_dir()`
 
-   `xy_run()` 只能用于**只读查询**（例如读取版本号、解析配置文件）。直接 `fopen()`/`remove()` 会绕过 Dry Run，导致 `chsrc -dry set` 真实修改系统。确实需要根据 Dry Run 调整提示文案时，使用 `chsrc_in_dry_run_mode()`。
+    `xy_run()`/`xy_run_get_status()` 只能用于**只读查询**（例如读取版本号、解析配置文件）。直接调用 `fopen()`/`remove()`/`xy_file_remove()` 会绕过 Dry Run，导致 `chsrc set -dry` 真实修改系统。需要根据 Dry Run 调整提示文案或跳过写后校验时，使用 `chsrc_in_dry_run_mode()`。
 
 ## 其它
 

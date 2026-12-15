@@ -2,27 +2,28 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  * ------------------------------------------------------------*/
 
-def_dish(pl_haskell, "haskell/cabal/stack/hackage");
+def_target(pl_haskell, "haskell/cabal/stack/hackage");
 
 void
 pl_haskell_prepare ()
 {
-  chef_prep_this_dish (pl_haskell, s);
+  recipe_prepare_this (pl_haskell, s);
 
-  chef_set_recipe_created_on   (this, "2023-09-10");
-  chef_set_recipe_last_updated (this, "2026-11-08");
+  recipe_set_created_on   (this, "2023-09-10");
+  recipe_set_last_updated (this, "2026-11-08");
+  recipe_set_revision_times (this, 3);
 
-  chef_set_chefs (this, 1, "@ccmywish");
-  chef_set_sauciers (this, 2, "@hezonglun", "@Mikachu2333");
+  recipe_set_authors (this, 1, "@ccmywish");
+  recipe_set_contributors (this, 2, "@hezonglun", "@Mikachu2333");
 
 
-  chef_set_scope_cap (this, ProjectScope, ScopeCap_Unknown);
-  chef_set_scope_cap (this, UserScope,    ScopeCap_Able_And_Implemented);
-  chef_set_scope_cap (this, SystemScope,  ScopeCap_Unknown);
-  chef_set_default_scope (this, UserScope);
+  recipe_set_scope_cap (this, ProjectScope, ScopeCap_Unknown);
+  recipe_set_scope_cap (this, UserScope,    ScopeCap_Able_And_Implemented);
+  recipe_set_scope_cap (this, SystemScope,  ScopeCap_Unknown);
+  recipe_set_default_scope (this, UserScope);
 
-  chef_deny_english(this);
-  chef_allow_user_define(this);
+  recipe_deny_english(this);
+  recipe_allow_user_define(this);
 
   def_sources_begin()
   {&UpstreamProvider, "https://hackage.haskell.org", DelegateToUpstream},

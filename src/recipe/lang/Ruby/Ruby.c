@@ -2,34 +2,35 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  * ------------------------------------------------------------*/
 
-static MirrorSite_t RubyChina =
+static MirrorSite RubyChina =
 {
   IS_DedicatedMirrorSite,
   "rubychina", "RubyChina", "Ruby China 社区", "https://gems.ruby-china.com/",
   {NotSkip, NA, NA, "https://gems.ruby-china.com/rubygems/gems/nokogiri-1.15.0-java.gem", ACCURATE} // 9.9 MB
 };
 
-def_dish(pl_ruby, "gem/ruby/rb/rubygem/rubygems/bundler");
+def_target(pl_ruby, "gem/ruby/rb/rubygem/rubygems/bundler");
 
 void
 pl_ruby_prepare (void)
 {
-  chef_prep_this_dish (pl_ruby, gsr);
+  recipe_prepare_this (pl_ruby, gsr);
 
-  chef_set_recipe_created_on   (this, "2023-08-29");
-  chef_set_recipe_last_updated (this, "2026-08-14");
+  recipe_set_created_on   (this, "2023-08-29");
+  recipe_set_last_updated (this, "2026-12-09");
+  recipe_set_revision_times (this, 9);
 
-  chef_set_chefs (this, 1, "@ccmywish");
-  chef_set_sauciers (this, 1, "@BingChunMoLi");
+  recipe_set_authors (this, 1, "@ccmywish");
+  recipe_set_contributors (this, 1, "@BingChunMoLi");
 
   /* 支持 bundler. 不支持 gem */
-  chef_set_scope_cap (this, ProjectScope, ScopeCap_Able_And_Implemented);
-  chef_set_scope_cap (this, UserScope,    ScopeCap_Able_And_Implemented);
-  chef_set_scope_cap (this, SystemScope,  ScopeCap_Unable);
-  chef_set_default_scope (this, UserScope);
+  recipe_set_scope_cap (this, ProjectScope, ScopeCap_Able_And_Implemented);
+  recipe_set_scope_cap (this, UserScope,    ScopeCap_Able_And_Implemented);
+  recipe_set_scope_cap (this, SystemScope,  ScopeCap_Unable);
+  recipe_set_default_scope (this, UserScope);
 
-  chef_allow_english(this);
-  chef_allow_user_define(this);
+  recipe_allow_english(this);
+  recipe_allow_user_define(this);
 
   def_sources_begin()
   {&UpstreamProvider, "https://rubygems.org/",        "https://rubygems.org/gems/nokogiri-1.15.0-java.gem"},
@@ -54,7 +55,10 @@ void
 pl_ruby_getsrc (char *option)
 {
   chsrc_run ("gem sources", RunOpt_Default);
-  chsrc_run ("bundle config get mirror.https://rubygems.org", RunOpt_Default);
+  // 当还没有换源的时候，Bundler 会输出:
+  // You have not configured a value for `mirror.https://rubygems.org`
+  // 并返回错误退出码，我们不能此时终止我们的程序
+  chsrc_run ("bundle config get mirror.https://rubygems.org", RunOpt_Dont_Abort_On_Failure);
 }
 
 bool
@@ -75,7 +79,7 @@ pl_ruby_remove_gem_source (const char *source)
 void
 pl_ruby_setsrc (char *option)
 {
-  chsrc_ensure_program ("gem");
+  chsrc_MUST_exist_program ("gem");
 
   chsrc_use_this_source (pl_ruby);
 
@@ -92,7 +96,7 @@ pl_ruby_setsrc (char *option)
   pl_ruby_remove_gem_source (this->sources[0].url);
 
 
-  chsrc_ensure_program ("bundle");
+  chsrc_MUST_exist_program ("bundle");
 
   char *where = " --global ";
   if (chsrc_in_project_scope_mode())

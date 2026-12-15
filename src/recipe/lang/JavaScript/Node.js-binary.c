@@ -2,27 +2,28 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  * ------------------------------------------------------------*/
 
-static MirrorSite_t NpmMirror =
+static MirrorSite NpmMirror =
 {
   IS_DedicatedMirrorSite,
   "npmmirror", "npmmirror", "npmmirror (阿里云赞助)", "https://npmmirror.com/",
   {SKIP, NULL, NULL, NULL, ACCURATE}
 };
 
-def_sources_only_dish(pl_nodejs_binary, "nodejs-binary");
+def_sourcesOnlyTarget(pl_nodejs_binary, "nodejs-binary");
 
 void
 pl_nodejs_binary_prepare (void)
 {
-  chef_prep_this_sources_only_dish (pl_nodejs_binary);
+  recipe_prepare_this_sourcesOnlyTarget (pl_nodejs_binary);
 
-  chef_set_recipe_created_on   (this, "2023-09-09");
-  chef_set_recipe_last_updated (this, "2026-08-12");
+  recipe_set_created_on   (this, "2023-09-09");
+  recipe_set_last_updated (this, "2026-08-12");
+  recipe_set_revision_times (this, 1);
 
-  chef_set_chefs (this, 1, "@ccmywish");
-  chef_set_sauciers (this, 0);
+  recipe_set_authors (this, 1, "@ccmywish");
+  recipe_set_contributors (this, 0);
 
-  chef_allow_user_define(this);
+  recipe_allow_user_define(this);
 
   def_sources_begin()
   {&UpstreamProvider,  "https://nodejs.org/dist/", FeedByPrepare},

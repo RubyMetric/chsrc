@@ -10,7 +10,7 @@
  *               | @NewbieXvwu
  *               |
  * Created On    : <2023-08-29>
- * Last Modified : <2026-12-05>
+ * Last Modified : <2026-12-07>
  *
  * chsrc OS operations
  * ------------------------------------------------------------*/
@@ -75,15 +75,15 @@ log_for_run_cmd_result (bool result, int exit_status, bool use_yellow_for_error)
 
   if (ENGLISH)
     {
-      run_msg  = "RUN";
+      run_msg  = "EXECUTE";
       succ_msg = YesMark " executed successfully";
       fail_msg = NoMark  " executed unsuccessfully, exit status: ";
     }
   else
     {
-      run_msg  = "运行";
-      succ_msg = YesMark " 命令执行成功";
-      fail_msg = NoMark  " 命令执行失败，退出状态: ";
+      run_msg  = "执行命令";
+      succ_msg = YesMark " 执行成功";
+      fail_msg = NoMark  " 执行失败，退出状态: ";
     }
 
   if (result)
@@ -105,7 +105,6 @@ log_for_run_cmd_result (bool result, int exit_status, bool use_yellow_for_error)
         }
     }
 }
-
 
 
 #define Quiet_When_Exist    0x00
@@ -229,17 +228,19 @@ chsrc_check_program_quietly_when_exist (char *prog_name)
 
 
 /**
- * @brief 确保程序一定存在
+ * @brief 确保某命令行程序一定存在
+ *
+ * @warning
+ *  1. 此函数具有强制性，检测不到就直接退出
+ *  2. sub target 不要使用 `chsrc_MUST_` 系列函数，防止过早退出
  *
  * @note
- *  1. 此函数具有强制性，检测不到就直接退出
- *  2. 存在时不输出检测信息，不存在时才输出检测信息
- *
+ *  1. 存在时不输出检测信息，不存在时才输出检测信息
  */
 void
-chsrc_ensure_program (char *prog_name)
+chsrc_MUST_exist_program (char *prog_name)
 {
-  bool exist = query_program_exist (cmd_to_check_program(prog_name), prog_name, Quiet_When_Exist|Noisy_When_NonExist);
+  bool exist = chsrc_check_program_quietly_when_exist (prog_name);
   if (exist)
     {
       // OK, nothing should be done
@@ -257,7 +258,7 @@ chsrc_ensure_program (char *prog_name)
 bool
 chsrc_is_root (void)
 {
-#ifdef XY_Build_On_Windows
+#ifdef XY_Build_For_Windows
   BOOL is_admin = FALSE;
   SID_IDENTIFIER_AUTHORITY nt_authority = SECURITY_NT_AUTHORITY;
   PSID admin_group = NULL;
@@ -280,40 +281,51 @@ chsrc_is_root (void)
 }
 
 
-void
-chsrc_ensure_root ()
+/* 权限不足时返回静态错误文案。Dry Run 仅提示，不查询系统权限。 */
+static char *
+chsrc_root_permission_error (void)
 {
-  char *msg = NULL;
-  if (chsrc_in_dry_run_mode())
+  if (chsrc_in_dry_run_mode ())
     {
-      msg = ENGLISH ? "Dry Run: root permission is not checked"
-                    : "Dry Run: 未检查 root 权限";
+      char *msg = xy.on_windows
+        ? (ENGLISH ? "Dry Run: Administrator permission is not checked" : "Dry Run: 未检查管理员权限")
+        : (ENGLISH ? "Dry Run: root permission is not checked" : "Dry Run: 未检查 root 权限");
       chsrc_note2 (msg);
-      return;
+      return NULL;
     }
 
-  if (chsrc_is_root ())
-    return;
-
+  if (chsrc_is_root ()) return NULL;
   if (xy.on_windows)
-    {
-      msg = ENGLISH ? "Please run the terminal as Administrator to ensure the necessary permissions"
-                    : "请以管理员身份运行终端来保证必要的权限";
-    }
-  else
-    {
-      msg = ENGLISH ? "Use sudo before the command or switch to root to ensure the necessary permissions"
-                    : "请在命令前使用 sudo 或切换为root用户来保证必要的权限";
-    }
+    return ENGLISH ? "Please run the terminal as Administrator to ensure the necessary permissions"
+                   : "请以管理员身份运行终端来保证必要的权限";
+  return ENGLISH ? "Use sudo before the command or switch to root to ensure the necessary permissions"
+                 : "请在命令前使用 sudo 或切换为root用户来保证必要的权限";
+}
+
+/**
+ * @brief 确保当前用户具有 root 权限
+ *
+ * @warning
+ *  1. 此函数具有强制性，检测不到就直接退出
+ *  2. sub target 不要使用 `chsrc_MUST_` 系列函数，防止过早退出
+ *
+ * @note
+ *  1. 身份成立时不输出检测信息，不成立时才输出检测信息
+ */
+void
+chsrc_MUST_be_root ()
+{
+  char *msg = chsrc_root_permission_error ();
+  if (!msg) return;
   chsrc_error (msg);
   exit (Exit_UserCause);
 }
 
 
-#define RunOpt_Default                0x0000  // 默认若命令运行失败，直接退出
-#define RunOpt_Dont_Notify_On_Success 0x0010  // 运行成功不提示用户，只有运行失败时才提示用户
+#define RunOpt_Default                0x0000  // 默认若命令执行失败，直接退出
+#define RunOpt_Dont_Notify_On_Success 0x0010  // 执行成功不提示用户，只有执行失败时才提示用户
 #define RunOpt_No_Last_New_Line       0x0100  // 不输出最后的空行
-#define RunOpt_Dont_Abort_On_Failure  0x1000  // 命令运行失败也不退出
+#define RunOpt_Dont_Abort_On_Failure  0x1000  // 命令执行失败也不退出
 
 static void
 chsrc_run (const char *cmd, int run_option)
@@ -323,7 +335,7 @@ chsrc_run (const char *cmd, int run_option)
       run_option |= RunOpt_Dont_Notify_On_Success|RunOpt_No_Last_New_Line;
     }
 
-  log_for_os_operation (CHINESE ? "运行" : "RUN", cmd);
+  log_for_os_operation (CHINESE ? "执行命令" : "EXECUTE", cmd);
 
   if (chsrc_in_dry_run_mode())
     {
@@ -361,7 +373,7 @@ chsrc_run (const char *cmd, int run_option)
 
 
 /**
- * @brief 以纯粹的方式直接运行命令，不做任何多余处理，
+ * @brief 以纯粹的方式直接执行命令，不做任何多余处理，
  *        命令执行前显示给用户，并保留所有输出给用户
  *
  * @return 返回命令的退出状态
@@ -369,7 +381,7 @@ chsrc_run (const char *cmd, int run_option)
 int
 chsrc_run_directly (const char *cmd)
 {
-  log_for_os_operation (CHINESE ? "运行" : "RUN", cmd);
+  log_for_os_operation (CHINESE ? "执行命令" : "EXECUTE", cmd);
 
   if (chsrc_in_dry_run_mode())
     {
@@ -380,72 +392,9 @@ chsrc_run_directly (const char *cmd)
 }
 
 
-/* 文件操作复用命令执行；下方脚本入口再复用临时文件操作。 */
+/* OS/file.c 依赖上面的 chsrc_run()，而 OS/script.c 又依赖 OS/file.c 中的 chsrc_create_temp_file() 等，因此在此处依次引入 */
 #include "OS/file.c"
-
-
-/**
- * 以 bash file.bash 的形式运行脚本内容
- */
-void
-chsrc_run_as_bash_file (const char *script_content)
-{
-  chsrc_run_as_script_file (script_content, "bash_script", ".bash", "bash \"",
-                            CHINESE ? "即将执行 Bash 脚本内容:" : "The Bash script content will be executed:");
-}
-
-
-/**
- * 以 sh file.sh 的形式运行脚本内容
- */
-void
-chsrc_run_as_sh_file (const char *script_content)
-{
-  chsrc_run_as_script_file (script_content, "sh_script", ".sh", "sh \"",
-                            CHINESE ? "即将执行 sh 脚本内容:" : "The sh script content will be executed:");
-}
-
-
-/**
- * 以 pwsh file.ps1 的形式运行脚本内容
- */
-void
-chsrc_run_as_pwsh_file (const char *script_content)
-{
-  chsrc_run_as_script_file (script_content, "pwsh_script", ".ps1", "pwsh -ExecutionPolicy Bypass -File \"",
-                            CHINESE ? "即将执行 PowerShell (v7以上) 脚本内容:" : "The PowerShell script content will be executed:");
-}
-
-
-/**
- * 以 powershell file.ps1 的形式运行脚本内容
- */
-void
-chsrc_run_as_powershellv5_file (const char *script_content)
-{
-  chsrc_run_as_script_file (script_content, "psv5_script", ".ps1", "powershell -ExecutionPolicy Bypass -File \"",
-                            CHINESE ? "即将执行 PowerShell v5 脚本内容:" : "The PowerShell v5 script content will be executed:");
-}
-
-
-/**
- * 使用 pwsh 或 旧的 powershell (v5) 运行脚本内容，优先使用 pwsh
- */
-void
-chsrc_run_as_powershell_file (const char *script_content)
-{
-  // if (chsrc_check_program_quietly_when_exist ("pwsh"))
-  if (chsrc_check_program_quietly ("pwsh"))
-    {
-      chsrc_run_as_pwsh_file (script_content);
-    }
-  else
-    {
-      chsrc_alert2 (CHINESE ? "未检测到 PowerShell 7 及以上版本，默认使用 PowerShell v5"
-                            : "PowerShell 7 or above not detected, switch to PowerShell v5");
-      chsrc_run_as_powershellv5_file (script_content);
-    }
-}
+#include "OS/script.c"
 
 
 /**
@@ -520,7 +469,7 @@ chsrc_view_env (const char *var1, ...)
   if (var1)
     {
       /**
-       * 不用 chsrc_run()，因为在Windows上，set在遇到环境变量未定义时会返回非0，导致 chsrc_run() 报告运行失败
+       * 不用 chsrc_run()，因为在Windows上，set在遇到环境变量未定义时会返回非0，导致 chsrc_run() 报告执行失败
        * 这个错误过于醒目。我们应该像在 sh 一样，默默地没有输出即可，而不是报错
        */
       // chsrc_run (cmd, RunOpt_Dont_Notify_On_Success|RunOpt_No_Last_New_Line|RunOpt_Dont_Abort_On_Failure);
@@ -544,7 +493,7 @@ chsrc_get_cpuarch ()
   char *ret;
   char *msg;
 
-#ifdef XY_Build_On_Windows
+#ifdef XY_Build_For_Windows
   SYSTEM_INFO info;
   GetNativeSystemInfo (&info);
   WORD num = info.wProcessorArchitecture;
@@ -599,7 +548,7 @@ chsrc_get_cpucore ()
 {
   int cores = 2;
 
-#ifdef XY_Build_On_Windows
+#ifdef XY_Build_For_Windows
   SYSTEM_INFO info;
   GetSystemInfo (&info);
   DWORD num = info.dwNumberOfProcessors;

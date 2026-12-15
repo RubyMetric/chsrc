@@ -2,28 +2,29 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  * ------------------------------------------------------------*/
 
-def_dish(pl_bun, "bun");
+def_target(pl_bun, "bun");
 
 void
 pl_bun_prepare (void)
 {
-  chef_prep_this_dish (pl_bun, gsr);
+  recipe_prepare_this (pl_bun, gsr);
 
-  chef_set_recipe_created_on   (this, "2024-09-29");
-  chef_set_recipe_last_updated (this, "2026-10-23");
+  recipe_set_created_on   (this, "2024-09-29");
+  recipe_set_last_updated (this, "2026-10-23");
+  recipe_set_revision_times (this, 1);
 
-  chef_set_chefs (this, 1, "@ccmywish");
-  chef_set_sauciers (this, 1, "@lontten");
+  recipe_set_authors (this, 1, "@ccmywish");
+  recipe_set_contributors (this, 1, "@lontten");
 
-  chef_set_scope_cap (this, ProjectScope, ScopeCap_Able_And_Implemented);
-  chef_set_scope_cap (this, UserScope,    ScopeCap_Able_And_Implemented);
-  chef_set_scope_cap (this, SystemScope,  ScopeCap_Unknown);
-  chef_set_default_scope (this, UserScope);
+  recipe_set_scope_cap (this, ProjectScope, ScopeCap_Able_And_Implemented);
+  recipe_set_scope_cap (this, UserScope,    ScopeCap_Able_And_Implemented);
+  recipe_set_scope_cap (this, SystemScope,  ScopeCap_Unknown);
+  recipe_set_default_scope (this, UserScope);
 
-  chef_allow_english(this);
-  chef_allow_user_define(this);
+  recipe_allow_english(this);
+  recipe_allow_user_define(this);
 
-  chef_use_other_dish_sources (this, &pl_npm_dish);
+  target_use_other_target_sources (this, &pl_npm_target);
 }
 
 /**

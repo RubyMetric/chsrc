@@ -2,7 +2,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  * ------------------------------------------------------------*/
 
-def_dish(os_arch, "arch/archlinux");
+def_target(os_arch, "arch/archlinux");
 
 #define OS_Pacman_MirrorList "/etc/pacman.d/mirrorlist"
 #define OS_Pacman_ArchLinuxCN_MirrorList "/etc/pacman.conf"
@@ -13,19 +13,20 @@ def_dish(os_arch, "arch/archlinux");
 void
 os_arch_prepare ()
 {
-  chef_prep_this_dish (os_arch, gsr);
+  recipe_prepare_this (os_arch, gsr);
 
-  chef_set_recipe_created_on   (this, "2023-09-05");
-  chef_set_recipe_last_updated (this, "2026-09-07");
+  recipe_set_created_on   (this, "2023-09-05");
+  recipe_set_last_updated (this, "2026-09-07");
+    recipe_set_revision_times (this, 7);
 
-  chef_set_chefs (this, 3, "@yayoinoyume", "@ccmywish", "@G_I_Y");
-  chef_set_sauciers (this, 2, "@happy-game", "@Young-Lord");
+  recipe_set_authors (this, 3, "@yayoinoyume", "@ccmywish", "@G_I_Y");
+  recipe_set_contributors (this, 2, "@happy-game", "@Young-Lord");
 
-  chef_set_os_scope (this);
-  chef_deny_english(this);
-  chef_deny_user_define(this);
+  recipe_set_OS_scope (this);
+  recipe_deny_english(this);
+  recipe_deny_user_define(this);
 
-  chef_set_note (this,
+  recipe_set_note (this,
     "可额外使用 chsrc set archlinuxcn 来更换 Arch Linux CN Repository 源",
     "You can additionally use chsrc set archlinuxcn to change Arch Linux CN Repository source");
 
@@ -60,7 +61,7 @@ os_arch_getsrc (char *option)
 void
 os_arch_setsrc (char *option)
 {
-  chsrc_ensure_root ();
+  chsrc_MUST_be_root ();
 
   chsrc_use_this_source (os_arch);
 
@@ -116,27 +117,28 @@ os_arch_resetsrc (char *option)
 
 
 /** ------------------------------------------------------------
- * archlinuxcn dish
+ * archlinuxcn target
  * ------------------------------------------------------------*/
 
-def_dish(os_archlinuxcn, "archlinuxcn/archcn");
+def_target(os_archlinuxcn, "archlinuxcn/archcn");
 
 void
 os_archlinuxcn_prepare ()
 {
-  chef_prep_this_dish (os_archlinuxcn, gs);
+  recipe_prepare_this (os_archlinuxcn, gs);
 
-  chef_set_recipe_created_on   (this, "2023-09-05");
-  chef_set_recipe_last_updated (this, "2025-09-12");
+  recipe_set_created_on   (this, "2023-09-05");
+  recipe_set_last_updated (this, "2025-09-12");
+    recipe_set_revision_times (this, 7);
 
-  chef_set_chefs (this, 2, "@ccmywish", "@G_I_Y");
-  chef_set_sauciers (this, 2, "@happy-game", "@Young-Lord");
+  recipe_set_authors (this, 2, "@ccmywish", "@G_I_Y");
+  recipe_set_contributors (this, 2, "@happy-game", "@Young-Lord");
 
-  chef_set_os_scope (this);
-  chef_deny_english(this);
-  chef_allow_user_define(this);
+  recipe_set_OS_scope (this);
+  recipe_deny_english(this);
+  recipe_allow_user_define(this);
 
-  chef_set_note (this,
+  recipe_set_note (this,
     "可额外使用 chsrc set arch 来更换 Arch Linux 源",
     "You can additionally use chsrc set arch to change Arch Linux source");
 
@@ -170,7 +172,7 @@ os_archlinuxcn_getsrc (char *option)
 void
 os_archlinuxcn_setsrc (char *option)
 {
-  chsrc_ensure_root ();
+  chsrc_MUST_be_root ();
 
   chsrc_use_this_source (os_archlinuxcn);
 

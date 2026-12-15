@@ -2,17 +2,15 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  * ------------------------------------------------------------*/
 
-def_dish(wr_homebrew, "brew/homebrew");
+def_target(wr_homebrew, "brew/homebrew");
 
 static void
 wr_homebrew_check_platform (void)
 {
   if (xy.on_windows)
     {
-      char *msg = ENGLISH
-        ? "Homebrew is only supported on macOS and Linux, not native Windows"
-        : "Homebrew 仅支持 macOS 与 Linux，不支持原生 Windows";
-      chsrc_error (msg);
+      chsrc_error (ENGLISH ? "Homebrew is supported on macOS and Linux only"
+                           : "Homebrew 仅支持 macOS 与 Linux");
       exit (Exit_Unsupported);
     }
 }
@@ -20,25 +18,25 @@ wr_homebrew_check_platform (void)
 void
 wr_homebrew_prepare (void)
 {
-  chef_prep_this_dish (wr_homebrew, gsr);
+  recipe_prepare_this (wr_homebrew, gsr);
 
-  chef_set_recipe_created_on   (this, "2023-09-10");
-  chef_set_recipe_last_updated (this, "2026-10-28");
+  recipe_set_created_on   (this, "2023-09-10");
+  recipe_set_last_updated (this, "2026-12-15");
+  recipe_set_revision_times (this, 4);
 
-  chef_set_chefs (this, 1, "@ccmywish");
-  chef_set_sauciers (this, 2, "@Word2VecT", "@Mikachu2333");
+  recipe_set_authors (this, 1, "@ccmywish");
+  recipe_set_contributors (this, 2, "@Word2VecT", "@Mikachu2333");
 
-  chef_set_scope_cap (this, ProjectScope, ScopeCap_Unable);
-  chef_set_scope_cap (this, UserScope,    ScopeCap_Able_And_Implemented);
-  chef_set_scope_cap (this, SystemScope,  ScopeCap_Able_And_Implemented);
-  chef_set_default_scope (this, UserScope);
+  recipe_set_scope_cap (this, ProjectScope, ScopeCap_Unable);
+  recipe_set_scope_cap (this, UserScope,    ScopeCap_Able_And_Implemented);
+  recipe_set_scope_cap (this, SystemScope,  ScopeCap_Able_And_Implemented);
+  recipe_set_default_scope (this, UserScope);
 
-  chef_allow_english (this);
-  chef_deny_user_define (this);
+  recipe_allow_english(this);
+  recipe_deny_user_define(this);
 
-  chef_set_note (this,
-    "Homebrew 仅支持 macOS 与 Linux，通过持久化环境变量实现幂等换源",
-    "Homebrew is supported on macOS and Linux only, configured idempotently via persistent environment variables");
+  recipe_set_note (this, "Homebrew 仅支持 macOS 与 Linux，换源时会更新持久化环境变量",
+                         "Homebrew on macOS and Linux uses persistent environment variables");
 
   def_sources_begin()
   {&UpstreamProvider, "https://github.com/Homebrew/brew.git",  DelegateToUpstream},
@@ -70,6 +68,17 @@ wr_homebrew_getsrc (char *option)
  * HOMEBREW_INSTALL_FROM_API 会成为默认行为，无需设置。大部分用户无需再克隆 homebrew-core 仓库，故无需设置 HOMEBREW_CORE_GIT_REMOTE 环境变量；
  * 但是为了以防万一，我们还是为用户设置该环境变量
  */
+static void
+wr_homebrew_clear_env (void)
+{
+  chsrc_set_env_block (
+    "HOMEBREW_BREW_GIT_REMOTE", NULL,
+    "HOMEBREW_CORE_GIT_REMOTE", NULL,
+    "HOMEBREW_API_DOMAIN",      NULL,
+    "HOMEBREW_BOTTLE_DOMAIN",   NULL,
+    NULL);
+}
+
 void
 wr_homebrew_setsrc (char *option)
 {
@@ -79,12 +88,7 @@ wr_homebrew_setsrc (char *option)
 
   if (source_is_upstream (&source))
     {
-      chsrc_set_env_block (
-        "HOMEBREW_BREW_GIT_REMOTE", NULL,
-        "HOMEBREW_CORE_GIT_REMOTE", NULL,
-        "HOMEBREW_API_DOMAIN",      NULL,
-        "HOMEBREW_BOTTLE_DOMAIN",   NULL,
-        NULL);
+      wr_homebrew_clear_env ();
     }
   else
     {
@@ -117,13 +121,7 @@ void
 wr_homebrew_resetsrc (char *option)
 {
   wr_homebrew_check_platform ();
-
-  chsrc_set_env_block (
-    "HOMEBREW_BREW_GIT_REMOTE", NULL,
-    "HOMEBREW_CORE_GIT_REMOTE", NULL,
-    "HOMEBREW_API_DOMAIN",      NULL,
-    "HOMEBREW_BOTTLE_DOMAIN",   NULL,
-    NULL);
+  wr_homebrew_clear_env ();
 
   chsrc_determine_chgtype (ChgType_Reset);
   chsrc_conclude (NULL);

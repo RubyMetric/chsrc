@@ -2,24 +2,25 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  * ------------------------------------------------------------*/
 
-def_dish(os_anolis, "anolis/openanolis");
+def_target(os_anolis, "anolis/openanolis");
 
 void
 os_anolis_prepare ()
 {
-  chef_prep_this_dish (os_anolis, s);
+  recipe_prepare_this (os_anolis, s);
 
-  chef_set_recipe_created_on   (this, "2023-09-24");
-  chef_set_recipe_last_updated (this, "2025-08-10");
+  recipe_set_created_on   (this, "2023-09-24");
+  recipe_set_last_updated (this, "2025-08-10");
+  recipe_set_revision_times (this, 1);
 
-  chef_set_chefs (this, 1, "@ccmywish");
-  chef_set_sauciers (this, 0);
+  recipe_set_authors (this, 1, "@ccmywish");
+  recipe_set_contributors (this, 0);
 
-  chef_set_os_scope (this);
-  chef_deny_english(this);
-  chef_allow_user_define(this);
+  recipe_set_OS_scope (this);
+  recipe_deny_english(this);
+  recipe_allow_user_define(this);
 
-  chef_set_note(this, NULL, NULL);
+  recipe_set_note(this, NULL, NULL);
 
   def_sources_begin()
   {&UpstreamProvider, "https://mirrors.openanolis.cn/anolis", DelegateToUpstream},
@@ -35,7 +36,7 @@ os_anolis_prepare ()
 void
 os_anolis_setsrc (char *option)
 {
-  chsrc_ensure_root ();
+  chsrc_MUST_be_root ();
 
   chsrc_use_this_source (os_anolis);
 

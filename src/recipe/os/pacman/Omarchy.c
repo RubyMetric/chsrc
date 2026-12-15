@@ -10,44 +10,43 @@
 #define OS_Omarchy_CN       "https://pkgs.omarchy.cn"
 
 /** ------------------------------------------------------------
- * omarchy dish (换 OPR 专属仓库)
- *
  * Omarchy 的 Arch 主仓库由 Omarchy 按通道管理：stable/rc 使用快照镜像
  * （stable-mirror/rc-mirror.omarchy.org），edge 使用滚动镜像（mirror.omarchy.org）。
- * 本 dish 只负责 [omarchy] 段 (OPR)；OPR 的官方中国镜像由阿里云 CDN 提供。
+ * 本 recipe 只负责 [omarchy] 段 (OPR)；OPR 的官方中国镜像由阿里云 CDN 提供。
  * ------------------------------------------------------------*/
 
 /* 测速链接固定用 stable 的 omarchy.db：同通道 cn/org 内容一致，三通道体积相当(约 55-61 KB)，不代表当前通道 */
-static MirrorSite_t OmarchyCN =
+static MirrorSite OmarchyCN =
 {
   IS_DedicatedMirrorSite,
   "omarchycn", "Omarchy Ali", "Omarchy 阿里云镜像源", "https://pkgs.omarchy.cn/",
   {NotSkip, NA, NA, "https://pkgs.omarchy.cn/stable/x86_64/omarchy.db", ACCURATE}
 };
 
-def_dish(os_omarchy, "omarchy");
+def_target(os_omarchy, "omarchy");
 
 void
 os_omarchy_prepare ()
 {
-  chef_prep_this_dish (os_omarchy, gsr);
+  recipe_prepare_this (os_omarchy, gsr);
 
-  chef_set_recipe_created_on   (this, "2026-09-06");
-  chef_set_recipe_last_updated (this, "2026-11-06");
+  recipe_set_created_on   (this, "2026-09-06");
+  recipe_set_last_updated (this, "2026-11-06");
+  recipe_set_revision_times (this, 4);
 
-  chef_set_chefs (this, 1, "@yayoinoyume");
-  chef_set_sauciers (this, 0);
+  recipe_set_authors (this, 1, "@yayoinoyume");
+  recipe_set_contributors (this, 0);
 
-  chef_set_os_scope (this);
-  chef_deny_english(this);
-  chef_allow_user_define(this);
+  recipe_set_OS_scope (this);
+  recipe_deny_english(this);
+  recipe_allow_user_define(this);
 
-  chef_set_note (this,
+  recipe_set_note (this,
     "仅更换 OPR 源；Arch 主仓库请勿使用 chsrc set arch。"
-    "Omarchy 4.5+ 中国区 Arch 镜像：将 /etc/omarchy/region 写为 cn，再运行 omarchy-refresh-pacman；它会覆盖本菜品设置，之后重跑 chsrc set omarchy omarchycn 即可。"
+    "Omarchy 4.5+ 中国区 Arch 镜像：将 /etc/omarchy/region 写为 cn，再执行 omarchy-refresh-pacman；它会覆盖本目标设置，之后重跑 chsrc set omarchy omarchycn 即可。"
     "不带镜像站参数执行 chsrc set omarchy 会选用阿里云中国镜像。",
     "Only switches the OPR source; do not use chsrc set arch for the Arch main repositories. "
-    "For China on Omarchy 4.5+, write cn to /etc/omarchy/region and run omarchy-refresh-pacman; it overwrites this dish's setting, so rerun chsrc set omarchy omarchycn afterward. "
+    "For China on Omarchy 4.5+, write cn to /etc/omarchy/region and run omarchy-refresh-pacman; it overwrites this recipe's setting, so rerun chsrc set omarchy omarchycn afterward. "
     "Running chsrc set omarchy without a mirror selects the Aliyun China mirror.");
 
   def_sources_begin()
@@ -80,7 +79,7 @@ os_omarchy_setsrc (char *option)
       exit (Exit_Unsupported);
     }
 
-  chsrc_ensure_root ();
+  chsrc_MUST_be_root ();
 
   chsrc_use_this_source (os_omarchy);
 

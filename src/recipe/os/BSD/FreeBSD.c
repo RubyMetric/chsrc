@@ -2,23 +2,24 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  * ------------------------------------------------------------*/
 
-def_dish(os_freebsd, "freebsd");
+def_target(os_freebsd, "freebsd");
 
 void
 os_freebsd_prepare ()
 {
-  chef_prep_this_dish (os_freebsd, s);
+  recipe_prepare_this (os_freebsd, s);
 
-  chef_set_recipe_created_on   (this, "2023-09-03");
-  chef_set_recipe_last_updated (this, "2025-08-10");
+  recipe_set_created_on   (this, "2023-09-03");
+  recipe_set_last_updated (this, "2025-08-10");
+  recipe_set_revision_times (this, 2);
 
-  chef_set_chefs (this, 2, "@ccmywish", "@G_I_Y");
-  chef_set_sauciers (this, 1, "@hezonglun");
+  recipe_set_authors (this, 2, "@ccmywish", "@G_I_Y");
+  recipe_set_contributors (this, 1, "@hezonglun");
 
-  chef_set_os_scope (this);
+  recipe_set_OS_scope (this);
 
-  chef_deny_english(this);
-  chef_deny_user_define(this);
+  recipe_deny_english(this);
+  recipe_deny_user_define(this);
 
 
   // 2023-09-24: 以下三个USTC, NJU, Netease 均维护了 freebsd-pkg freebsd-ports
@@ -43,7 +44,7 @@ void
 os_freebsd_setsrc (char *option)
 {
   // 据 @ykla，FreeBSD不自带sudo，但是我们依然要保证是root权限
-  chsrc_ensure_root ();
+  chsrc_MUST_be_root ();
 
   chsrc_use_this_source (os_freebsd);
 
@@ -71,7 +72,7 @@ os_freebsd_setsrc (char *option)
   bool git_exist = query_program_exist (xy_quiet_cmd ("git version"), "git", Noisy_When_Exist|Noisy_When_NonExist);
   if (git_exist)
     {
-      Source_t source_backup = source; // 备份当前源，后续恢复
+      Source source_backup = source; // 备份当前源，后续恢复
       if (xy_streql("nju", source.mirror->code))
         {
           source = this->sources[1]; // 使用USTC源
