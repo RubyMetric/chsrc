@@ -1,7 +1,7 @@
 /** ------------------------------------------------------------
  * SPDX-License-Identifier: GPL-3.0-or-later
  * -------------------------------------------------------------
- * Conservative shell context tracking, included by env.c.
+ * Conservative shell context tracking, included by env-var.c.
  * Never executes user configuration.
  * ------------------------------------------------------------*/
 

@@ -37,7 +37,7 @@
 #include "framework/base.c"
 #include "framework/OS.c"
 #include "framework/OS/tx-files-update.c"
-#include "framework/env.c"
+#include "framework/env-var.c"
 #include "framework/target.c"
 #include "framework/recipe.c"
 #include "framework/source.c"

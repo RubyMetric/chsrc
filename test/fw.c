@@ -15,7 +15,7 @@
 #include "../src/framework/base.c"
 #include "../src/framework/OS.c"
 #include "../src/framework/OS/tx-files-update.c"
-#include "../src/framework/env.c"
+#include "../src/framework/env-var.c"
 
 #ifndef XY_Build_For_Windows
 static char Test_Home[] = "/tmp/chsrc_fw_env_XXXXXX";

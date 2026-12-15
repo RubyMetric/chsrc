@@ -4,14 +4,14 @@
 
 **本项目在 `doc/` 中维护了详细的中文文档，遇到构建、recipe 编写、代码风格等问题时，请优先阅读对应文档，而不要凭空猜测：**
 
-| 主题                             | 文档                                          |
-| -------------------------------- | --------------------------------------------- |
-| 开发环境、构建（just/make）、Debug、测试 | `doc/01-开发与构建.md`                        |
-| 分支策略、提交与贡献流程          | `doc/02-提交与贡献.md`                        |
-| 为什么不用代码格式化工具、风格哲学 | `doc/03-为什么拒绝使用代码格式化工具.md`      |
-| 如何编写新 recipe（核心概念、步骤、准则） | `doc/10-如何编写recipe.md`                    |
-| 如何设置换源链接与测速链接        | `doc/11-如何设置换源链接与测速链接.md`        |
-| 协作者与维护者                    | `doc/50-协作者与维护者.md`                    |
+| 主题                                      | 文档                                     |
+| ----------------------------------------- | ---------------------------------------- |
+| 开发环境、构建（just/make）、Debug、测试  | `doc/01-开发与构建.md`                   |
+| 分支策略、提交与贡献流程                  | `doc/02-提交与贡献.md`                   |
+| 为什么不用代码格式化工具、风格哲学        | `doc/03-为什么拒绝使用代码格式化工具.md` |
+| 如何编写新 recipe（核心概念、步骤、准则） | `doc/10-如何编写recipe.md`               |
+| 如何设置换源链接与测速链接                | `doc/11-如何设置换源链接与测速链接.md`   |
+| 协作者与维护者                            | `doc/50-协作者与维护者.md`               |
 
 ## 快速命令
 
@@ -27,7 +27,7 @@ just test / test-cli / fastcheck
 
 - `src/chsrc-main.c` — 入口：`main()`、CLI 解析、输出显示
 - `src/framework/` — 核心骨架：`struct.h`（`Target`/`Source`/`MirrorSite`/Chef DSL 宏定义）、`base.c`（全局状态）、`source.c`（测速和选源）、`recipe.c`（Chef DSL 实现）、`helper.c`（`hp_*` 辅助函数）、`mirror.c`（通用镜像站）
-- `src/framework/env.c` 提供持久化环境变量接口。POSIX 配置和 Windows 注册表备份复用 `OS/tx-files-update.c` 的事务性文件批量更新。
+- `src/framework/env-var.c` 提供持久化环境变量接口。POSIX 配置和 Windows 注册表备份复用 `OS/tx-files-update.c` 的事务性文件批量更新。
 - `src/recipe/{lang,os,ware}/` — 按类别（`pl`/`os`/`wr`）组织的 recipe；新 recipe 须在 `src/recipe/menu.c` 中注册（`#include` + `add()`）才会出现在菜单中
 - `lib/xy.h` — 独立 C11 工具库（MIT）：字符串、系统检测、日志、数据结构、文件 I/O。约定 `return caller-free` 表示调用方必须释放返回值
 - 执行流程：`main()` → `chsrc_init_framework()` → 解析 CLI → 在 `pl`/`os`/`wr` 菜单中匹配 target → `preparefn()` → 按操作分派 `getfn`/`setfn`/`resetfn`

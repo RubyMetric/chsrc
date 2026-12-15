@@ -106,7 +106,7 @@ test_broadcast (HWND window, UINT message, WPARAM wparam, LPARAM lparam,
 #define RegQueryValueExW test_query_value
 #define RegDeleteValueW test_delete_value
 #define SendMessageTimeoutW test_broadcast
-#include "../src/framework/env.c"
+#include "../src/framework/env-var.c"
 #undef RegSetValueExW
 #undef SendMessageTimeoutW
 
