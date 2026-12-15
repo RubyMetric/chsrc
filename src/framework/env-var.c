@@ -1543,3 +1543,595 @@ env_query_persisted_posix (const char *name, bool *out_found, char **out_val, ch
 }
 
 #endif /* !XY_Build_For_Windows */
+
+
+/* Windows 字符串转换统一复用 xy.h；这里只处理 .reg 格式与注册表语义。 */
+#ifdef XY_Build_For_Windows
+
+typedef struct EnvRegSnapshot_t
+{
+  const char    *name;
+  bool           existed;
+  uint32_t       reg_type;     /* 1 = REG_SZ, 2 = REG_EXPAND_SZ 等 */
+  char          *utf8_sz_val;  /* REG_SZ / REG_EXPAND_SZ 解码文本 */
+  unsigned char *raw_bytes;    /* 原始字节快照 */
+  size_t         raw_len;
+}
+EnvRegSnapshot_t;
+
+static void
+env_append_reg_escaped_str (EnvBuf_t *b, const char *s)
+{
+  if (!s)
+    return;
+  for (size_t i = 0; '\0' != s[i]; i++)
+    {
+      if ('\\' == s[i] || '"' == s[i])
+        env_buf_append_char (b, '\\');
+      env_buf_append_char (b, s[i]);
+    }
+}
+
+/**
+ * 生成带 UTF-16LE BOM (0xFF 0xFE) 的标准 Windows Registry Editor Version 5.00 备份字节流
+ */
+static unsigned char *
+env_build_reg_backup_bytes (const char             *key_path,
+                            const EnvRegSnapshot_t *snaps,
+                            size_t                  snap_count,
+                            size_t                 *out_byte_len)
+{
+  EnvBuf_t txt;
+  env_buf_init (&txt);
+
+  env_buf_append_str (&txt, "Windows Registry Editor Version 5.00\r\n\r\n[");
+  env_buf_append_str (&txt, key_path);
+  env_buf_append_str (&txt, "]\r\n");
+
+  for (size_t i = 0; i < snap_count; i++)
+    {
+      env_buf_append_char (&txt, '"');
+      env_append_reg_escaped_str (&txt, snaps[i].name);
+      env_buf_append_str (&txt, "\"=");
+
+      if (!snaps[i].existed)
+        {
+          env_buf_append_str (&txt, "-\r\n");
+        }
+      /* 实际快照优先按原始字节导出，保留非法编码、内嵌 NUL 和换行；
+       * 只有没有字节快照的调用方才使用 .reg 字符串字面量。 */
+      else if (1 == snaps[i].reg_type && NULL != snaps[i].utf8_sz_val && !snaps[i].raw_bytes)
+        {
+          env_buf_append_char (&txt, '"');
+          env_append_reg_escaped_str (&txt, snaps[i].utf8_sz_val);
+          env_buf_append_str (&txt, "\"\r\n");
+        }
+      else
+        {
+          char hdr[32];
+          snprintf (hdr, sizeof (hdr), "hex(%x):", (unsigned int) snaps[i].reg_type);
+          env_buf_append_str (&txt, hdr);
+          for (size_t b = 0; b < snaps[i].raw_len; b++)
+            {
+              char hx[8];
+              snprintf (hx, sizeof (hx), "%s%02x", (b > 0 ? "," : ""), snaps[i].raw_bytes[b]);
+              env_buf_append_str (&txt, hx);
+            }
+          env_buf_append_str (&txt, "\r\n");
+        }
+    }
+
+  env_buf_append_str (&txt, "\r\n");
+
+  wchar_t *u16 = xy_utf8_to_wstr (txt.data);
+  env_buf_free (&txt);
+  if (!u16) { *out_byte_len = 0; return NULL; }
+  size_t u16_len = wcslen (u16);
+
+  size_t         total_bytes = 2 + u16_len * 2;
+  unsigned char *bytes       = xy_malloc0 (total_bytes + 2);
+
+  /* UTF-16LE BOM */
+  bytes[0] = 0xFF;
+  bytes[1] = 0xFE;
+
+  for (size_t i = 0; i < u16_len; i++)
+    {
+      bytes[2 + i * 2]     = (unsigned char) (u16[i] & 0xFF);
+      bytes[2 + i * 2 + 1] = (unsigned char) ((u16[i] >> 8) & 0xFF);
+    }
+
+  free (u16);
+  *out_byte_len = total_bytes;
+  return bytes;
+}
+
+
+/* ============================================================
+ * Windows 注册表后端（Reg*W + .reg 备份与失败自动回滚 + WM_SETTINGCHANGE）
+ * ============================================================ */
+
+#define ENV_WIN_HKCU_SUBKEY   L"Environment"
+#define ENV_WIN_HKLM_SUBKEY   L"SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Environment"
+#define ENV_WIN_HKCU_REGPATH  "HKEY_CURRENT_USER\\Environment"
+#define ENV_WIN_HKLM_REGPATH  "HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Environment"
+
+static unsigned int Env_Win_Backup_Seq       = 0;
+static char        *Env_Win_Backup_Dir       = NULL;  /* 保留备份供用户恢复 */
+
+static void
+env_free_reg_snapshots (EnvRegSnapshot_t *snaps, size_t count)
+{
+  if (!snaps)
+    return;
+  for (size_t i = 0; i < count; i++)
+    {
+      if (snaps[i].utf8_sz_val) free (snaps[i].utf8_sz_val);
+      if (snaps[i].raw_bytes)   free (snaps[i].raw_bytes);
+    }
+  free (snaps);
+}
+
+static EnvOp_t
+env_read_win_snapshot_one (HKEY hkey, const char *name, EnvRegSnapshot_t *snap, char **out_err)
+{
+  snap->name        = name;
+  snap->existed     = false;
+  snap->reg_type    = 0;
+  snap->utf8_sz_val = NULL;
+  snap->raw_bytes   = NULL;
+  snap->raw_len     = 0;
+
+  if (!hkey)
+    return Env_OK;
+
+  wchar_t *wname = xy_utf8_to_wstr (name);
+  if (!wname)
+    {
+      if (out_err) *out_err = xy_strdup (ENGLISH ? "Unable to encode Registry value name"
+                                               : "无法转换注册表变量名");
+      return Env_TargetUnwritable;
+    }
+
+  DWORD reg_type = 0;
+  DWORD cb_data  = 0;
+  LONG  st       = RegQueryValueExW (hkey, (LPCWSTR) wname, NULL, &reg_type, NULL, &cb_data);
+
+  if (ERROR_FILE_NOT_FOUND == st)
+    {
+      free (wname);
+      return Env_OK;
+    }
+  if (ERROR_SUCCESS != st)
+    {
+      free (wname);
+      char *code_str = xy_int2str ((int) st);
+      if (out_err)
+        {
+          *out_err = ENGLISH
+            ? xy_strcat (4, "Failed to query Windows Registry value `", name, "` (error ", code_str)
+            : xy_strcat (4, "读取 Windows 注册表变量 `", name, "` 失败，错误码: ", code_str);
+        }
+      free (code_str);
+      return Env_TargetUnwritable;
+    }
+
+  unsigned char *raw = xy_malloc0 ((size_t) cb_data + sizeof (WCHAR));
+  DWORD cb_read = cb_data;
+  st = RegQueryValueExW (hkey, (LPCWSTR) wname, NULL, &reg_type, (LPBYTE) raw, &cb_read);
+  free (wname);
+
+  if (ERROR_SUCCESS != st)
+    {
+      free (raw);
+      char *code_str = xy_int2str ((int) st);
+      if (out_err)
+        {
+          *out_err = ENGLISH
+            ? xy_strcat (4, "Failed to read Windows Registry value `", name, "` (error ", code_str)
+            : xy_strcat (4, "读取 Windows 注册表变量 `", name, "` 内容失败，错误码: ", code_str);
+        }
+      free (code_str);
+      return Env_TargetUnwritable;
+    }
+
+  snap->existed   = true;
+  snap->reg_type  = (uint32_t) reg_type;
+  snap->raw_bytes = raw;
+  snap->raw_len   = (size_t) cb_read;
+
+  if ((REG_SZ == reg_type || REG_EXPAND_SZ == reg_type) && 0 == cb_read % sizeof (WCHAR))
+    {
+      /* RegQueryValueExW 的字符串可能未以 NUL 结尾；raw 已额外分配一个
+       * WCHAR。只接受单个字符串，异常内容保留原始字节供备份恢复。 */
+      const wchar_t *wide = (const wchar_t *) raw;
+      size_t units = cb_read / sizeof (WCHAR);
+      size_t len = wcslen (wide);
+      while (len < units && 0 == wide[len]) len++;
+      if (len == units) snap->utf8_sz_val = xy_wstr_to_utf8 (wide);
+    }
+
+  return Env_OK;
+}
+
+/**
+ * 将本批变量的原有值连同本次新增变量的删除标记 ("NAME"=-) 导出到 %TEMP%\chsrc-<随机名>\env-hkcu|hklm-<seq>.reg
+ */
+static bool
+env_write_win_reg_backup (bool                    is_system,
+                          const EnvRegSnapshot_t *snaps,
+                          size_t                  snap_count,
+                          char                  **out_reg_utf8_path,
+                          char                  **out_err)
+{
+  *out_reg_utf8_path = NULL;
+
+  /* 每批保存本批修改前的值；组合操作按序号倒序恢复，后续新增变量也有删除标记。 */
+  if (NULL == Env_Win_Backup_Dir)
+    {
+      Env_Win_Backup_Dir = chsrc_create_temp_dir ("chsrc", out_err);
+      if (NULL == Env_Win_Backup_Dir)
+        return false;
+    }
+
+  Env_Win_Backup_Seq++;
+  char file_name[64];
+  snprintf (file_name, sizeof (file_name), "env-%s-%u.reg",
+            is_system ? "hklm" : "hkcu", Env_Win_Backup_Seq);
+
+  char *reg_utf8 = xy_path_join (Env_Win_Backup_Dir, file_name);
+  size_t reg_byte_len = 0;
+  unsigned char *reg_bytes = env_build_reg_backup_bytes (
+    is_system ? ENV_WIN_HKLM_REGPATH : ENV_WIN_HKCU_REGPATH,
+    snaps, snap_count, &reg_byte_len);
+  if (!reg_bytes)
+    {
+      if (out_err) *out_err = xy_strdup (ENGLISH ? "Unable to encode Registry backup"
+                                               : "无法编码注册表备份");
+      free (reg_utf8);
+      return false;
+    }
+
+  /* 二进制备份也使用统一暂存、刷盘和提交逻辑。此目录由本进程独占创建，
+   * 目标必须是新文件；写入失败不开始修改注册表。 */
+  FileUpdate_Plan_t op = {
+    .display_path = reg_utf8, .norm_path = reg_utf8,
+    .new_content = (char *) reg_bytes, .new_len = reg_byte_len
+  };
+  TxFilesUpdate_Result_t result = chsrc_update_files_transactionally (&op, 1, out_err);
+  free (reg_bytes);
+  if (TxFilesUpdate_OK != result)
+    {
+      free (reg_utf8);
+      return false;
+    }
+
+  char *bk_msg = ENGLISH
+    ? xy_2strcat ("Backed up Windows Registry environment to: ", reg_utf8)
+    : xy_2strcat ("已备份 Windows 注册表环境变量至: ", reg_utf8);
+  chsrc_log2 (bk_msg);
+  free (bk_msg);
+
+  *out_reg_utf8_path = reg_utf8;
+  return true;
+}
+
+static bool
+env_rollback_win_registry (HKEY hkey_write, const EnvRegSnapshot_t *snaps, size_t count)
+{
+  bool ok = true;
+  for (size_t i = 0; i < count; i++)
+    {
+      wchar_t *wname = xy_utf8_to_wstr (snaps[i].name);
+      if (!wname) { ok = false; continue; }
+
+      LONG st;
+      if (!snaps[i].existed)
+        {
+          st = RegDeleteValueW (hkey_write, (LPCWSTR) wname);
+          if (ERROR_FILE_NOT_FOUND == st) st = ERROR_SUCCESS;
+        }
+      else
+        {
+          st = RegSetValueExW (hkey_write, (LPCWSTR) wname, 0,
+                          (DWORD) snaps[i].reg_type,
+                          (const BYTE *) snaps[i].raw_bytes,
+                          (DWORD) snaps[i].raw_len);
+        }
+      free (wname);
+      if (ERROR_SUCCESS != st) ok = false;
+    }
+  return ok;
+}
+
+static EnvOp_t
+env_apply_windows (const EnvKV_t *kvs, size_t kv_count, char **out_err)
+{
+  bool is_system = chsrc_in_system_scope_mode ();
+
+  for (size_t k = 0; k < kv_count; k++)
+    {
+      wchar_t *wide = kvs[k].value ? xy_utf8_to_wstr (kvs[k].value) : NULL;
+      bool valid_encoding = !kvs[k].value || wide;
+      free (wide);
+      if (!valid_encoding || !env_validate_value (kvs[k].value, EnvDialect_WinRegistry, NULL))
+        {
+          if (out_err)
+            {
+              *out_err = ENGLISH
+                ? xy_strcat (3, "Value for `", kvs[k].name,
+                             "` contains invalid UTF-8, control characters or newlines for Windows Registry")
+                : xy_strcat (3, "变量 `", kvs[k].name,
+                             "` 的值含有非法 UTF-8、换行或控制字符，无法写入 Windows 注册表");
+            }
+          return Env_BadValue;
+        }
+    }
+
+  HKEY    root_key = is_system ? HKEY_LOCAL_MACHINE : HKEY_CURRENT_USER;
+  LPCWSTR sub_key  = is_system ? ENV_WIN_HKLM_SUBKEY : ENV_WIN_HKCU_SUBKEY;
+
+  HKEY hkey_read = NULL;
+  LONG st = RegOpenKeyExW (root_key, sub_key, 0, KEY_QUERY_VALUE, &hkey_read);
+  if (ERROR_FILE_NOT_FOUND == st)
+    {
+      hkey_read = NULL;
+    }
+  else if (ERROR_ACCESS_DENIED == st)
+    {
+      if (out_err)
+        {
+          *out_err = ENGLISH
+            ? xy_strdup ("Access denied when opening Windows Registry Environment key")
+            : xy_strdup ("打开 Windows 注册表环境变量键时权限不足");
+        }
+      return Env_NoPermission;
+    }
+  else if (ERROR_SUCCESS != st)
+    {
+      char *code_s = xy_int2str ((int) st);
+      if (out_err)
+        {
+          *out_err = ENGLISH
+            ? xy_2strcat ("Failed to open Windows Registry Environment key, error: ", code_s)
+            : xy_2strcat ("打开 Windows 注册表环境变量键失败，错误码: ", code_s);
+        }
+      free (code_s);
+      return Env_TargetUnwritable;
+    }
+
+  EnvRegSnapshot_t *snaps = xy_malloc0 (kv_count * sizeof (EnvRegSnapshot_t));
+  for (size_t k = 0; k < kv_count; k++)
+    {
+      EnvOp_t qrc = env_read_win_snapshot_one (hkey_read, kvs[k].name, &snaps[k], out_err);
+      if (Env_OK != qrc)
+        {
+          if (hkey_read) RegCloseKey (hkey_read);
+          env_free_reg_snapshots (snaps, k);
+          return qrc;
+        }
+    }
+
+  /* 幂等判定：检查是否所有目标变量在注册表中已完全一致 */
+  bool any_changed = false;
+  for (size_t k = 0; k < kv_count; k++)
+    {
+      if (NULL == kvs[k].value)
+        {
+          if (snaps[k].existed)
+            {
+              any_changed = true;
+              break;
+            }
+        }
+      else
+        {
+          if (   !snaps[k].existed
+              || REG_SZ != snaps[k].reg_type
+              || NULL == snaps[k].utf8_sz_val
+              || !xy_streql (snaps[k].utf8_sz_val, kvs[k].value))
+            {
+              any_changed = true;
+              break;
+            }
+        }
+    }
+
+  if (!any_changed)
+    {
+      if (hkey_read) RegCloseKey (hkey_read);
+      env_free_reg_snapshots (snaps, kv_count);
+      return Env_Unchanged;
+    }
+
+  const char *reg_disp = is_system ? ENV_WIN_HKLM_REGPATH : ENV_WIN_HKCU_REGPATH;
+  const char *reg_op = CHINESE ? "更新注册表" : "UPDATE REGISTRY";
+
+  /* Dry-run 模式不创建 .reg 文件、不修改注册表、不发送广播 */
+  if (chsrc_in_dry_run_mode ())
+    {
+      if (hkey_read) RegCloseKey (hkey_read);
+      env_free_reg_snapshots (snaps, kv_count);
+      log_for_os_operation (reg_op, reg_disp);
+      return Env_OK;
+    }
+
+  char *backup_path = NULL;
+  if (!env_write_win_reg_backup (is_system, snaps, kv_count, &backup_path, out_err))
+    {
+      if (hkey_read) RegCloseKey (hkey_read);
+      env_free_reg_snapshots (snaps, kv_count);
+      return Env_TargetUnwritable;
+    }
+
+  if (hkey_read)
+    {
+      RegCloseKey (hkey_read);
+      hkey_read = NULL;
+    }
+
+  HKEY  hkey_write = NULL;
+  DWORD disp       = 0;
+  st = RegCreateKeyExW (root_key, sub_key, 0, NULL, REG_OPTION_NON_VOLATILE,
+                        KEY_QUERY_VALUE | KEY_SET_VALUE, NULL, &hkey_write, &disp);
+  if (ERROR_ACCESS_DENIED == st)
+    {
+      if (backup_path) free (backup_path);
+      env_free_reg_snapshots (snaps, kv_count);
+      if (out_err)
+        {
+          *out_err = ENGLISH
+            ? xy_strdup ("Access denied when opening Windows Registry Environment key for writing")
+            : xy_strdup ("以写入权限打开 Windows 注册表环境变量键被拒绝");
+        }
+      return Env_NoPermission;
+    }
+  if (ERROR_SUCCESS != st)
+    {
+      char *code_s = xy_int2str ((int) st);
+      if (out_err)
+        {
+          *out_err = ENGLISH
+            ? xy_2strcat ("Failed to open Windows Registry Environment key for writing, error: ", code_s)
+            : xy_2strcat ("打开 Windows 注册表写入句柄失败，错误码: ", code_s);
+        }
+      free (code_s);
+      if (backup_path) free (backup_path);
+      env_free_reg_snapshots (snaps, kv_count);
+      return Env_TargetUnwritable;
+    }
+
+  for (size_t k = 0; k < kv_count; k++)
+    {
+      wchar_t *wname = xy_utf8_to_wstr (kvs[k].name);
+      LONG op_st = ERROR_SUCCESS;
+      if (!wname)
+        op_st = ERROR_NOT_ENOUGH_MEMORY;
+      else if (NULL == kvs[k].value)
+        {
+          op_st = RegDeleteValueW (hkey_write, (LPCWSTR) wname);
+          if (ERROR_FILE_NOT_FOUND == op_st)
+            op_st = ERROR_SUCCESS;
+        }
+      else
+        {
+          wchar_t *wval = xy_utf8_to_wstr (kvs[k].value);
+          if (!wval)
+            op_st = ERROR_NOT_ENOUGH_MEMORY;
+          else
+            {
+              DWORD cb = (DWORD) ((wcslen (wval) + 1) * sizeof (WCHAR));
+              op_st = RegSetValueExW (hkey_write, wname, 0, REG_SZ, (const BYTE *) wval, cb);
+              free (wval);
+            }
+        }
+      free (wname);
+
+      if (ERROR_SUCCESS != op_st)
+        {
+          /* 立即回滚已修改的前序键值 */
+          bool restored = env_rollback_win_registry (hkey_write, snaps, k);
+          RegCloseKey (hkey_write);
+
+          char *code_s  = xy_int2str ((int) op_st);
+          const char *b = backup_path;
+          if (out_err)
+            {
+              *out_err = ENGLISH
+                ? xy_strcat (6, "Failed to update Registry value `", kvs[k].name,
+                             "` (error ", code_s,
+                             restored ? "); rolled back previous changes. Backup saved at: "
+                                      : "); rollback incomplete. Recover using: ", b)
+                : xy_strcat (6, "更新注册表变量 `", kvs[k].name,
+                             "` 失败（错误码 ", code_s,
+                             restored ? "），已自动回滚前序修改。原始备份位于: "
+                                      : "），回滚未完成，请使用备份恢复: ", b);
+            }
+          free (code_s);
+          if (backup_path) free (backup_path);
+          env_free_reg_snapshots (snaps, kv_count);
+          return Env_TargetUnwritable;
+        }
+    }
+
+  RegCloseKey (hkey_write);
+  if (backup_path) free (backup_path);
+  env_free_reg_snapshots (snaps, kv_count);
+
+  log_for_os_operation (reg_op, reg_disp);
+
+  /* 广播 WM_SETTINGCHANGE，通知 Explorer 与现代终端刷新环境块（超时或失败静默忽略） */
+  DWORD_PTR bc_res = 0;
+  SendMessageTimeoutW (HWND_BROADCAST, WM_SETTINGCHANGE, 0,
+                       (LPARAM) L"Environment", SMTO_ABORTIFHUNG,
+                       1500, &bc_res);
+
+  return Env_OK;
+}
+
+static EnvOp_t
+env_query_persisted_windows (const char *name, bool *out_found, char **out_val, char **out_err)
+{
+  *out_found = false;
+  *out_val   = NULL;
+
+  bool    is_system = chsrc_in_system_scope_mode ();
+  HKEY    root_key  = is_system ? HKEY_LOCAL_MACHINE : HKEY_CURRENT_USER;
+  LPCWSTR sub_key   = is_system ? ENV_WIN_HKLM_SUBKEY : ENV_WIN_HKCU_SUBKEY;
+
+  HKEY hkey = NULL;
+  LONG st   = RegOpenKeyExW (root_key, sub_key, 0, KEY_QUERY_VALUE, &hkey);
+  if (ERROR_FILE_NOT_FOUND == st)
+    return Env_OK;
+  if (ERROR_ACCESS_DENIED == st)
+    {
+      if (out_err)
+        {
+          *out_err = ENGLISH
+            ? xy_strdup ("Access denied when reading Windows Registry Environment key")
+            : xy_strdup ("读取 Windows 注册表环境变量键权限不足");
+        }
+      return Env_NoPermission;
+    }
+  if (ERROR_SUCCESS != st)
+    {
+      char *code_s = xy_int2str ((int) st);
+      if (out_err)
+        {
+          *out_err = ENGLISH
+            ? xy_2strcat ("Failed to open Windows Registry Environment key, error: ", code_s)
+            : xy_2strcat ("打开 Windows 注册表环境变量键失败，错误码: ", code_s);
+        }
+      free (code_s);
+      return Env_TargetUnwritable;
+    }
+
+  EnvRegSnapshot_t snap;
+  EnvOp_t qrc = env_read_win_snapshot_one (hkey, name, &snap, out_err);
+  RegCloseKey (hkey);
+  if (Env_OK != qrc)
+    return qrc;
+
+  if (!snap.existed)
+    return Env_OK;
+
+  if ((REG_SZ != snap.reg_type && REG_EXPAND_SZ != snap.reg_type) || !snap.utf8_sz_val)
+    {
+      if (snap.raw_bytes) free (snap.raw_bytes);
+      if (snap.utf8_sz_val) free (snap.utf8_sz_val);
+      if (out_err)
+        {
+          *out_err = ENGLISH
+            ? xy_strcat (3, "Windows Registry value `", name, "` has unsupported type or invalid string encoding")
+            : xy_strcat (3, "Windows 注册表变量 `", name, "` 的类型或字符串编码无效，无法作为镜像地址解析");
+        }
+      return Env_AmbiguousTarget;
+    }
+
+  *out_found = true;
+  *out_val   = snap.utf8_sz_val;
+  if (snap.raw_bytes) free (snap.raw_bytes);
+  return Env_OK;
+}
+
+#endif /* XY_Build_For_Windows */
