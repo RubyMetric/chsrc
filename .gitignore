@@ -46,6 +46,7 @@ chsrc-ci-release
 ##############################
 xy
 fw
+tx-files-update-test
 README.md.bak*
 *.tmp
 chsrc_tmp_test.txt
