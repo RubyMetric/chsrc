@@ -760,3 +760,159 @@ env_format_canonical_line (const char *name, const char *value, EnvDialect_t dia
       return NULL;
     }
 }
+
+
+/* ============================================================
+ * 文件读写与内容转换
+ * ============================================================ */
+
+#include "env-shell.c"
+
+/**
+ * 在内存中对单个配置文件内容应用 kvs 修改：
+ * - 第 1 处安全匹配原位替换为标准格式；
+ * - 同文件后续重复安全匹配行剔除；
+ * - value == NULL 删除所有安全匹配行；
+ * - 仅在生效的配置文件中追加缺失的变量，旧配置只同步已有定义；
+ * - 遇到复杂动态行立即返回 Env_AmbiguousTarget 并携带精确文件路径与行号。
+ */
+static EnvOp_t
+env_transform_content (const char   *old_content,
+                       size_t        old_len,
+                       EnvDialect_t  dialect,
+                       const EnvKV_t *kvs,
+                       size_t        kv_count,
+                       const char   *display_path,
+                       char        **out_new_content,
+                       size_t       *out_new_len,
+                       bool          append_missing,
+                       char        **out_err)
+{
+  *out_new_content = NULL;
+  *out_new_len     = 0;
+
+  bool *seen = xy_malloc0 (kv_count > 0 ? kv_count * sizeof (bool) : 1);
+  EnvBuf_t out;
+  env_buf_init (&out);
+
+  size_t pos    = 0;
+  size_t lineno = 0;
+  EnvShellContext_t context = {0};
+
+  while (pos < old_len)
+    {
+      lineno++;
+      const char *nl = memchr (old_content + pos, '\n', old_len - pos);
+      size_t raw_len = nl ? (size_t) (nl - (old_content + pos) + 1) : (old_len - pos);
+      const char *raw_line = old_content + pos;
+
+      size_t body_len = raw_len;
+      const char *eol = "\n";
+      size_t eol_len  = 1;
+
+      if (body_len > 0 && '\n' == raw_line[body_len - 1])
+        {
+          body_len--;
+          if (body_len > 0 && '\r' == raw_line[body_len - 1])
+            {
+              body_len--;
+              eol     = "\r\n";
+              eol_len = 2;
+            }
+        }
+
+      bool top_level = env_shell_scan_line (&context, raw_line, body_len, dialect);
+      int matched_idx = -1;
+      for (size_t k = 0; k < kv_count; k++)
+        {
+          EnvLineMatch_t m = env_classify_line (raw_line, body_len, kvs[k].name, dialect, NULL);
+          if (!top_level && env_shell_mentions_name (raw_line, body_len, kvs[k].name))
+            {
+              free (seen);
+              env_buf_free (&out);
+              return env_shell_context_error (display_path, lineno, out_err);
+            }
+          if (EnvLine_ComplexMatch == m)
+            {
+              char *line_str = xy_int2str ((int) lineno);
+              if (out_err)
+                {
+                  *out_err = ENGLISH
+                    ? xy_strcat (7, "Complex or dynamic syntax for `", kvs[k].name,
+                                 "` in ", display_path, ":", line_str,
+                                 "; refusing automatic modification to protect your configuration. Please edit it manually.")
+                    : xy_strcat (7, "配置文件 ", display_path, ":", line_str,
+                                 " 处的变量 `", kvs[k].name,
+                                 "` 含有动态展开或复杂语法，为保护您的配置已拒绝自动修改，请手工编辑");
+                }
+              free (line_str);
+              free (seen);
+              env_buf_free (&out);
+              return Env_AmbiguousTarget;
+            }
+          if (EnvLine_SafeMatch == m && matched_idx < 0)
+            {
+              matched_idx = (int) k;
+            }
+        }
+
+      if (matched_idx < 0)
+        {
+          /* 无关行（含注释、历史 # ------ chsrc BLOCK 注释等）原样保留 */
+          env_buf_append_mem (&out, raw_line, raw_len);
+        }
+      else
+        {
+          size_t k = (size_t) matched_idx;
+          if (NULL == kvs[k].value)
+            {
+              /* 删除该行 */
+              xy_noop ();
+            }
+          else if (!seen[k])
+            {
+              seen[k] = true;
+              char *canon = env_format_canonical_line (kvs[k].name, kvs[k].value, dialect);
+              env_buf_append_str (&out, canon);
+              env_buf_append_mem (&out, eol, eol_len);
+              free (canon);
+            }
+          else
+            {
+              /* 同文件后续重复定义直接折叠剔除 */
+              xy_noop ();
+            }
+        }
+
+      pos += raw_len;
+    }
+
+  if (EnvDialect_EtcEnv != dialect && !env_shell_at_top_level (&context))
+    {
+      free (seen);
+      env_buf_free (&out);
+      return env_shell_context_error (display_path, lineno, out_err);
+    }
+
+  /* 追加文件中尚未出现且非删除的变量 */
+  for (size_t k = 0; k < kv_count; k++)
+    {
+      if (append_missing && NULL != kvs[k].value && !seen[k])
+        {
+          if (out.len > 0 && '\n' != out.data[out.len - 1])
+            {
+              env_buf_append_char (&out, '\n');
+            }
+          char *canon = env_format_canonical_line (kvs[k].name, kvs[k].value, dialect);
+          env_buf_append_str (&out, canon);
+          env_buf_append_char (&out, '\n');
+          free (canon);
+        }
+    }
+
+  free (seen);
+
+  *out_new_len     = out.len;
+  *out_new_content = env_buf_take (&out);
+  return Env_OK;
+}
