@@ -2135,3 +2135,480 @@ env_query_persisted_windows (const char *name, bool *out_found, char **out_val, 
 }
 
 #endif /* XY_Build_For_Windows */
+
+
+/* ============================================================
+ * 跨平台统一内部入口（供公开 API 与 test/fw.c 共用）
+ * ============================================================ */
+
+/**
+ * @brief 持久化写入引擎的内部入口，供公开 API 与 `test/fw.c` 单元测试共用
+ *
+ * @details 与 `chsrc_set_env()` / `chsrc_set_env_block()` 的区别仅在于错误处理策略：
+ *          本函数返回完整的 `EnvOp_t` 状态和错误文案，
+ *          以便单元测试覆盖全部失败分支（公开 API 依赖它"遇错即退出"的行为）
+ *
+ * @param  raw_kvs   (name, value) 数组；`value == NULL` 表示删除
+ * @param  raw_count 数组元素个数。为 0 或 `raw_kvs == NULL` 时直接返回 `Env_Unchanged`
+ * @param  out_shell [out] 实际使用的 POSIX shell，仅 UserScope 且 shell 被成功识别时赋值；
+ *                   SystemScope、失败路径以及 Windows 构建下保持 `PosixShell_Unknown`。
+ *                   可为 `NULL`。调用方需在返回 `Env_OK` 后把它交给重启提示逻辑
+ * @param  out_err   [out] 失败原因文案，**caller-free**；仅在非 `Env_OK`/`Env_Unchanged`
+ *                   时被赋值，成功时为 `NULL`。可为 `NULL`
+ *
+ * @return 完整的 `EnvOp_t`，包括 `Env_NoPermission` 这类公开 API 会转成退出的状态
+ *
+ * @note 入参数组与其中的字符串由调用方持有；本函数内部只做同名去重
+ *       （后者覆盖前者的值，位置保持首次出现），不产生所有权转移
+ */
+static EnvOp_t
+env_apply_kvs (const EnvKV_t *raw_kvs, size_t raw_count,
+               PosixShell_t *out_shell, char **out_err)
+{
+  if (out_err)   *out_err   = NULL;
+  if (out_shell) *out_shell = PosixShell_Unknown;
+
+  if (chsrc_in_project_scope_mode ())
+    {
+      if (out_err)
+        {
+          *out_err = ENGLISH
+            ? xy_strdup ("Project scope is not supported for environment variable recipes")
+            : xy_strdup ("环境变量换源不支持项目级作用域 (ProjectScope)");
+        }
+      return Env_ScopeUnsupported;
+    }
+
+  if (0 == raw_count || NULL == raw_kvs)
+    return Env_Unchanged;
+
+  if (chsrc_in_system_scope_mode () && !Env_Test_Etc_Env_Path)
+    {
+      char *msg = chsrc_root_permission_error ();
+      if (msg)
+        {
+          if (out_err) *out_err = xy_strdup (msg);
+          return Env_NoPermission;
+        }
+    }
+
+  /* 1. 校验所有变量名 */
+  for (size_t i = 0; i < raw_count; i++)
+    {
+      if (!env_validate_name (raw_kvs[i].name))
+        {
+          const char *bad = raw_kvs[i].name ? raw_kvs[i].name : "(null)";
+          if (out_err)
+            {
+              *out_err = ENGLISH
+                ? xy_strcat (3, "Invalid environment variable name: `", bad, "`")
+                : xy_strcat (3, "非法的环境变量名: `", bad, "`");
+            }
+          return Env_BadName;
+        }
+    }
+
+  /* 2. 去重：同名变量保留最后一次指定的值，保持首次出现的顺序 */
+  EnvKV_t *kvs      = xy_malloc0 (raw_count * sizeof (EnvKV_t));
+  size_t   kv_count = 0;
+
+  for (size_t i = 0; i < raw_count; i++)
+    {
+      bool updated = false;
+      for (size_t j = 0; j < kv_count; j++)
+        {
+          if (
+#ifdef XY_Build_For_Windows
+              xy_streql_ci (kvs[j].name, raw_kvs[i].name)
+#else
+              xy_streql (kvs[j].name, raw_kvs[i].name)
+#endif
+             )
+            {
+              kvs[j].value = raw_kvs[i].value;
+              updated      = true;
+              break;
+            }
+        }
+      if (!updated)
+        {
+          kvs[kv_count++] = raw_kvs[i];
+        }
+    }
+
+#ifdef XY_Build_For_Windows
+  EnvOp_t rc = env_apply_windows (kvs, kv_count, out_err);
+#else
+  EnvOp_t rc = env_apply_posix (kvs, kv_count, out_shell, out_err);
+#endif
+  free (kvs);
+  return rc;
+}
+
+/**
+ * @brief 查询单个变量持久化值的内部入口，供 `chsrc_get_env()` 与单元测试共用
+ *
+ * @param  name    变量名，必须匹配 `^[A-Za-z_][A-Za-z0-9_]*$`
+ * @param  out_found [out] 是否在持久化目标中找到该变量；未找到时 `*out_val` 保持 `NULL`。可为 `NULL`
+ * @param  out_val [out] 解析出的值，**caller-free**。值为空串时返回的也是空串而非 `NULL`。可为 `NULL`
+ * @param  out_err [out] 失败原因文案，**caller-free**；仅在非 `Env_OK` 时被赋值。可为 `NULL`
+ *
+ * @return 完整 `EnvOp_t`，不打印、不退出
+ * @retval Env_OK               查询完成（`*out_found` 区分"已设置"与"未设置"）
+ * @retval Env_AmbiguousTarget  无法唯一定位：shell 未识别、多文件值冲突、行含复杂语法或注册表非字符串类型
+ * @retval Env_TargetUnwritable 目标文件无法读取
+ * @retval Env_NoPermission     注册表键读取权限不足
+ * @retval Env_BadName          变量名非法
+ * @retval Env_ScopeUnsupported 当前为 `ProjectScope`
+ *
+ * @note 同一文件内多次安全赋值时以**最后一次**为准，与 shell 顺序执行语义一致
+ */
+static EnvOp_t
+env_query_persisted (const char *name, bool *out_found, char **out_val, char **out_err)
+{
+  if (out_err)   *out_err   = NULL;
+  if (out_found) *out_found = false;
+  if (out_val)   *out_val   = NULL;
+
+  if (chsrc_in_project_scope_mode ())
+    {
+      if (out_err)
+        {
+          *out_err = ENGLISH
+            ? xy_strdup ("Project scope is not supported for environment variable recipes")
+            : xy_strdup ("环境变量换源不支持项目级作用域 (ProjectScope)");
+        }
+      return Env_ScopeUnsupported;
+    }
+
+  if (!env_validate_name (name))
+    {
+      const char *bad = name ? name : "(null)";
+      if (out_err)
+        {
+          *out_err = ENGLISH
+            ? xy_strcat (3, "Invalid environment variable name: `", bad, "`")
+            : xy_strcat (3, "非法的环境变量名: `", bad, "`");
+        }
+      return Env_BadName;
+    }
+
+  bool found = false;
+  char *value = NULL;
+#ifdef XY_Build_For_Windows
+  EnvOp_t rc = env_query_persisted_windows (name, &found, &value, out_err);
+#else
+  EnvOp_t rc = env_query_persisted_posix (name, &found, &value, out_err);
+#endif
+  if (out_found) *out_found = found;
+  if (out_val) *out_val = value;
+  else free (value);
+  return rc;
+}
+
+static void
+env_emit_post_write_hint (PosixShell_t shell)
+{
+  if (chsrc_in_dry_run_mode ())
+    return;
+
+#ifdef XY_Build_For_Windows
+  (void) shell;
+  char *msg = ENGLISH
+    ? "Environment variables updated in Windows Registry. Please restart your terminal for changes to take effect."
+    : "已更新 Windows 注册表环境变量，请重启终端使新环境变量生效";
+  chsrc_note2 (msg);
+#else
+  if (chsrc_in_system_scope_mode ())
+    {
+      char *msg = ENGLISH
+        ? "Updated /etc/environment. Please re-login or start a new session for system-wide changes to take effect."
+        : "已更新 /etc/environment，请重新登录系统或开启新会话使全局环境变量生效";
+      chsrc_note2 (msg);
+      return;
+    }
+
+  const char *reload_cmd = "source ~/.profile";
+  if (PosixShell_Bash == shell)
+    {
+      reload_cmd = xy_file_exist ("~/.bashrc") ? "source ~/.bashrc" : "source ~/.profile";
+    }
+  else if (PosixShell_Zsh == shell)
+    {
+      /* ZDOTDIR may contain shell metacharacters; avoid interpolating it. */
+      reload_cmd = "source \"${ZDOTDIR-$HOME}/.zshrc\"";
+    }
+  else if (PosixShell_Fish == shell)
+    {
+      reload_cmd = "source \"$__fish_config_dir/conf.d/chsrc.fish\"";
+    }
+
+  char *msg = ENGLISH
+    ? xy_strcat (3, "Please restart your terminal or run `", reload_cmd, "` to apply environment variable changes immediately")
+    : xy_strcat (3, "请重启终端或执行 `", reload_cmd, "` 以立即生效环境变量更改");
+  chsrc_note2 (msg);
+  free (msg);
+#endif
+}
+
+static void
+env_abort_on_error (EnvOp_t op, char *err_msg)
+{
+  if (err_msg)
+    {
+      chsrc_error2 (err_msg);
+      free (err_msg);
+    }
+  else
+    {
+      chsrc_error2 (ENGLISH ? "Environment variable operation failed" : "环境变量操作失败");
+    }
+
+  if (Env_ScopeUnsupported == op)
+    exit (Exit_Unsupported);
+  else
+    exit (Exit_UserCause);
+}
+
+
+/* ============================================================
+ * Recipe 公开 API
+ * ============================================================ */
+
+static EnvOp_t
+env_set_or_abort (const EnvKV_t *kvs, size_t count)
+{
+  PosixShell_t shell;
+  char *err = NULL;
+  EnvOp_t op = env_apply_kvs (kvs, count, &shell, &err);
+  if (Env_OK == op)
+    env_emit_post_write_hint (shell);
+  else if (Env_Unchanged != op)
+    env_abort_on_error (op, err);
+  return op;
+}
+
+/**
+ * @brief 持久化写入或删除**单个**环境变量
+ *
+ * @details 写入目标由当前 `ProgMode.Scope` 与平台共同决定：
+ *          - Windows：`HKCU\Environment`（UserScope）或
+ *            `HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Environment`（SystemScope）
+ *          - POSIX UserScope：精确识别出的当前 shell 对应的一组 rc 文件
+ *          - POSIX SystemScope：`/etc/environment`
+ *
+ * @note 绝不修改当前进程的环境块（不调用 `setenv`/`_putenv`），
+ *       因此写入后必须由用户重启终端或重新加载配置文件才会生效
+ *
+ * @note **幂等**：若所有目标的持久化值已经等于期望值，则不备份、不写盘、不广播、
+ *       不打印重启提示，直接返回 `Env_Unchanged`
+ *
+ * @note 实际发生写入时（`Env_OK`），本函数会在末尾输出且仅输出 1 次重启终端提示；
+ *       Windows 侧还会广播 `WM_SETTINGCHANGE` 通知 Explorer 与现代终端刷新
+ *
+ * @param  name  变量名，必须匹配 `^[A-Za-z_][A-Za-z0-9_]*$`
+ * @param  value 变量值。`NULL` 表示**删除**该变量；`""` 表示设置为空串。
+ *               含目标方言的危险字符（POSIX 双引号内的 `"` `\\` `$` `` ` ``、
+ *               以及所有平台的 `\r` `\n` 与控制字符）会被拒绝
+ *
+ * @return 只会是下面两种之一，其余状态不返回
+ * @retval Env_OK          已写入或删除，Dry Run 时表示已生成计划
+ * @retval Env_Unchanged   目标值已与期望一致
+ *
+ * @warning 其余 `EnvOp_t` 状态（权限不足、目标不可写、非法名/值、无法确认 shell、
+ *          多文件冲突或行含复杂语法、ProjectScope）会先打印中英双语错误，
+ *          再 `exit (Exit_UserCause)`（ProjectScope 为 `Exit_Unsupported`），
+ *          以防止 recipe 漏检返回值而打印假的"换源成功"结论
+ */
+static EnvOp_t
+chsrc_set_env (const char *name, const char *value)
+{
+  EnvKV_t kv = { name, value };
+  return env_set_or_abort (&kv, 1);
+}
+
+/**
+ * @brief 一次性持久化写入或删除**多个**环境变量，供一个 recipe 需要同时设置若干变量的场景使用
+ *
+ * @details 语义上等价于对每个变量调用一次 `chsrc_set_env()`，但代价只有一份：
+ *          单次备份、单次落盘、Windows 侧单次注册表写入序列与单次 `WM_SETTINGCHANGE`
+ *          广播，且最多输出 1 次重启终端提示。同一 recipe 内分多次调用本函数
+ *          也不会互相抹掉对方已写入的变量（按变量名增量合并/删除）。
+ *
+ * @param name1 第 1 个变量名。传 `NULL` 表示空操作，直接返回 `Env_Unchanged`
+ * @param ...   紧跟 `name1` 的是它的值，之后交替出现 `(name, value)`，
+ *              并以**一个额外的 `NULL`** 结束（即结束符占用的是 name 槽位）
+ *
+ * @note **参数总数必须是奇数**。`name` 与 `value` 成对，末尾单独一个 `NULL` 作为哨兵：
+ * @code
+ *   chsrc_set_env_block ("FOO", "1",           NULL);              // 写 1 个
+ *   chsrc_set_env_block ("FOO", "1", "BAR", NULL, NULL);           // 写 FOO，删 BAR
+ * @endcode
+ *       若误传成偶数个参数，最后的 `NULL` 会被当成某个变量的值消费掉，
+ *       随后 `va_arg()` 将越过参数表末尾读取，属未定义行为
+ *
+ * @note 同一名字出现多次时，**最后一次**的值生效，但其在参数表中的位置保持首次出现的位置
+ *
+ * @note 校验阶段是"全有或全无"：任一变量名/值非法，或任一目标文件里的同名行含
+ *       复杂动态语法，则在任何落盘动作之前中止；Windows 侧若写入中途失败，
+ *       会自动把已改过的值回滚为原状态并给出 `.reg` 备份路径
+ *
+ * @return 同 `chsrc_set_env()`，只会是 `Env_OK` 或 `Env_Unchanged`；
+ *         其余状态同样打印双语错误后 `exit`，详见 `chsrc_set_env()` 的 `@warning`
+ */
+static EnvOp_t
+chsrc_set_env_block (const char *name1, ...)
+{
+  if (NULL == name1)
+    return Env_Unchanged;
+
+  size_t   cap   = 8;
+  size_t   count = 0;
+  EnvKV_t *kvs   = xy_malloc0 (cap * sizeof (EnvKV_t));
+
+  va_list ap;
+  va_start (ap, name1);
+
+  const char *cur_name = name1;
+  while (NULL != cur_name)
+    {
+      const char *cur_val = va_arg (ap, const char *);
+      if (count >= cap)
+        {
+          cap *= 2;
+          EnvKV_t *grown = realloc (kvs, cap * sizeof (EnvKV_t));
+          if (!grown)
+            {
+              va_end (ap);
+              free (kvs);
+              xy_breakdown ("Memory allocation failed in chsrc_set_env_block");
+            }
+          kvs = grown;
+        }
+      kvs[count++] = (EnvKV_t) { cur_name, cur_val };
+      cur_name     = va_arg (ap, const char *);
+    }
+
+  va_end (ap);
+
+  EnvOp_t op = env_set_or_abort (kvs, count);
+  free (kvs);
+  return op;
+}
+
+/**
+ * @brief 读取并打印若干个环境变量的值，优先取持久化配置，缺失时回退到当前终端会话
+ *
+ * @details 这是 `chsrc get` 对环境变量型 recipe 的展示入口。它先按当前平台与作用域解析
+ *          真正的持久化落点（POSIX 逐行解析 shell rc 文件与 `/etc/environment`，
+ *          Windows 读注册表），因此打印出的就是重启终端之后才会生效的值；
+ *          若持久化配置中没有该变量，则以当前进程环境为准，方便用户在首次 `chsrc set` 之前
+ *          查看机器上已有的值；读取时使用 `xy_env_get()`，以保证 Windows 非 ASCII 值按 UTF-8 返回。
+ *
+ * @param var1 第 1 个要查看的变量名，不可为 `NULL`
+ * @param ...  后续变量名，以 `NULL` 结束：`chsrc_get_env ("A", "B", NULL);`
+ *
+ * @note 只读，不改文件，不生成备份
+ *
+ * @note 每个变量只输出一行 `NAME=value`：
+ *       - 持久化配置中存在 → 输出持久化值
+ *       - 持久化配置中不存在 → 输出当前终端会话中的值；会话中也没有则为 `NAME=`
+ *
+ * @note 仅当**持久化值与会话值同时存在且不一致**时才追加一条提示，说明需重启终端
+ *       或重新加载配置文件才会同步；只有单侧存在时不做任何额外提示
+ *
+ * @important
+ *       本函数 **只打印、不返回值** ；若 recipe 需要在内存中取用当前进程的环境变量，
+ *       请调用 `xy_env_get()`（返回 UTF-8 副本，调用者负责释放），不要把本函数当作取值接口
+ *
+ * @warning 所有变量先完成读取校验，任何一个无法唯一定位持久化值时**不输出半截结果**，
+ *          而是打印双语错误后 `exit`。拒绝的情形包括：无法确认当前 shell、
+ *          多个配置文件对同一变量给出不同值、同名行含动态展开或复杂语法、
+ *          注册表值不是字符串类型、`ProjectScope`、变量名非法
+ */
+static void
+chsrc_get_env (const char *var1, ...)
+{
+  if (!var1)
+    {
+      xy_unreached ();
+      return;
+    }
+
+  size_t       cap   = 8;
+  size_t       count = 0;
+  const char **vars  = xy_malloc0 (cap * sizeof (const char *));
+
+  va_list ap;
+  va_start (ap, var1);
+  const char *cur = var1;
+  while (cur)
+    {
+      if (count >= cap)
+        {
+          cap *= 2;
+          const char **grown = realloc (vars, cap * sizeof (const char *));
+          if (!grown)
+            {
+              va_end (ap);
+              free (vars);
+              xy_breakdown ("Memory allocation failed in chsrc_get_env");
+            }
+          vars = grown;
+        }
+      vars[count++] = cur;
+      cur = va_arg (ap, const char *);
+    }
+  va_end (ap);
+
+  /* 先对全部待查变量完成持久化读取校验，遇到未知 Shell / 冲突 / 复杂语法立即中止，避免输出半截结果 */
+  bool  *founds = xy_malloc0 (count * sizeof (bool));
+  char **vals   = xy_malloc0 (count * sizeof (char *));
+
+  for (size_t i = 0; i < count; i++)
+    {
+      char   *err = NULL;
+      EnvOp_t rc  = env_query_persisted (vars[i], &founds[i], &vals[i], &err);
+      if (Env_OK != rc)
+        {
+          for (size_t j = 0; j < i; j++)
+            {
+              if (vals[j]) free (vals[j]);
+            }
+          free (founds);
+          free (vals);
+          free (vars);
+          env_abort_on_error (rc, err);
+          return;
+        }
+      if (err) free (err);
+    }
+
+  for (size_t i = 0; i < count; i++)
+    {
+      char *proc_val = xy_env_get (vars[i]);
+
+      /* 持久化配置中没有该项时以当前进程环境为准，不做额外提示 */
+      const char *shown = founds[i] ? vals[i] : (proc_val ? proc_val : "");
+      printf ("%s=%s\n", vars[i], shown);
+
+      /* 仅当持久化值与当前会话值同时存在且不一致时才提示 */
+      if (founds[i] && proc_val && !xy_streql (vals[i], proc_val))
+        {
+          char *note = ENGLISH
+            ? xy_strcat (5, "Current terminal session has a different value for `", vars[i],
+                         "` (`", proc_val, "`); restart terminal or reload shell profile to sync")
+            : xy_strcat (5, "当前终端会话中的 `", vars[i],
+                         "` 值为 `", proc_val, "`（与已持久化配置不同），重启终端或重新加载配置文件后同步");
+          chsrc_note2 (note);
+          free (note);
+        }
+
+      if (vals[i]) free (vals[i]);
+      if (proc_val) free (proc_val);
+    }
+
+  free (founds);
+  free (vals);
+  free (vars);
+}
