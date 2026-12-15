@@ -505,7 +505,7 @@ target_measure_source_by_mirror_code (Target *target, const char *mirror_code)
       exit (Exit_UserCause);
     }
 
-  if (in_dry_run_mode())
+  if (chsrc_in_dry_run_mode())
     return;
 
   check_curl_for_measure ();

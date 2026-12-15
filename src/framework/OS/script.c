@@ -50,7 +50,7 @@ chsrc_run_as_script_file (const char *script_content, const char *filename, cons
   /* Windows 的 CRT 不支持行缓冲，或 stdout 被重定向时为全缓冲，需手动刷新，保证先于子进程输出 */
   fflush (stdout);
 
-  if (in_dry_run_mode ())
+  if (chsrc_in_dry_run_mode ())
     {
       char *script = xy_2strcat (filename, postfix);
       log_for_os_operation (CHINESE ? "创建临时脚本" : "CREATE TEMP SCRIPT", script);

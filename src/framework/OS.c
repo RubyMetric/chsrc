@@ -281,6 +281,27 @@ chsrc_is_root (void)
 }
 
 
+/* 权限不足时返回静态错误文案。Dry Run 仅提示，不查询系统权限。 */
+static char *
+chsrc_root_permission_error (void)
+{
+  if (chsrc_in_dry_run_mode ())
+    {
+      char *msg = xy.on_windows
+        ? (ENGLISH ? "Dry Run: Administrator permission is not checked" : "Dry Run: 未检查管理员权限")
+        : (ENGLISH ? "Dry Run: root permission is not checked" : "Dry Run: 未检查 root 权限");
+      chsrc_note2 (msg);
+      return NULL;
+    }
+
+  if (chsrc_is_root ()) return NULL;
+  if (xy.on_windows)
+    return ENGLISH ? "Please run the terminal as Administrator to ensure the necessary permissions"
+                   : "请以管理员身份运行终端来保证必要的权限";
+  return ENGLISH ? "Use sudo before the command or switch to root to ensure the necessary permissions"
+                 : "请在命令前使用 sudo 或切换为root用户来保证必要的权限";
+}
+
 /**
  * @brief 确保当前用户具有 root 权限
  *
@@ -294,36 +315,8 @@ chsrc_is_root (void)
 void
 chsrc_MUST_be_root ()
 {
-  char *msg = NULL;
-  if (chsrc_in_dry_run_mode())
-    {
-      if (xy.on_windows)
-        {
-          msg = ENGLISH ? "Dry Run: Administrator permission is not checked"
-                        : "Dry Run: 未检查管理员权限";
-        }
-      else
-        {
-          msg = ENGLISH ? "Dry Run: root permission is not checked"
-                        : "Dry Run: 未检查 root 权限";
-        }
-      chsrc_note2 (msg);
-      return;
-    }
-
-  if (chsrc_is_root ())
-    return;
-
-  if (xy.on_windows)
-    {
-      msg = ENGLISH ? "Please run the terminal as Administrator to ensure the necessary permissions"
-                    : "请以管理员身份运行终端来保证必要的权限";
-    }
-  else
-    {
-      msg = ENGLISH ? "Use sudo before the command or switch to root to ensure the necessary permissions"
-                    : "请在命令前使用 sudo 或切换为root用户来保证必要的权限";
-    }
+  char *msg = chsrc_root_permission_error ();
+  if (!msg) return;
   chsrc_error (msg);
   exit (Exit_UserCause);
 }

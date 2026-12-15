@@ -322,7 +322,7 @@ chsrc_create_temp_file (const char *filename, const char *postfix, bool loud, ch
     ? xy_2strcat ("已创建临时文件: ", tmpfile)
     : xy_2strcat ("Temporary file created: ", tmpfile);
   if (loud) chsrc_succ2 (msg);
-  else if (in_verbose_mode () || in_dry_run_mode ()) chsrc_log2 (msg);
+  else if (in_verbose_mode () || chsrc_in_dry_run_mode ()) chsrc_log2 (msg);
   free (msg);
 
   /**
