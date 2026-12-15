@@ -916,3 +916,630 @@ env_transform_content (const char   *old_content,
   *out_new_content = env_buf_take (&out);
   return Env_OK;
 }
+
+
+/* ============================================================
+ * POSIX Shell 检测与配置文件集合
+ * ============================================================ */
+
+#ifndef XY_Build_For_Windows
+#include <sys/types.h>
+
+static PosixShell_t
+env_shell_from_name (const char *raw_name, bool *out_known_unsupported)
+{
+  if (out_known_unsupported) *out_known_unsupported = false;
+  if (!raw_name || '\0' == raw_name[0])
+    return PosixShell_Unknown;
+
+  /* 取路径 basename */
+  const char *base = strrchr (raw_name, '/');
+  base = base ? (base + 1) : raw_name;
+
+  /* 登录 shell 可能带有前导 '-'，如 -zsh、-bash */
+  while ('-' == *base)
+    base++;
+
+  if (xy_streql (base, "bash"))
+    return PosixShell_Bash;
+  if (xy_streql (base, "zsh"))
+    return PosixShell_Zsh;
+  if (xy_streql (base, "fish"))
+    return PosixShell_Fish;
+
+  if (   xy_streql (base, "csh")      || xy_streql (base, "tcsh")
+      || xy_streql (base, "nu")       || xy_streql (base, "nushell")
+      || xy_streql (base, "pwsh")     || xy_streql (base, "powershell")
+      || xy_streql (base, "elvish")   || xy_streql (base, "xonsh")
+      || xy_streql (base, "ksh")      || xy_streql (base, "mksh"))
+    {
+      if (out_known_unsupported) *out_known_unsupported = true;
+    }
+
+  return PosixShell_Unknown;
+}
+
+static char *
+env_get_parent_comm (const char *proc_path)
+{
+  pid_t ppid = getppid ();
+  if (ppid <= 1)
+    return NULL;
+
+  /* Linux 优先直读 /proc/<ppid>/comm，零子进程开销且安静 */
+  char *comm = xy_file_read (proc_path);
+  if (comm)
+    {
+      char *name = xy_str_strip (comm);
+      free (comm);
+      if (*name) return name;
+      free (name);
+    }
+
+  /* macOS / BSD 回退至 ps */
+  char ps_cmd[96];
+  snprintf (ps_cmd, sizeof (ps_cmd), "ps -p %d -o comm= 2>/dev/null", (int) ppid);
+  char *out = xy_run (ps_cmd, 1);
+  if (out)
+    {
+      char *stripped = xy_str_strip (out);
+      free (out);
+      if ('\0' == stripped[0])
+        {
+          free (stripped);
+          return NULL;
+        }
+      return stripped;
+    }
+  return NULL;
+}
+
+static PosixShell_t
+env_detect_posix_shell (void)
+{
+  if (Env_Test_Force_Shell >= 0)
+    return (PosixShell_t) Env_Test_Force_Shell;
+
+  /* 1. 优先检查直接父进程名（支持用户在 bash 登录下临时进入交互式 zsh/fish/nu） */
+  char proc_path[64];
+  snprintf (proc_path, sizeof (proc_path), "/proc/%d/comm", (int) getppid ());
+  char *ppid_comm = env_get_parent_comm (proc_path);
+  if (ppid_comm)
+    {
+      bool unsupported_interactive = false;
+      PosixShell_t s = env_shell_from_name (ppid_comm, &unsupported_interactive);
+      free (ppid_comm);
+      if (PosixShell_Unknown != s)
+        return s;
+      if (unsupported_interactive)
+        return PosixShell_Unknown;
+    }
+
+  /* 2. 父进程为 sh/dash 包装器或脚本解释器时，回退精确匹配 $SHELL */
+  const char *shell_env = getenv ("SHELL");
+  if (shell_env && '\0' != shell_env[0])
+    {
+      return env_shell_from_name (shell_env, NULL);
+    }
+
+  return PosixShell_Unknown;
+}
+
+static bool
+env_is_migrated_legacy_fish_var (const char *name)
+{
+  static const char *const legacy_vars[] = {
+    "RUSTUP_DIST_SERVER",
+    "RUSTUP_UPDATE_ROOT",
+    "PUB_HOSTED_URL",
+    "FLUTTER_STORAGE_BASE_URL",
+    "NVM_NODEJS_ORG_MIRROR",
+    "HOMEBREW_API_DOMAIN",
+    "HOMEBREW_BOTTLE_DOMAIN",
+    "HOMEBREW_BREW_GIT_REMOTE",
+    "HOMEBREW_CORE_GIT_REMOTE"
+  };
+
+  for (size_t i = 0; i < xy_c_array_len (legacy_vars); i++)
+    {
+      if (xy_streql (name, legacy_vars[i]))
+        return true;
+    }
+  return false;
+}
+
+static char *
+env_build_unknown_shell_error (const EnvKV_t *kvs, size_t kv_count)
+{
+  const char *shell_env = getenv ("SHELL");
+  const char *shown     = (shell_env && '\0' != shell_env[0]) ? shell_env : "(unset)";
+
+  EnvBuf_t hint;
+  env_buf_init (&hint);
+
+  if (ENGLISH)
+    {
+      env_buf_append_str (&hint, "Unable to confirm current shell (SHELL=");
+      env_buf_append_str (&hint, shown);
+      env_buf_append_str (&hint, "; supported shells: bash, zsh, fish). Refusing to guess target rc file.");
+      if (kvs && kv_count > 0)
+        {
+          env_buf_append_str (&hint, " Please configure the following variable(s) manually in your shell profile:");
+          for (size_t i = 0; i < kv_count; i++)
+            {
+              env_buf_append_str (&hint, "\n  ");
+              if (kvs[i].value)
+                {
+                  env_buf_append_str (&hint, kvs[i].name);
+                  env_buf_append_str (&hint, "=\"");
+                  env_buf_append_str (&hint, kvs[i].value);
+                  env_buf_append_str (&hint, "\"");
+                }
+              else
+                {
+                  env_buf_append_str (&hint, "unset ");
+                  env_buf_append_str (&hint, kvs[i].name);
+                }
+            }
+        }
+    }
+  else
+    {
+      env_buf_append_str (&hint, "无法精确确认当前 Shell 类型 (SHELL=");
+      env_buf_append_str (&hint, shown);
+      env_buf_append_str (&hint, "，当前仅自动支持 bash、zsh、fish)，已拒绝猜测写入配置文件。");
+      if (kvs && kv_count > 0)
+        {
+          env_buf_append_str (&hint, "请手工在您的 Shell 配置文件中设置以下环境变量:");
+          for (size_t i = 0; i < kv_count; i++)
+            {
+              env_buf_append_str (&hint, "\n  ");
+              if (kvs[i].value)
+                {
+                  env_buf_append_str (&hint, kvs[i].name);
+                  env_buf_append_str (&hint, "=\"");
+                  env_buf_append_str (&hint, kvs[i].value);
+                  env_buf_append_str (&hint, "\"");
+                }
+              else
+                {
+                  env_buf_append_str (&hint, "unset ");
+                  env_buf_append_str (&hint, kvs[i].name);
+                }
+            }
+        }
+    }
+
+  return env_buf_take (&hint);
+}
+
+typedef struct PosixFileSpec_t
+{
+  const char  *display_path;
+  EnvDialect_t dialect;
+  bool         legacy_only; /* 只更新已有定义，不追加缺失变量 */
+}
+PosixFileSpec_t;
+
+static char *
+env_fish_path (const char *name)
+{
+  const char *root = getenv ("XDG_CONFIG_HOME");
+  if (!root || !*root) root = "~/.config";
+  char *dir = xy_path_join (root, "fish");
+  char *path = xy_path_join (dir, name);
+  free (dir);
+  return path;
+}
+
+/* Read and write share shell startup paths. The caller owns each path. */
+static size_t
+env_user_file_specs (PosixShell_t shell, PosixFileSpec_t *specs)
+{
+  size_t n = 0;
+  if (PosixShell_Bash == shell)
+    {
+      const char *login_paths[] = { "~/.bash_profile", "~/.bash_login", "~/.profile" };
+      size_t active = 2;
+      for (size_t i = 0; i < 3; i++)
+        {
+          char *path = xy_normalize_path (login_paths[i]);
+          bool readable = xy_file_exist (path) && 0 == access (path, R_OK);
+          free (path);
+          if (readable) { active = i; break; }
+        }
+      specs[n++] = (PosixFileSpec_t) { xy_strdup ("~/.bashrc"), EnvDialect_PosixShell, false };
+      specs[n++] = (PosixFileSpec_t) { xy_strdup (login_paths[active]), EnvDialect_PosixShell, false };
+      for (size_t i = 0; i < 3; i++)
+        if (i != active)
+          specs[n++] = (PosixFileSpec_t) { xy_strdup (login_paths[i]), EnvDialect_PosixShell, true };
+    }
+  else if (PosixShell_Zsh == shell)
+    {
+      const char *root = getenv ("ZDOTDIR");
+      if (!root) root = "~";
+      if (!*root) root = ".";
+      specs[n++] = (PosixFileSpec_t) { xy_path_join (root, ".zshrc"), EnvDialect_PosixShell, false };
+      specs[n++] = (PosixFileSpec_t) { xy_path_join (root, ".zprofile"), EnvDialect_PosixShell, false };
+    }
+  else if (PosixShell_Fish == shell)
+    {
+      specs[n++] = (PosixFileSpec_t) { env_fish_path ("conf.d/chsrc.fish"), EnvDialect_Fish, false };
+      specs[n++] = (PosixFileSpec_t) { env_fish_path ("config.fish"), EnvDialect_Fish, true };
+    }
+  return n;
+}
+
+static void
+env_free_file_specs (PosixFileSpec_t *specs, size_t count)
+{
+  for (size_t i = 0; i < count; i++) free ((void *) specs[i].display_path);
+}
+
+/* 文件更新层不依赖 EnvOp_t；这里保留环境变量 API 的返回值约定。 */
+static EnvOp_t
+env_commit_file_updates (const FileUpdate_Plan_t *ops, size_t count, char **out_err)
+{
+  switch (chsrc_update_files_transactionally (ops, count, out_err))
+    {
+    case TxFilesUpdate_OK:        return Env_OK;
+    case TxFilesUpdate_Unchanged: return Env_Unchanged;
+    case TxFilesUpdate_Failed:    return Env_TargetUnwritable;
+    default:                  xy_unreached (); return Env_TargetUnwritable;
+    }
+}
+
+/* 可选配置只允许“普通文件”或“确实不存在”；查询失败和目录不能当作空配置。 */
+static EnvOp_t
+env_read_optional_file (const char *path, bool *existed, char **content, size_t *len,
+                        char **out_err)
+{
+  *content = NULL;
+  *len = 0;
+  XyStatError error;
+  *existed = xy_stat_is_file (path, &error);
+  if (*existed && xy_file_read_bytes (path, content, len)) return Env_OK;
+  if (!*existed && XY_Stat_Not_Found == error)
+    {
+      *content = xy_strdup ("");
+      return Env_OK;
+    }
+  if (out_err)
+    *out_err = xy_2strcat (ENGLISH ? "Unable to read configuration file: " : "无法读取配置文件: ", path);
+  return Env_TargetUnwritable;
+}
+
+static bool
+env_file_mentions_any_kv (const char *display_path, EnvDialect_t dialect,
+                          const EnvKV_t *kvs, size_t kv_count)
+{
+  char *norm = xy_normalize_path (display_path);
+  char  *content = NULL;
+  size_t len     = 0;
+  bool existed = false;
+  if (Env_OK != env_read_optional_file (norm, &existed, &content, &len, NULL))
+    {
+      free (norm);
+      return false;
+    }
+  free (norm);
+
+  bool found = false;
+  size_t pos = 0;
+  while (pos < len && !found)
+    {
+      const char *nl = memchr (content + pos, '\n', len - pos);
+      size_t raw_len = nl ? (size_t) (nl - (content + pos) + 1) : (len - pos);
+      size_t body_len = raw_len;
+      if (body_len > 0 && '\n' == content[pos + body_len - 1])
+        {
+          body_len--;
+          if (body_len > 0 && '\r' == content[pos + body_len - 1])
+            body_len--;
+        }
+
+      for (size_t k = 0; k < kv_count; k++)
+        {
+          if (EnvLine_NoMatch != env_classify_line (content + pos, body_len, kvs[k].name, dialect, NULL))
+            {
+              found = true;
+              break;
+            }
+        }
+      pos += raw_len;
+    }
+
+  free (content);
+  return found;
+}
+
+/* 由各 shell 的启动文件列表决定检查路径，保持与 get/set 的路径解析一致。 */
+static void
+env_check_other_shells (PosixShell_t current, const EnvKV_t *kvs, size_t count)
+{
+  const PosixShell_t shells[] = { PosixShell_Bash, PosixShell_Zsh, PosixShell_Fish };
+  for (size_t i = 0; i < xy_c_array_len (shells); i++)
+    {
+      if (shells[i] == current) continue;
+      PosixFileSpec_t specs[4];
+      size_t n = env_user_file_specs (shells[i], specs);
+      for (size_t j = 0; j < n; j++)
+        {
+          const char *path = specs[j].display_path;
+          if (!env_file_mentions_any_kv (path, specs[j].dialect, kvs, count)) continue;
+          char *msg = ENGLISH
+            ? xy_strcat (3, "Detected matching variable definition in ", path,
+                         ". Switch to that shell to update it as well")
+            : xy_strcat (3, "检测到 ", path, " 中也存在同名环境变量定义，若您同时使用该 Shell 可切换后同步更新");
+          chsrc_note2 (msg);
+          free (msg);
+        }
+      env_free_file_specs (specs, n);
+    }
+}
+
+/* 仅准备快照和新内容。是否需要备份、写入由事务层统一判断。 */
+static EnvOp_t
+env_prepare_update (FileUpdate_Plan_t *op, const PosixFileSpec_t *spec,
+                    const EnvKV_t *kvs, size_t count, char **out_err)
+{
+  op->display_path = spec->display_path;
+  op->norm_path = xy_normalize_path (op->display_path);
+  EnvOp_t rc = env_read_optional_file (op->norm_path, &op->existed, &op->old_content,
+                                       &op->old_len, out_err);
+  if (Env_OK != rc) return rc;
+
+  return env_transform_content (op->old_content, op->old_len, spec->dialect,
+                                kvs, count, op->display_path, &op->new_content,
+                                &op->new_len, !spec->legacy_only, out_err);
+}
+
+static EnvOp_t
+env_apply_posix (const EnvKV_t *kvs, size_t kv_count, PosixShell_t *out_shell, char **out_err)
+{
+  PosixShell_t shell = PosixShell_Unknown;
+  EnvDialect_t dialect = EnvDialect_EtcEnv;
+  if (!chsrc_in_system_scope_mode ())
+    {
+      shell = env_detect_posix_shell ();
+      if (PosixShell_Unknown == shell)
+        {
+          if (out_err) *out_err = env_build_unknown_shell_error (kvs, kv_count);
+          return Env_AmbiguousTarget;
+        }
+      dialect = PosixShell_Fish == shell ? EnvDialect_Fish : EnvDialect_PosixShell;
+    }
+  if (out_shell) *out_shell = shell;
+
+  for (size_t k = 0; k < kv_count; k++)
+    {
+      if (env_validate_value (kvs[k].value, dialect, NULL)) continue;
+      if (out_err)
+        {
+          const char *target = EnvDialect_EtcEnv == dialect ? "/etc/environment" : "Shell";
+          *out_err = ENGLISH
+            ? xy_strcat (4, "Value for `", kvs[k].name, "` contains unsafe characters for ", target)
+            : xy_strcat (5, "变量 `", kvs[k].name, "` 的值含有 ", target, " 不安全字符");
+        }
+      return Env_BadValue;
+    }
+
+  PosixFileSpec_t specs[4];
+  size_t count;
+  if (EnvDialect_EtcEnv == dialect)
+    {
+      const char *path = Env_Test_Etc_Env_Path ? Env_Test_Etc_Env_Path : "/etc/environment";
+      specs[0] = (PosixFileSpec_t) { xy_strdup (path), dialect, false };
+      count = 1;
+    }
+  else
+    count = env_user_file_specs (shell, specs);
+
+  FileUpdate_Plan_t ops[xy_c_array_len (specs)] = {0};
+  size_t prepared = 0;
+  EnvOp_t rc = Env_OK;
+  for (size_t i = 0; i < count; i++)
+    {
+      if (PosixShell_Fish == shell && specs[i].legacy_only)
+        {
+          /* 仅从 config.fish 移除已迁移的变量，新值写入 conf.d/chsrc.fish。 */
+          EnvKV_t *cleanup = xy_malloc0 (kv_count * sizeof (*cleanup));
+          size_t n = 0;
+          for (size_t k = 0; k < kv_count; k++)
+            {
+              if (env_is_migrated_legacy_fish_var (kvs[k].name))
+                cleanup[n++] = (EnvKV_t) { kvs[k].name, NULL };
+              else if (env_file_mentions_any_kv (specs[i].display_path, dialect, &kvs[k], 1))
+                chsrc_note2 (ENGLISH ? "Check config.fish for overrides of conf.d/chsrc.fish"
+                                     : "请检查 config.fish 中的同名变量是否覆盖 conf.d/chsrc.fish");
+            }
+          if (n > 0) rc = env_prepare_update (&ops[prepared++], &specs[i], cleanup, n, out_err);
+          free (cleanup);
+        }
+      else
+        rc = env_prepare_update (&ops[prepared++], &specs[i], kvs, kv_count, out_err);
+      if (Env_OK != rc) break;
+    }
+
+  if (Env_OK == rc) rc = env_commit_file_updates (ops, prepared, out_err);
+  for (size_t i = 0; i < prepared; i++)
+    {
+      free (ops[i].norm_path);
+      free (ops[i].old_content);
+      free (ops[i].new_content);
+    }
+  env_free_file_specs (specs, count);
+  if (Env_OK == rc && EnvDialect_EtcEnv != dialect)
+    env_check_other_shells (shell, kvs, kv_count);
+  return rc;
+}
+
+static EnvOp_t
+env_query_single_posix_file (const char *display_path, EnvDialect_t dialect,
+                             const char *name, bool *out_found, char **out_val,
+                             char **out_err)
+{
+  *out_found = false;
+  *out_val   = NULL;
+
+  char *norm = xy_normalize_path (display_path);
+  char *content = NULL;
+  size_t len = 0;
+  bool existed = false;
+  EnvOp_t read_result = env_read_optional_file (norm, &existed, &content, &len, out_err);
+  free (norm);
+  if (Env_OK != read_result) return read_result;
+
+  size_t pos    = 0;
+  size_t lineno = 0;
+  EnvShellContext_t context = {0};
+
+  while (pos < len)
+    {
+      lineno++;
+      const char *nl = memchr (content + pos, '\n', len - pos);
+      size_t raw_len = nl ? (size_t) (nl - (content + pos) + 1) : (len - pos);
+      size_t body_len = raw_len;
+      if (body_len > 0 && '\n' == content[pos + body_len - 1])
+        {
+          body_len--;
+          if (body_len > 0 && '\r' == content[pos + body_len - 1])
+            body_len--;
+        }
+
+      char *parsed = NULL;
+      bool top_level = env_shell_scan_line (&context, content + pos, body_len, dialect);
+      if (!top_level && env_shell_mentions_name (content + pos, body_len, name))
+        {
+          free (content);
+          free (*out_val);
+          *out_val = NULL;
+          *out_found = false;
+          return env_shell_context_error (display_path, lineno, out_err);
+        }
+      EnvLineMatch_t m = env_classify_line (content + pos, body_len, name, dialect, &parsed);
+      if (EnvLine_ComplexMatch == m)
+        {
+          char *line_str = xy_int2str ((int) lineno);
+          if (out_err)
+            {
+              *out_err = ENGLISH
+                ? xy_strcat (6, "Complex or dynamic syntax for `", name,
+                             "` in ", display_path, ":", line_str)
+                    : xy_strcat (7, "配置文件 ", display_path, ":", line_str,
+                             " 处的变量 `", name, "` 含有动态展开或复杂语法，无法精确确认持久化值");
+            }
+          free (line_str);
+          free (content);
+          if (*out_val)
+            {
+              free (*out_val);
+              *out_val   = NULL;
+              *out_found = false;
+            }
+          return Env_AmbiguousTarget;
+        }
+      else if (EnvLine_SafeMatch == m)
+        {
+          if (*out_val) free (*out_val);
+          *out_val   = parsed;
+          *out_found = true;
+        }
+
+      pos += raw_len;
+    }
+
+  if (EnvDialect_EtcEnv != dialect && !env_shell_at_top_level (&context))
+    {
+      free (content);
+      free (*out_val);
+      *out_val = NULL;
+      *out_found = false;
+      return env_shell_context_error (display_path, lineno, out_err);
+    }
+  free (content);
+  return Env_OK;
+}
+
+static EnvOp_t
+env_query_persisted_posix (const char *name, bool *out_found, char **out_val, char **out_err)
+{
+  *out_found = false;
+  *out_val   = NULL;
+
+  if (chsrc_in_system_scope_mode ())
+    {
+      const char *etc_path = Env_Test_Etc_Env_Path ? Env_Test_Etc_Env_Path : "/etc/environment";
+      return env_query_single_posix_file (etc_path, EnvDialect_EtcEnv, name, out_found, out_val, out_err);
+    }
+
+  PosixShell_t shell = env_detect_posix_shell ();
+  if (PosixShell_Unknown == shell)
+    {
+      if (out_err)
+        *out_err = env_build_unknown_shell_error (NULL, 0);
+      return Env_AmbiguousTarget;
+    }
+
+  PosixFileSpec_t specs[4];
+  size_t          spec_count = env_user_file_specs (shell, specs);
+
+
+  const char *first_file = NULL;
+  char       *agreed_val = NULL;
+  bool        any_found  = false;
+
+  for (size_t i = 0; i < spec_count; i++)
+    {
+      if (specs[i].legacy_only && PosixShell_Bash == shell) continue;
+      bool  file_found = false;
+      char *file_val   = NULL;
+
+      EnvOp_t rc = env_query_single_posix_file (specs[i].display_path, specs[i].dialect,
+                                                name, &file_found, &file_val, out_err);
+      if (Env_OK != rc)
+        {
+          if (agreed_val) free (agreed_val);
+          env_free_file_specs (specs, spec_count);
+          return rc;
+        }
+
+      if (!file_found)
+        continue;
+
+      if (!any_found)
+        {
+          any_found  = true;
+          agreed_val = file_val;
+          first_file = specs[i].display_path;
+        }
+      else
+        {
+          if (!xy_streql (agreed_val, file_val))
+            {
+              if (out_err)
+                {
+                  *out_err = ENGLISH
+                    ? xy_strcat (9, "Conflicting values for `", name, "` between ",
+                                 first_file, " (`", agreed_val, "`) and ",
+                                 specs[i].display_path, " — please resolve the conflict manually")
+                    : xy_strcat (9, "变量 `", name, "` 在 ",
+                                 first_file, " (`", agreed_val, "`) 与 ",
+                                 specs[i].display_path, " 中存在不同值冲突，请先手工统一后再查看");
+                }
+              free (agreed_val);
+              free (file_val);
+              env_free_file_specs (specs, spec_count);
+              return Env_AmbiguousTarget;
+            }
+          free (file_val);
+        }
+    }
+
+  *out_found = any_found;
+  *out_val   = agreed_val;
+  env_free_file_specs (specs, spec_count);
+  return Env_OK;
+}
+
+#endif /* !XY_Build_For_Windows */

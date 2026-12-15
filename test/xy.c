@@ -13,6 +13,22 @@
 
 #include "xy.h"
 
+static void
+test_shared_file_reader (void)
+{
+#ifdef __linux__
+  /* procfs 文件报告长度为 0，实际内容必须读到 EOF。 */
+  char *bytes = NULL;
+  size_t len = 0;
+  assert (xy_file_read_bytes ("/proc/self/comm", &bytes, &len));
+  assert (len > 0);
+  char *text = xy_file_read ("/proc/self/comm");
+  assert_str (text, bytes);
+  free (text);
+  free (bytes);
+#endif
+}
+
 #ifdef XY_Build_For_Windows
 static void
 test_shared_utf_conversion (void)
@@ -59,6 +75,7 @@ int
 main (int argc, char const *argv[])
 {
   xy_init ();
+  test_shared_file_reader ();
 #ifdef XY_Build_For_Windows
   test_shared_utf_conversion ();
 #endif
