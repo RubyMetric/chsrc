@@ -4,7 +4,7 @@
  * File Authors  : @ccmywish
  * Contributors  : @Mikachu2333
  * Created On    : <2024-12-14>
- * Last Modified : <2026-12-05>
+ * Last Modified : <2026-12-07>
  *
  * 该文件最好启用 DEBUG mode 编译
  * ------------------------------------------------------------*/
@@ -13,6 +13,75 @@
 
 #include "../src/framework/base.c"
 #include "../src/framework/OS.c"
+
+#ifdef XY_Build_For_Windows
+#include <process.h>
+#else
+#include <sys/wait.h>
+#endif
+
+/**
+ * @brief 在子进程中运行测试并获取退出码（Windows 通过重入标志，POSIX 通过 fork）
+ *
+ * @param[in] flag Windows 子进程重入使用的命令行标志
+ * @param[in] arg  传给子进程的可选参数，可为 NULL
+ * @param[in] fn   POSIX 子进程中直接调用的函数
+ * @return 子进程退出码
+ */
+static int
+run_child_exit_status (const char *flag, const char *arg, void (*fn) (const char *))
+{
+  assert (0 == fflush (NULL));
+#ifdef XY_Build_For_Windows
+  (void) fn;
+  wchar_t program[32768];
+  DWORD len = GetModuleFileNameW (NULL, program, 32768);
+  assert (len > 0 && len < 32768);
+  wchar_t *wflag = xy_utf8_to_wstr (flag);
+  wchar_t *warg  = arg ? xy_utf8_to_wstr (arg) : NULL;
+  assert (wflag && (!arg || warg));
+  intptr_t status = arg
+    ? _wspawnl (_P_WAIT, program, L"fw", wflag, warg, (wchar_t *) NULL)
+    : _wspawnl (_P_WAIT, program, L"fw", wflag, (wchar_t *) NULL);
+  free (warg);
+  free (wflag);
+  assert (status >= 0);
+  return (int) status;
+#else
+  (void) flag;
+  pid_t child = fork ();
+  assert (child >= 0);
+  if (0 == child)
+    {
+      fn (arg);
+      _exit (Exit_OK);
+    }
+  int status;
+  assert (child == waitpid (child, &status, 0));
+  assert (WIFEXITED (status));
+  return WEXITSTATUS (status);
+#endif
+}
+
+static void
+run_ensure_root_child (const char *unused)
+{
+  (void) unused;
+  chsrc_MUST_be_root ();
+}
+
+static void
+test_ensure_root (void)
+{
+  /* 正常执行必须接受管理员/root，拒绝普通用户且不能崩溃。 */
+  int status = run_child_exit_status ("--ensure-root", NULL, run_ensure_root_child);
+  assert (status == (chsrc_is_root () ? Exit_OK : Exit_UserCause));
+
+  /* Dry Run 下不检查 root 权限，直接返回。 */
+  ProgMode.DryRunMode = true;
+  chsrc_MUST_be_root ();
+  ProgMode.DryRunMode = false;
+}
 
 #include "framework/file.c"
 
@@ -26,13 +95,21 @@ main (int argc, char const *argv[])
     }
 
   xy_init ();
+  if (argc == 2 && xy_streql (argv[1], "--ensure-root"))
+    {
+      chsrc_MUST_be_root ();
+      return Exit_OK;
+    }
   if (argc == 3 && xy_streql (argv[1], "--test-must-file-failure"))
     {
       test_must_file_failure (argv[2]);
       return Exit_OK;
     }
+
   test_file ();
   if (argc == 2 && xy_streql (argv[1], "--test-file-io")) return 0;
+
+  test_ensure_root ();
 
   br();
   chsrc_log  ("chsrc_log");

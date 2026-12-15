@@ -577,7 +577,7 @@ chsrc_ensure_dir (const char *dir, bool log_and_respect_dry_run)
           if (log_and_respect_dry_run)
             {
               log_for_os_operation (CHINESE ? "创建目录" : "MKDIR", norm_dir);
-              if (in_dry_run_mode ())
+              if (chsrc_in_dry_run_mode ())
                 {
                   free (norm_dir);
                   return true;
@@ -706,7 +706,7 @@ chsrc_write_file (const char *str, const char *filename, FileWriteOp op)
   if (!chsrc_ensure_dir (dir, true)) goto cleanup;
 
   log_for_file_write (file, op);
-  if (in_dry_run_mode ())
+  if (chsrc_in_dry_run_mode ())
     {
       ok = true;
       goto cleanup;
@@ -794,7 +794,7 @@ chsrc_prepend_to_file (const char *str, const char *filename)
   xy_cant_be_null (str);
   xy_cant_be_null (filename);
 
-  if (in_dry_run_mode())
+  if (chsrc_in_dry_run_mode())
     {
       return chsrc_write_file (str, filename, FileWriteOp_Prepend);
     }
@@ -844,6 +844,37 @@ chsrc_overwrite_file (const char *str, const char *filename)
 }
 
 /**
+ * @brief 删除文件（Dry Run 下仅打印，不真正删除）
+ *
+ * @param[in] filename 目标文件路径
+ * @return 成功或 Dry Run 时返回 true；失败时报告错误并返回 false，由调用方决定是否退出
+ */
+static bool
+chsrc_delete_file (const char *filename)
+{
+  xy_cant_be_null (filename);
+
+  char *file = xy_normalize_path (filename);
+  log_for_os_operation (CHINESE ? "删除" : "DELETE", file);
+  if (chsrc_in_dry_run_mode ())
+    {
+      free (file);
+      return true;
+    }
+
+  bool ok = (0 == xy_file_remove (file));
+  if (!ok)
+    {
+      char *msg = xy_2strcat (ENGLISH ? "Unable to delete file: " : "无法删除文件: ", file);
+      chsrc_error2 (msg);
+      free (msg);
+    }
+
+  free (file);
+  return ok;
+}
+
+/**
  * @brief 以下 MUST 接口在失败时以 Exit_UserCause 退出，成功或 Dry Run 时正常返回
  * @note 具体错误由对应的基础接口报告
  */
@@ -869,6 +900,12 @@ static void
 chsrc_MUST_overwrite_file (const char *str, const char *filename)
 {
   if (!chsrc_overwrite_file (str, filename)) exit (Exit_UserCause);
+}
+
+static void
+chsrc_MUST_delete_file (const char *filename)
+{
+  if (!chsrc_delete_file (filename)) exit (Exit_UserCause);
 }
 
 
@@ -916,18 +953,23 @@ chsrc_backup (const char *path)
           if (xy_streql (xy_seq_at (backed_up_paths, i), norm_path))
             {
               free (norm_path);
-              char *msg = ENGLISH ? "Original backup already preserved, skip backup: " : "已保留原始备份，跳过备份: ";
-              chsrc_alert2 (xy_2strcat (msg, path));
+              char *msg = chsrc_in_dry_run_mode ()
+                ? (ENGLISH ? "Dry Run: backup already planned, skip duplicate backup: "
+                           : "Dry Run: 已计划备份，跳过重复备份: ")
+                : (ENGLISH ? "Original backup already preserved, skip backup: "
+                           : "已保留原始备份，跳过备份: ");
+              char *full_msg = xy_2strcat (msg, path);
+              chsrc_alert2 (full_msg);
+              free (full_msg);
               return;
             }
         }
 
-      if (!in_dry_run_mode ())
-        xy_seq_push (backed_up_paths, xy_strdup (norm_path));
+      xy_seq_push (backed_up_paths, xy_strdup (norm_path));
     }
 
   log_for_file_backup_op (path);
-  if (in_dry_run_mode ())
+  if (chsrc_in_dry_run_mode ())
     {
       free (norm_path);
       return;
