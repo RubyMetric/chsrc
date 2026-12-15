@@ -50,6 +50,11 @@ sub dry_cli {
     unlike ($output, qr/全自动换源完成/, 'set -dry npm: no false success');
     dry_cli ('reset -dry npm', 0, qr{https://registry\.npmjs\.org/.*Dry Run: 未做任何修改}s);
 
+    my $permission = $^O eq 'MSWin32' ? 'Administrator' : 'root';
+    my $system = dry_cli ('set -dry -en -scope=system rustup tuna', 0,
+                          qr/Dry Run: $permission permission is not checked.*Dry Run: no changes were made/s);
+    unlike ($system, qr/restart your terminal|re-login/, 'system preview skips activation instructions');
+
     for my $command (qw(get g measure mea m cesu ce c list ls issue)) {
         dry_cli ("$command -dry npm", 2, qr/-dry 仅适用于 `set` 和 `reset` 命令/);
     }
