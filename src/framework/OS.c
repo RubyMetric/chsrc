@@ -10,7 +10,7 @@
  *               | @NewbieXvwu
  *               |
  * Created On    : <2023-08-29>
- * Last Modified : <2026-12-05>
+ * Last Modified : <2026-12-07>
  *
  * chsrc OS operations
  * ------------------------------------------------------------*/
@@ -22,16 +22,12 @@
 static void
 log_for_os_operation (const char *op, const char *details)
 {
-  char *planned_op = CHINESE ?
-    xy_2strcat ("计划", op) : xy_2strcat ("Planned ", op);
-
-  char *prompt2 = in_dry_run_mode ()
-    ? xy_strdup (planned_op)
+  char *prompt2 = chsrc_in_dry_run_mode ()
+    ? (CHINESE ? xy_2strcat ("计划", op) : xy_2strcat ("Planned ", op))
     : xy_strdup (op);
 
   xy_log_brkt (blue (App_Name), bdblue (prompt2), blue (details));
 
-  free (planned_op);
   free (prompt2);
   fflush (stdout);
 }
@@ -285,6 +281,27 @@ chsrc_is_root (void)
 }
 
 
+/* 权限不足时返回静态错误文案。Dry Run 仅提示，不查询系统权限。 */
+static char *
+chsrc_root_permission_error (void)
+{
+  if (chsrc_in_dry_run_mode ())
+    {
+      char *msg = xy.on_windows
+        ? (ENGLISH ? "Dry Run: Administrator permission is not checked" : "Dry Run: 未检查管理员权限")
+        : (ENGLISH ? "Dry Run: root permission is not checked" : "Dry Run: 未检查 root 权限");
+      chsrc_note2 (msg);
+      return NULL;
+    }
+
+  if (chsrc_is_root ()) return NULL;
+  if (xy.on_windows)
+    return ENGLISH ? "Please run the terminal as Administrator to ensure the necessary permissions"
+                   : "请以管理员身份运行终端来保证必要的权限";
+  return ENGLISH ? "Use sudo before the command or switch to root to ensure the necessary permissions"
+                 : "请在命令前使用 sudo 或切换为root用户来保证必要的权限";
+}
+
 /**
  * @brief 确保当前用户具有 root 权限
  *
@@ -298,20 +315,8 @@ chsrc_is_root (void)
 void
 chsrc_MUST_be_root ()
 {
-  if (chsrc_is_root ())
-    return;
-
-  char *msg = NULL;
-  if (xy.on_windows)
-    {
-      msg = ENGLISH ? "Please run the terminal as Administrator to ensure the necessary permissions"
-                    : "请以管理员身份运行终端来保证必要的权限";
-    }
-  else
-    {
-      msg = ENGLISH ? "Use sudo before the command or switch to root to ensure the necessary permissions"
-                    : "请在命令前使用 sudo 或切换为root用户来保证必要的权限";
-    }
+  char *msg = chsrc_root_permission_error ();
+  if (!msg) return;
   chsrc_error (msg);
   exit (Exit_UserCause);
 }
@@ -332,8 +337,10 @@ chsrc_run (const char *cmd, int run_option)
 
   log_for_os_operation (CHINESE ? "执行命令" : "EXECUTE", cmd);
 
-  if (in_dry_run_mode())
+  if (chsrc_in_dry_run_mode())
     {
+      if (! (RunOpt_No_Last_New_Line & run_option))
+        br();
       return; // Dry Run 此时立即结束，并不真正执行
     }
 
@@ -376,7 +383,7 @@ chsrc_run_directly (const char *cmd)
 {
   log_for_os_operation (CHINESE ? "执行命令" : "EXECUTE", cmd);
 
-  if (in_dry_run_mode())
+  if (chsrc_in_dry_run_mode())
     {
       return 0; // Dry Run 此时立即结束，并不真正执行
     }

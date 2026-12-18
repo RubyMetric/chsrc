@@ -223,6 +223,20 @@ debug: build-in-debug-mode
 
 test: test-make-var test-xy test-fw test-tx-files-update
 
+ifeq ($(On-Windows), 1)
+test: test-env-win32
+
+test-env-win32: CFLAGS += $(CFLAGS_debug)
+test-env-win32:
+	@$(CC) test/env-win32.c $(CFLAGS) $(LDLIBS_win) -o env-win32-test
+	@./env-win32-test
+else
+test: test-env
+
+test-env: build-in-dev-mode test-fw
+	@python3 test/env.py
+endif
+
 test-make-var:
 	@echo "On-Linux: $(On-Linux)"
 	@echo "On-Windows: $(On-Windows)"
@@ -270,7 +284,8 @@ clean:
 	-@rm *.res  2>/dev/null
 	-@rm xy     2>/dev/null
 	-@rm fw     2>/dev/null
-	-@rm tx-files-update   2>/dev/null
+	-@rm tx-files-update-test 2>/dev/null
+	-@rm env-win32-test.exe 2>/dev/null
 	-@rm README.md.bak*    2>/dev/null
 
 	-@rm chsrc  					 2>/dev/null
@@ -303,4 +318,4 @@ install: $(ReleaseMode-Target-Name)
 
 .PHONY: all b build bd br bcir d t check c \
 	build-in-dev-mode build-in-debug-mode build-in-release-mode build-in-ci-release-mode \
-	debug test test-make-var test-xy test-fw test-tx-files-update fastcheck test-cli clean install build-deb clean-deb rawstr4c
+	debug test test-make-var test-xy test-fw test-tx-files-update test-env test-env-win32 fastcheck test-cli clean install build-deb clean-deb rawstr4c
