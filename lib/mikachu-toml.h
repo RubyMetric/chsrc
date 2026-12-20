@@ -320,4 +320,67 @@ mktoml_append_segment (const char *content, const char *segment)
   return mktoml_insert_before (content, content + strlen (content), segment);
 }
 
+static char *
+mktoml_get_string_in_table (const char *content, const char *table_header, const char *key)
+{
+  const char *p = content;
+  if (table_header)
+    {
+      const char *table = mktoml_find_table (content, table_header);
+      if (!table) return NULL;
+      p = mktoml_next_line (table);
+    }
+
+  const char *end = mktoml_find_section_end (p);
+  const char *line = mktoml_find_key_in_section (p, end, key);
+  if (!line) return NULL;
+  return mktoml_extract_string_value (line);
+}
+
+static char *
+mktoml_set_string_in_table (const char *content, const char *table_header, const char *key, const char *value)
+{
+  char *escaped = mktoml_escape_basic_string (value);
+  const char *first = content;
+
+  if (table_header)
+    {
+      const char *table = mktoml_find_table (content, table_header);
+      if (!table)
+        {
+          size_t seg_len = strlen (table_header) + strlen (key) + strlen (escaped) + 16;
+          char *seg = calloc (seg_len, 1);
+          snprintf (seg, seg_len, "%s\n%s = \"%s\"\n", table_header, key, escaped);
+          free (escaped);
+          char *ret = mktoml_append_segment (content, seg);
+          free (seg);
+          return ret;
+        }
+      first = mktoml_next_line (table);
+    }
+
+  const char *end = mktoml_find_section_end (first);
+  const char *old_line = mktoml_find_key_in_section (first, end, key);
+
+  if (old_line)
+    {
+      size_t newlen = strlen (key) + strlen (escaped) + 32;
+      char *new_line = malloc (newlen);
+      snprintf (new_line, newlen, "%s = \"%s\"", key, escaped);
+      char *ret = mktoml_replace_line (content, old_line, new_line);
+      free (new_line);
+      free (escaped);
+      return ret;
+    }
+
+  const char *insert_at = end ? end : content + strlen (content);
+  size_t seglen = strlen (key) + strlen (escaped) + 32;
+  char *seg = malloc (seglen);
+  snprintf (seg, seglen, "%s = \"%s\"\n", key, escaped);
+  char *ret = mktoml_insert_before (content, insert_at, seg);
+  free (seg);
+  free (escaped);
+  return ret;
+}
+
 #endif
