@@ -1,21 +1,27 @@
 /* ------------------------------------------------------------
- * SPDX-License-Identifier: GPL-3.0-or-later
+ * SPDX-License-Identifier: MIT
  * -------------------------------------------------------------
  * Lib Authors   : Mikachu2333 <linkchou@yandex.com>
  * Contributors  : 曾奥然      <ccmywish@qq.com>
  *               |
  * Created On    : <2026-08-02>
- * Last Modified : <2026-08-13>
+ * Last Modified : <2026-12-20>
  *
  *
  *    mikachu-toml.h: 由 Mikachu2333 编写的简易 TOML 解析库
  *
- * 这里只实现 chsrc 当前需要的 TOML 子集，不是完整 TOML 解析器：
+ * 这里只实现受限的 TOML 子集，不是完整 TOML 解析器：
  * 以行定位表头和键，并支持 basic/literal string 的有限读取与写入
  * ------------------------------------------------------------*/
 
 #ifndef MIKACHU_TOML_H
 #define MIKACHU_TOML_H
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 
 static bool
 mktoml_key_prefix (const char *p, const char *key)
@@ -45,20 +51,42 @@ static bool
 mktoml_header_match (const char *p, const char *header)
 {
   p = mktoml_skip_indent (p);
-  size_t hl = strlen (header);
-  if (strncmp (p, header, hl) == 0)
+
+  int depth = 0;
+  while (header[depth] == '[' && p[depth] == '[' && depth < 2) depth++;
+  if (depth == 0 || header[depth] == '[' || p[depth] == '[') return false;
+
+  const char *hp = header + depth;
+  const char *pp = p + depth;
+  if (*hp == ']' || *pp == ']') return false;
+
+  while (*hp && *hp != ']')
     {
-      char c = p[hl];
-      return c == '\n' || c == '\r' || c == '\0' || c == ' ' || c == '\t' || c == '#';
+      char hq = (*hp == '"' || *hp == '\'') ? *hp++ : '\0';
+      char pq = (*pp == '"' || *pp == '\'') ? *pp++ : '\0';
+      while (*hp && (hq ? *hp != hq : (*hp != '.' && *hp != ']')))
+        {
+          if ((!pq && (*pp == '.' || *pp == ']')) || *pp != *hp) return false;
+          pp++;
+          hp++;
+        }
+      if (hq) { if (*hp != hq) return false; hp++; }
+      if (pq) { if (*pp != pq) return false; pp++; }
+      if (*hp == '.')
+        {
+          if (*pp != '.') return false;
+          pp++;
+          hp++;
+          if (*hp == '.' || *hp == ']') return false;
+        }
     }
-  if (strcmp (header, "[tool.uv]") == 0
-      && (strncmp (p, "[tool.\"uv\"]", 11) == 0
-          || strncmp (p, "[tool.'uv']", 11) == 0))
+
+  for (int i = 0; i < depth; i++)
     {
-      char c = p[11];
-      return c == '\n' || c == '\r' || c == '\0' || c == ' ' || c == '\t' || c == '#';
+      if (hp[i] != ']' || pp[i] != ']') return false;
     }
-  return false;
+  char c = pp[depth];
+  return c == '\n' || c == '\r' || c == '\0' || c == ' ' || c == '\t' || c == '#';
 }
 
 static const char *
@@ -290,6 +318,69 @@ static char *
 mktoml_append_segment (const char *content, const char *segment)
 {
   return mktoml_insert_before (content, content + strlen (content), segment);
+}
+
+static char *
+mktoml_get_string_in_table (const char *content, const char *table_header, const char *key)
+{
+  const char *p = content;
+  if (table_header)
+    {
+      const char *table = mktoml_find_table (content, table_header);
+      if (!table) return NULL;
+      p = mktoml_next_line (table);
+    }
+
+  const char *end = mktoml_find_section_end (p);
+  const char *line = mktoml_find_key_in_section (p, end, key);
+  if (!line) return NULL;
+  return mktoml_extract_string_value (line);
+}
+
+static char *
+mktoml_set_string_in_table (const char *content, const char *table_header, const char *key, const char *value)
+{
+  char *escaped = mktoml_escape_basic_string (value);
+  const char *first = content;
+
+  if (table_header)
+    {
+      const char *table = mktoml_find_table (content, table_header);
+      if (!table)
+        {
+          size_t seg_len = strlen (table_header) + strlen (key) + strlen (escaped) + 16;
+          char *seg = calloc (seg_len, 1);
+          snprintf (seg, seg_len, "%s\n%s = \"%s\"\n", table_header, key, escaped);
+          free (escaped);
+          char *ret = mktoml_append_segment (content, seg);
+          free (seg);
+          return ret;
+        }
+      first = mktoml_next_line (table);
+    }
+
+  const char *end = mktoml_find_section_end (first);
+  const char *old_line = mktoml_find_key_in_section (first, end, key);
+
+  if (old_line)
+    {
+      size_t newlen = strlen (key) + strlen (escaped) + 32;
+      char *new_line = malloc (newlen);
+      snprintf (new_line, newlen, "%s = \"%s\"", key, escaped);
+      char *ret = mktoml_replace_line (content, old_line, new_line);
+      free (new_line);
+      free (escaped);
+      return ret;
+    }
+
+  const char *insert_at = end ? end : content + strlen (content);
+  size_t seglen = strlen (key) + strlen (escaped) + 32;
+  char *seg = malloc (seglen);
+  snprintf (seg, seglen, "%s = \"%s\"\n", key, escaped);
+  char *ret = mktoml_insert_before (content, insert_at, seg);
+  free (seg);
+  free (escaped);
+  return ret;
 }
 
 #endif
