@@ -1,21 +1,27 @@
 /* ------------------------------------------------------------
- * SPDX-License-Identifier: GPL-3.0-or-later
+ * SPDX-License-Identifier: MIT
  * -------------------------------------------------------------
  * Lib Authors   : Mikachu2333 <linkchou@yandex.com>
  * Contributors  : 曾奥然      <ccmywish@qq.com>
  *               |
  * Created On    : <2026-08-02>
- * Last Modified : <2026-08-13>
+ * Last Modified : <2026-12-20>
  *
  *
  *    mikachu-toml.h: 由 Mikachu2333 编写的简易 TOML 解析库
  *
- * 这里只实现 chsrc 当前需要的 TOML 子集，不是完整 TOML 解析器：
+ * 这里只实现受限的 TOML 子集，不是完整 TOML 解析器：
  * 以行定位表头和键，并支持 basic/literal string 的有限读取与写入
  * ------------------------------------------------------------*/
 
 #ifndef MIKACHU_TOML_H
 #define MIKACHU_TOML_H
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 
 static bool
 mktoml_key_prefix (const char *p, const char *key)
@@ -45,20 +51,42 @@ static bool
 mktoml_header_match (const char *p, const char *header)
 {
   p = mktoml_skip_indent (p);
-  size_t hl = strlen (header);
-  if (strncmp (p, header, hl) == 0)
+
+  int depth = 0;
+  while (header[depth] == '[' && p[depth] == '[' && depth < 2) depth++;
+  if (depth == 0 || header[depth] == '[' || p[depth] == '[') return false;
+
+  const char *hp = header + depth;
+  const char *pp = p + depth;
+  if (*hp == ']' || *pp == ']') return false;
+
+  while (*hp && *hp != ']')
     {
-      char c = p[hl];
-      return c == '\n' || c == '\r' || c == '\0' || c == ' ' || c == '\t' || c == '#';
+      char hq = (*hp == '"' || *hp == '\'') ? *hp++ : '\0';
+      char pq = (*pp == '"' || *pp == '\'') ? *pp++ : '\0';
+      while (*hp && (hq ? *hp != hq : (*hp != '.' && *hp != ']')))
+        {
+          if ((!pq && (*pp == '.' || *pp == ']')) || *pp != *hp) return false;
+          pp++;
+          hp++;
+        }
+      if (hq) { if (*hp != hq) return false; hp++; }
+      if (pq) { if (*pp != pq) return false; pp++; }
+      if (*hp == '.')
+        {
+          if (*pp != '.') return false;
+          pp++;
+          hp++;
+          if (*hp == '.' || *hp == ']') return false;
+        }
     }
-  if (strcmp (header, "[tool.uv]") == 0
-      && (strncmp (p, "[tool.\"uv\"]", 11) == 0
-          || strncmp (p, "[tool.'uv']", 11) == 0))
+
+  for (int i = 0; i < depth; i++)
     {
-      char c = p[11];
-      return c == '\n' || c == '\r' || c == '\0' || c == ' ' || c == '\t' || c == '#';
+      if (hp[i] != ']' || pp[i] != ']') return false;
     }
-  return false;
+  char c = pp[depth];
+  return c == '\n' || c == '\r' || c == '\0' || c == ' ' || c == '\t' || c == '#';
 }
 
 static const char *
