@@ -277,6 +277,11 @@ static inline void *
 xy_malloc0 (size_t size)
 {
   void *ptr = malloc (size);
+  if (!ptr)
+    {
+      /* xy 预设内存总是够的，不要让程序继续运行下去，否则会毫无意义 */
+      xy_breakdown ("memory not enough");
+    }
   memset (ptr, 0, size);
   return ptr;
 }
