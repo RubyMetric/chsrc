@@ -10,7 +10,7 @@
  *               | AnonTokio    <anontokio@163.com>
  *               |
  * Created On    : <2023-08-28>
- * Last Modified : <2026-12-09>
+ * Last Modified : <2026-12-22>
  *
  *
  *                     xy: 襄阳、咸阳
@@ -38,7 +38,7 @@
 #ifndef XY_H
 #define XY_H
 
-#define XY_Version       "v0.3.0-2026/12/07"
+#define XY_Version       "v0.3.1-2026/12/22"
 #define XY_Maintain_URL  "https://github.com/RubyMetric/chsrc/blob/dev/lib/xy.h"
 #define XY_Maintain_URL2 "https://gitee.com/RubyMetric/chsrc/blob/dev/lib/xy.h"
 
@@ -579,6 +579,60 @@ xy_str2float (const char *str)
     return 0.0f;
 
   return value;
+}
+
+
+
+/**
+ * @brief 类似 sprintf()，但自动分配足够大的内存存放结果
+ *
+ * @param format printf 风格的格式字符串，不可为 NULL
+ * @param ...    与 format 对应的参数
+ *
+ * @return 格式化后的新字符串；format 为 NULL 或出错时返回 NULL
+ *
+ * @memory SAFE
+ *   return caller-free
+ */
+static char *
+xy_sprintf (const char *format, ...)
+{
+  if (!format)
+    {
+      xyPriv_warn ("xy_sprintf(): called with NULL format!");
+      return NULL;
+    }
+
+  va_list args;
+  va_list args_copy;
+  va_start (args, format);
+
+  /* va_copy 不会遍历或消费 va_list 中的可变参数 */
+  va_copy (args_copy, args);
+
+  /**
+   * 第一次调用只计算所需长度，不写入任何内容； snprintf(), vsnprintf() 都可传NULL，而 sprintf() 不可
+   * 第二次调用使用 args_copy，因为 va_list 只能被遍历一次
+   */
+  int len = vsnprintf (NULL, 0, format, args);
+  va_end (args);
+
+  if (len < 0)
+    {
+      va_end (args_copy);
+      return NULL;
+    }
+
+  char *ret = xy_malloc0 ((size_t) len + 1);
+  if (!ret)
+    {
+      va_end (args_copy);
+      return NULL;
+    }
+
+  vsnprintf (ret, (size_t) len + 1, format, args_copy);
+  va_end (args_copy);
+  return ret;
 }
 
 

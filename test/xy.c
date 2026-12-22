@@ -6,7 +6,7 @@
  *               | Mikachu2333 <linkchou@yandex.com>
  * Contributors  : Nul None    <nul@none.org>
  * Created On    : <2023-08-30>
- * Last Modified : <2026-11-11>
+ * Last Modified : <2026-12-22>
  *
  * Test xy.h
  * ------------------------------------------------------------*/
@@ -150,6 +150,21 @@ main (int argc, char const *argv[])
               xy_str_gsub ("abcdefabcdef", "abc", "XIANG")); // 扩张
   assert_str ("DEFdefDEFdef",
               xy_str_gsub ("abcdefabcdef", "abc", "DEF")); // 等量
+
+  char *sprintf_mixed = xy_sprintf ("hello %s %d|%5.2f", "world", 42, 3.14159);
+  assert_str ("hello world 42| 3.14", sprintf_mixed);
+  free (sprintf_mixed);
+
+  char *sprintf_empty = xy_sprintf ("%s", "");
+  assert_str ("", sprintf_empty);
+  free (sprintf_empty);
+
+  char *sprintf_long = xy_sprintf ("%0*d", 3000, 7);
+  assert (3000 == strlen (sprintf_long));
+  assert (sprintf_long[2999] == '7' && sprintf_long[0] == '0');
+  free (sprintf_long);
+
+  assert (NULL == xy_sprintf (NULL));
 
 
   assert (xy_file_exist ("./doc/image/chsrc.png"));
