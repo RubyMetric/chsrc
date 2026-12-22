@@ -201,12 +201,8 @@ xyPriv_breakdown (const char *file, int line, const char *func, const char *reas
 #define xy_unreached()      xy_breakdown("This code shouldn't be reached")
 #define xy_cant_be_null(p)  do { if(!p) xy_breakdown("This pointer can't be null"); } while(0)
 
-
-static inline void
-xyPriv_warn (char *str)
-{
-  fprintf (stderr, "[xy.h] %s\n", str);
-}
+/* @note __func__ 不是字符串字面量，而是一个隐式声明的变量（C99 起的预定义标识符） */
+#define xyPriv_warn(str) do { fprintf (stderr, "[xy.h] %s(): %s\n", __func__, str); } while(0)
 
 static void xyPriv_print_int    (int n) {printf ("%d", n);}
 static void xyPriv_print_long   (long n) {printf ("%ld", n);}
@@ -479,7 +475,7 @@ xy_strdup (const char *str)
 {
   if (!str)
     {
-      xyPriv_warn ("xy_strdup(): called with NULL!");
+      xyPriv_warn ("called with NULL!");
       return NULL;
     }
 
@@ -604,7 +600,7 @@ xy_sprintf (const char *format, ...)
 {
   if (!format)
     {
-      xyPriv_warn ("xy_sprintf(): called with NULL format!");
+      xyPriv_warn ("called with NULL format!");
       return NULL;
     }
 
@@ -1480,7 +1476,7 @@ xy_run_iter_lines (const char *cmd,  unsigned long n,  bool (*func) (const char 
   FILE *stream = xy_popen (cmd, "r");
   if (stream == NULL)
     {
-      xyPriv_warn ("xy_run_iter_lines(): popen() failed");
+      xyPriv_warn ("popen() failed");
       free (buf);
       return NULL;
     }
@@ -1564,7 +1560,7 @@ xy_run_get_stdout (const char *cmd, char **output)
   FILE *stream = xy_popen (cmd, "r");
   if (stream == NULL)
     {
-      xyPriv_warn ("xy_run_get_stdout(): popen() failed");
+      xyPriv_warn ("popen() failed");
       free (buf);
       return -1;
     }
