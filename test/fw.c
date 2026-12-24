@@ -62,6 +62,18 @@ main (int argc, char const *argv[])
   print ("chsrc: CPU cores = ");
   println (chsrc_get_cpucore ());
 
+  assert (hp_is_shell_safe_url ("https://user:pass%26word@mirrors.example.com:8080/repository/npm/"));
+  assert (hp_is_shell_safe_url ("http://[::1]:4873/~me/a-b_c.d+e,f=g"));
+  assert (!hp_is_shell_safe_url (NULL));
+  assert (!hp_is_shell_safe_url ("mirrors.example.com"));
+  char *shell_special_chars = " \t\n;&|<>()$`\\\"'*?{}!#^";
+  for (size_t i=0; i<strlen (shell_special_chars); i++)
+    {
+      char url[] = "https://mirrors.example.com/_/";
+      url[strlen (url) - 2] = shell_special_chars[i];
+      assert (!hp_is_shell_safe_url (url));
+    }
+
   // chsrc_run_in_inline_pwsh_shell ("Write-Host \"Hello from inline PowerShell\"");
 
   if (xy.on_windows)

@@ -94,6 +94,7 @@ chsrc_register_all_contributors ()
   chsrc_register_contributor ("@JIAFALSEDREAM",  "假发",           "jiafa@hello-happy.world",         NULL);
   chsrc_register_contributor ("@yayoinoyume",    "YAYOI27",        "yayoi27@yayoi.uk",               NULL);
   chsrc_register_contributor ("@izitn",          "izitn",          "izitn@hotmail.com",                     NULL);
+  chsrc_register_contributor ("@peteti-avinash", "peteti-avinash", "222154842+peteti-avinash@users.noreply.github.com", NULL);
 
   /**
    * AI贡献者：

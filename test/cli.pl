@@ -130,6 +130,11 @@ like `$CHSRC set uv abcd 2>&1`,  $set_uv_abcd, 'chsrc set uv abcd';
 my $set_uv_url = qr/该 combo target 不支持用户自定义源/;
 like `$CHSRC set uv $URL 2>&1`,  $set_uv_url, "chsrc set uv $URL";
 
+# 用户自定义的 URL 中不能含有 shell 特殊字符
+my $unsafe_url = 'https://abc.com/;echo';
+like `$CHSRC set npm "$unsafe_url" 2>&1`,      qr/URL 中不能含有空格、引号/,   "chsrc set npm $unsafe_url";
+like `$CHSRC set -en npm "$unsafe_url" 2>&1`,  qr/The URL must not contain/,  "chsrc set -en npm $unsafe_url";
+
 # js combo
 my $set_js_url = qr/最后更新.*\n最后更新.*\n最后更新/;
 # 如果有 npm, yarn, pnpm 这三个子目标，再打开此测试
