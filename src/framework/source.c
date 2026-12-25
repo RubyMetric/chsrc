@@ -210,7 +210,7 @@ measure_speed_for_every_source (Source sources[], int size, double speed_records
         }
       else if (!provider_skip && provider_speed_url)
         {
-          if (hp_is_url (provider_speed_url))
+          if (helper_is_url (provider_speed_url))
             {
               url = xy_strdup (provider_speed_url);
               chsrc_debug ("m", xy_2strcat ("使用镜像站整体测速链接: ", url));
@@ -223,7 +223,7 @@ measure_speed_for_every_source (Source sources[], int size, double speed_records
 
       if (dedicated_speed_url)
         {
-          if (hp_is_url (dedicated_speed_url))
+          if (helper_is_url (dedicated_speed_url))
             {
               url = xy_strdup (dedicated_speed_url);
               has_dedicated_speed_url = true;
@@ -593,7 +593,7 @@ chsrc_yield_source (Target *target, char *option)
   char *user_defined_url = NULL;
   char *mirror_code = NULL;
 
-  if (hp_is_url (option))
+  if (helper_is_url (option))
     {
       user_defined_url = option;
     }
@@ -617,7 +617,7 @@ chsrc_yield_source (Target *target, char *option)
           chsrc_error (ENGLISH ? en_msg : zh_msg);
           exit (Exit_Unsupported);
         }
-      if (!hp_is_shell_safe_url (user_defined_url))
+      if (!helper_is_shell_safe_url (user_defined_url))
         {
           chsrc_error (ENGLISH ? "The URL must not contain spaces, quotes or shell special characters such as ; & | $, please percent-encode them"
                                : "URL 中不能含有空格、引号或 ; & | $ 等 shell 特殊字符，请使用百分号编码");

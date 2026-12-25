@@ -938,7 +938,7 @@ waiter_handle_Set_Source (Target *target, const char *input, char *option)
   char *user_defined_url = NULL;
   char *mirror_code = NULL;
 
-  if (hp_is_url (option))
+  if (helper_is_url (option))
     {
       user_defined_url = option;
     }

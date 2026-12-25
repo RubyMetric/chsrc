@@ -12,7 +12,7 @@
  * ------------------------------------------------------------*/
 
 bool
-hp_is_url (const char *str)
+helper_is_url (const char *str)
 {
   if (!str)
     return false;
@@ -26,9 +26,9 @@ hp_is_url (const char *str)
  * 引号以及 `;` `&` `|` `$` 等 shell 特殊字符，确实需要时可以用百分号编码代替，如 `%26`
  */
 bool
-hp_is_shell_safe_url (const char *str)
+helper_is_shell_safe_url (const char *str)
 {
-  if (!hp_is_url (str))
+  if (!helper_is_url (str))
     return false;
 
   const char *allowed = "abcdefghijklmnopqrstuvwxyz"
@@ -41,7 +41,7 @@ hp_is_shell_safe_url (const char *str)
  * @return 一律返回新字符串
  */
 char *
-hp_remove_trailing_slash (char *str)
+helper_remove_trailing_slash (char *str)
 {
   char *newstr = xy_strdup (str);
   size_t len = strlen (newstr);
@@ -54,7 +54,7 @@ hp_remove_trailing_slash (char *str)
  * @return 一律返回新字符串
  */
 char *
-hp_ensure_trailing_slash (char *str)
+helper_ensure_trailing_slash (char *str)
 {
   size_t len = strlen (str);
   if (len == 0 || str[len - 1] == '/')
