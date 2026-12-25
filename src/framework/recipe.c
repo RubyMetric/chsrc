@@ -87,8 +87,8 @@ chsrc_debug_target (Target *target)
       printf ("  Sources: %p\n", target->sources);
       printf ("  Sources Count: %d\n", target->sources_n);
 
-      printf ("  Chefs Count: %d\n", xy_seq_len(target->authors));
-      printf ("  Sauciers Count: %d\n", xy_seq_len(target->contributors));
+      printf ("  Recipe authors Count: %d\n", xy_seq_len(target->authors));
+      printf ("  Recipe contributors Count: %d\n", xy_seq_len(target->contributors));
     }
 #endif
 }
@@ -390,7 +390,7 @@ recipe_set_default_scope (Target *target, Scope scope)
       chsrc_breakdown ("无效的 scope 参数");
     }
 
-  /* 防止 chef 们写错 */
+  /* 防止开发者写错 */
   if (!scope_cap_is_runnable (cap))
     {
       chsrc_breakdown ("该作用域未被明确支持，无法设置为默认作用域");
@@ -469,7 +469,7 @@ chsrc_verify_contributor (const char *id)
 
 
 /**
- * @brief 设置 Chefs (recipe 主要作者)
+ * @brief 设置 recipe 主要作者
  */
 void
 recipe_set_authors (Target *target, size_t count, ...)
