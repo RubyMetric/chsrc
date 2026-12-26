@@ -243,7 +243,7 @@ cli_print_target_features (Target *target, const char *input_target_name)
         }
       else
         {
-          xy_unreached();
+          xy_unreachable();
         }
 
       char *msg = NULL;
@@ -276,7 +276,7 @@ cli_print_target_features (Target *target, const char *input_target_name)
           puts (msg);
           break;
         default:
-          xy_unreached();
+          xy_unreachable();
         }
     }
     Scope default_scope = target->default_scope;
@@ -296,7 +296,7 @@ cli_print_target_features (Target *target, const char *input_target_name)
         default_scope_name = CHINESE ? "由实现定义" : "Implementation Defined Scope";
         break;
       default:
-        xy_unreached();
+        xy_unreachable();
       }
     char *default_prefix = CHINESE ? "默认作用域 | chsrc set -scope=default "
                                    : "Default Scope | chsrc set -scope=default ";

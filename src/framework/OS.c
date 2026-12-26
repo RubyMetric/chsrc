@@ -472,7 +472,7 @@ chsrc_view_env (const char *var1, ...)
   else
     {
       /* 必须给一个参数 */
-      xy_unreached();
+      xy_unreachable();
     }
 }
 

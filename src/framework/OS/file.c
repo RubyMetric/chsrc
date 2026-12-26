@@ -338,7 +338,7 @@ chsrc_create_temp_file (const char *filename, const char *postfix, bool loud, ch
       free (tmpfile);
 
       chsrc_error2 ("在 Windows 上，创建临时文件时必须指定返回的临时文件名");
-      xy_unreached ();
+      xy_unreachable ();
     }
 
   if (tmpfilepath)

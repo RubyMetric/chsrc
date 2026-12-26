@@ -123,7 +123,7 @@ void
 chsrc_register_contributor (char *id, char *name, char *email, char *display_name)
 {
   if (!id || !name || !email)
-    xy_unreached();
+    xy_unreachable();
 
   Contributor *contributor = xy_malloc0 (sizeof (Contributor));
   contributor->id = xy_strdup (id);
@@ -189,7 +189,7 @@ chef_set_repoURL (Target *target, SourceProvider *provider, char *url)
         }
     }
 
-  xy_unreached();
+  xy_unreachable();
 }
 
 
@@ -225,7 +225,7 @@ chef_set_smURL_with_func (
         }
     }
 
-  xy_unreached();
+  xy_unreachable();
 }
 
 

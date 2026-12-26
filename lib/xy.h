@@ -10,7 +10,7 @@
  *               | AnonTokio    <anontokio@163.com>
  *               |
  * Created On    : <2023-08-28>
- * Last Modified : <2026-12-22>
+ * Last Modified : <2026-12-26>
  *
  *
  *                     xy: 襄阳、咸阳
@@ -198,7 +198,7 @@ xyPriv_breakdown (const char *file, int line, const char *func, const char *reas
 
 #define xy_unsupported()    xy_breakdown("Unsuppoted")
 #define xy_unimplemented()  xy_breakdown("Unimplemented temporarily")
-#define xy_unreached()      xy_breakdown("This code shouldn't be reached")
+#define xy_unreachable()      xy_breakdown("This code shouldn't be reached")
 #define xy_cant_be_null(p)  do { if(!p) xy_breakdown("This pointer can't be null"); } while(0)
 
 /* @note __func__ 不是字符串字面量，而是一个隐式声明的变量（C99 起的预定义标识符） */
@@ -1316,7 +1316,7 @@ xyPriv_log (int level, const char *prompt, const char *content)
     }
   else
     {
-      xy_unreached();
+      xy_unreachable();
     }
 
   if (to_stderr)
@@ -1409,7 +1409,7 @@ xyPriv_log_brkt (int level, const char *prompt1, const char *prompt2, const char
     }
   else
     {
-      xy_unreached();
+      xy_unreachable();
     }
 
   if (to_stderr)

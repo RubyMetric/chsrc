@@ -315,7 +315,7 @@ measure_speed_for_every_source (Source sources[], int size, double speed_records
         }
       else
         {
-          xy_unreached();
+          xy_unreachable();
         }
     }
 }
@@ -845,7 +845,7 @@ chsrc_conclude (Source *source)
   else
     {
       fprintf (stderr, "chsrc: Wrong change type: %d\n", ProgStatus.chgtype);
-      xy_unreached();
+      xy_unreachable();
     }
 }
 
