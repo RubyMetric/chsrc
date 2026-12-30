@@ -12,8 +12,8 @@ pl_rye_prepare (void)
   recipe_prepare_this (pl_rye, gsr);
 
   recipe_set_created_on   (this, "2024-12-06");
-  recipe_set_last_updated (this, "2025-08-09");
-  recipe_set_revision_times (this, 3);
+  recipe_set_last_updated (this, "2026-12-30");
+  recipe_set_revision_times (this, 4);
 
   recipe_set_authors (this, 1, "@ccmywish");
   recipe_set_contributors (this, 0);
@@ -57,7 +57,7 @@ pl_rye_setsrc (char *option)
   /* 并不在 Python combo 中，所以不考虑 target group mode 情况，仅使用 PyPI 提供的源 */
   Source source = chsrc_yield_source_and_confirm (&pl_pypi_target, option);
 
-  const char *content = RAWSTR_pl_rye_config;
+  const char *content = RAWSTR_pl_py_rye_config;
 
   content = xy_str_gsub (content, "@1@", source.mirror->abbr);
   content = xy_str_gsub (content, "@2@", source.url);
