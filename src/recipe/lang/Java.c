@@ -29,7 +29,7 @@ pl_java_prepare ()
   recipe_allow_user_define(this);
 
   // 阿里巴巴开源镜像站需要修改为此才能测速
-  // https://github.com/RubyMetric/chsrc/issues/238#issuecomment-3162367686
+  // https://github.com/TrueObject/chsrc/issues/238#issuecomment-3162367686
   recipe_set_user_agent ("Maven/3.9.11");
 
   def_sources_begin()
@@ -73,7 +73,7 @@ pl_java_is_maven_home_line (const char *line)
 
 
 /**
- * @consult https://github.com/RubyMetric/chsrc/pull/268#issuecomment-3209071819
+ * @consult https://github.com/TrueObject/chsrc/pull/268#issuecomment-3209071819
  */
 char *
 pl_java_find_maven_config ()

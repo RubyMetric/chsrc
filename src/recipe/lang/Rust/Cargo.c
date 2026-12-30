@@ -29,7 +29,7 @@ pl_rust_cargo_prepare (void)
   /**
    * @warning 2025-12-29:
    *   许多镜像站的 dl 字段指向 static.crates.io，因此测速链接也指向 static.crates.io，原API失效
-   *   见: https://github.com/RubyMetric/chsrc/pull/330
+   *   见: https://github.com/TrueObject/chsrc/pull/330
    */
 #define url_postfix "api/v1/crates/windows/0.62.2/download"
 

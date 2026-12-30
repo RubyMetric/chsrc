@@ -42,6 +42,6 @@ E2E (End-to-End) 开发文档:
 
 ## 贡献指导
 
-若有任何问题，可在 [GitHub discussions](https://github.com/RubyMetric/chsrc/discussions) 中询问和讨论
+若有任何问题，可在 [GitHub discussions](https://github.com/TrueObject/chsrc/discussions) 中询问和讨论
 
 <br>

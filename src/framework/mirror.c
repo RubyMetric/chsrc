@@ -23,7 +23,7 @@
 /**
  * 教育网镜像
  *
- * @sync https://github.com/RubyMetric/chsrc/wiki
+ * @sync https://github.com/TrueObject/chsrc/wiki
  *
  * 排序部分参考 https://github.com/mirrorz-org/oh-my-mirrorz
  */

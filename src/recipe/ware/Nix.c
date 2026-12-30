@@ -7,7 +7,7 @@ def_target(wr_nix, "nix");
 /**
  * 运行时检查到底是哪种安装方式
  *
- * https://github.com/RubyMetric/chsrc/issues/337
+ * https://github.com/TrueObject/chsrc/issues/337
  */
 bool
 wr_nix_is_multi_user_installation_mode ()
@@ -72,8 +72,8 @@ wr_nix_check_cmd ()
 /**
  * @consult
  *    1. https://help.mirrors.cernet.edu.cn/nix-channels/
- *    2. https://gitee.com/RubyMetric/chsrc/issues/I83894
- *    3. https://github.com/RubyMetric/chsrc/issues/337
+ *    2. https://gitee.com/TrueObject/chsrc/issues/I83894
+ *    3. https://github.com/TrueObject/chsrc/issues/337
  */
 void
 wr_nix_setsrc (char *option)
@@ -90,7 +90,7 @@ wr_nix_setsrc (char *option)
   if (wr_nix_is_multi_user_installation_mode ())
     {
       config_file = system_scope_nix_config;
-      // https://github.com/RubyMetric/chsrc/issues/337#issuecomment-3979352975
+      // https://github.com/TrueObject/chsrc/issues/337#issuecomment-3979352975
       chsrc_MUST_be_root ();
     }
   else

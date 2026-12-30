@@ -30,8 +30,8 @@
  * 然的加入，逐渐成长为互相支持的伙伴。
  * ------------------------------------------------------------*/
 
-#define Chsrc_Maintain_URL   "https://github.com/RubyMetric/chsrc"
-#define Chsrc_Maintain_URL2  "https://gitee.com/RubyMetric/chsrc"
+#define Chsrc_Maintain_URL   "https://github.com/TrueObject/chsrc"
+#define Chsrc_Maintain_URL2  "https://gitee.com/TrueObject/chsrc"
 
 #include "framework/version.h"
 #include "framework/base.c"

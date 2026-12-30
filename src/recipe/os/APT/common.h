@@ -118,7 +118,7 @@ ensure_debian_or_ubuntu_old_sourcelist (int debian_type)
 
 
   /**
-   * 根据 https://github.com/RubyMetric/chsrc/issues/396
+   * 根据 https://github.com/TrueObject/chsrc/issues/396
    *
    *   FILE *f = fopen (OS_Apt_SourceList, "w");
    *   fwrite (makeup, strlen (makeup), 1, f);

@@ -55,7 +55,7 @@ This installer is only available for ${script:platform}.
 If you're looking for installation instructions for your operating system,
 please visit the following link:
 
-https://github.com/RubyMetric/chsrc
+https://github.com/TrueObject/chsrc
 "@
     exit
 }
@@ -75,7 +75,7 @@ function Output_Error () {
 }
 
 
-# https://github.com/RubyMetric/chsrc/issues/332
+# https://github.com/TrueObject/chsrc/issues/332
 function Get_System_Downloads_Dir {
     # 尝试从注册表获取实际的 Downloads 文件夹位置
     try {
@@ -165,11 +165,11 @@ function Set_URL {
 
     # Set URL
     if ($script:target_version -eq "pre") {
-        $script:url =  "https://gitee.com/RubyMetric/chsrc/releases/download/" + `
+        $script:url =  "https://gitee.com/TrueObject/chsrc/releases/download/" + `
                             "${script:target_version}/chsrc-${script:arch}-windows.exe"
     }
     else {
-        $script:url =  "https://gitee.com/RubyMetric/chsrc/releases/download/" + `
+        $script:url =  "https://gitee.com/TrueObject/chsrc/releases/download/" + `
                             "v" + "${script:target_version}/chsrc-${script:arch}-windows.exe"
     }
 

@@ -40,7 +40,7 @@ pl_py_get_python_program_name (char **prog_name)
   bool py_exist = false;
 
   /**
-   * @issue https://gitee.com/RubyMetric/chsrc/issues/I9VZL2
+   * @issue https://gitee.com/TrueObject/chsrc/issues/I9VZL2
    *
    * 由于Python2和Python3的历史，目前（2024-06）许多python命令实际上仍然是python2
    * 因此我们首先测试 python3
@@ -58,7 +58,7 @@ pl_py_get_python_program_name (char **prog_name)
     {
       *prog_name = "python3";
 
-      // https://github.com/RubyMetric/chsrc/issues/327
+      // https://github.com/TrueObject/chsrc/issues/327
       if (xy.on_windows)
         {
           int status = xy_run_get_status ("python3 --version");
@@ -66,7 +66,7 @@ pl_py_get_python_program_name (char **prog_name)
             {
               python3_is_winstore_placeholder = true;
               *prog_name = NULL;
-              // https://github.com/RubyMetric/chsrc/issues/351
+              // https://github.com/TrueObject/chsrc/issues/351
               // 仅警告，不要直接退出，因为用户环境中还可能存在真正的 `python` 命令
               chsrc_warn2 (CHINESE ? xy_2strcat ("用户环境中的 `python3` 命令，", winstore_placeholder_cn)
                                    : xy_2strcat ("`python3` in your environment is ", winstore_placeholder_en));
@@ -162,8 +162,8 @@ pl_pip_setsrc (char *option)
   pl_py_get_python_program_name (&py_prog_name);
 
   // 这里用的是 config --user，会写入用户目录（而不是项目目录）
-  // https://github.com/RubyMetric/chsrc/issues/39
-  // 经测试，Windows上调用换源命令，会写入 C:\Users\RubyMetric\AppData\Roaming\pip\pip.ini
+  // https://github.com/TrueObject/chsrc/issues/39
+  // 经测试，Windows上调用换源命令，会写入 C:\Users\TrueObject\AppData\Roaming\pip\pip.ini
   char *cmd = xy_2strcat (py_prog_name, xy_2strcat (" -m pip config --user set global.index-url ", source.url));
   chsrc_run (cmd, RunOpt_No_Last_New_Line);
 

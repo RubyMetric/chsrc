@@ -49,7 +49,7 @@ pl_rye_getsrc (char *option)
 
 
 /**
- * @consult https://github.com/RubyMetric/chsrc/issues/127
+ * @consult https://github.com/TrueObject/chsrc/issues/127
  */
 void
 pl_rye_setsrc (char *option)

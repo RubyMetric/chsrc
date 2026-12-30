@@ -42,7 +42,7 @@ pl_pdm_getsrc (char *option)
 
 
 /**
- * @consult https://github.com/RubyMetric/chsrc/issues/19
+ * @consult https://github.com/TrueObject/chsrc/issues/19
  */
 void
 pl_pdm_setsrc (char *option)

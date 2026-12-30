@@ -39,8 +39,8 @@ pl_bun_getsrc (char *option)
 
 /**
  * @consult https://bun.sh/docs/runtime/bunfig#global-vs-local
- * @consult https://github.com/RubyMetric/chsrc/issues/83
- * @consult https://github.com/RubyMetric/chsrc/pull/90
+ * @consult https://github.com/TrueObject/chsrc/issues/83
+ * @consult https://github.com/TrueObject/chsrc/pull/90
  *
  * chsrc set bun
  */

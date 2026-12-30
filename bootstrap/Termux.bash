@@ -10,7 +10,7 @@
 #
 # Termux:
 #
-#   Bootstrap Termux: https://github.com/RubyMetric/chsrc/issues/173
+#   Bootstrap Termux: https://github.com/TrueObject/chsrc/issues/173
 #
 #   @consult https://help.mirrors.cernet.edu.cn/termux/
 #
@@ -49,7 +49,7 @@ read -p "是否需要安装 chsrc ? (y/n): " need_install_chsrc
 if [[ $need_install_chsrc == "y" || $need_install_chsrc == "Y" ]]; then
   bs_echo "正在安装依赖项..."
   apt-get install -y gcc make git
-  git clone https://gitee.com/RubyMetric/chsrc.git --depth 1
+  git clone https://gitee.com/TrueObject/chsrc.git --depth 1
   bs_echo "依赖安装完成!"
 
   bs_echo "正在开始编译和安装"

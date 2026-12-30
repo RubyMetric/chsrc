@@ -119,7 +119,7 @@
 void
 chsrc_init_menu ()
 {
-/* @sync https://github.com/RubyMetric/chsrc/wiki */
+/* @sync https://github.com/TrueObject/chsrc/wiki */
 #define add(t) xy_seq_push(ProgStore.mirror_sites, &t)
 
   /* ------------------------ 教育网(通用镜像站) ------------------------ */

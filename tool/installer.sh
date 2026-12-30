@@ -115,16 +115,16 @@ let_user_build() {
 }
 
 let_user_use_bootstrap() {
-  info "请参考: https://github.com/RubyMetric/chsrc/tree/main/bootstrap 查找是否存在已有的 boostrapper"
+  info "请参考: https://github.com/TrueObject/chsrc/tree/main/bootstrap 查找是否存在已有的 boostrapper"
 }
 
 
 let_user_compile() {
-  source_zip_url="https://gitee.com/RubyMetric/chsrc/repository/archive/main.zip"
+  source_zip_url="https://gitee.com/TrueObject/chsrc/repository/archive/main.zip"
   echo ""
 
   if command -v git &>/dev/null; then
-    typeit "git clone https://gitee.com/RubyMetric/chsrc.git"
+    typeit "git clone https://gitee.com/TrueObject/chsrc.git"
     typeit "cd chsrc"
     let_user_build
     exit 1
@@ -149,7 +149,7 @@ get_arch() {
 }
 
 get_platform() {
-  # 去除对 awk 的依赖 https://github.com/RubyMetric/chsrc/pull/362
+  # 去除对 awk 的依赖 https://github.com/TrueObject/chsrc/pull/362
   # echo $(uname -s | awk '{print tolower($0)}')
   uname -s | tr '[:upper:]' '[:lower:]'
 }
@@ -196,7 +196,7 @@ set_platform() {
         else
           info "Use chsrc-bootstrap: Termux"
         fi
-          wget -O - https://gitee.com/RubyMetric/chsrc/raw/main/bootstrap/Termux.bash | bash
+          wget -O - https://gitee.com/TrueObject/chsrc/raw/main/bootstrap/Termux.bash | bash
         exit 1
       fi
       ;;
@@ -349,7 +349,7 @@ install() {
 
   set_install_dir
 
-  url="https://gitee.com/RubyMetric/chsrc/releases/download/${binary_version}/${binary_name}-${arch}-${platform}"
+  url="https://gitee.com/TrueObject/chsrc/releases/download/${binary_version}/${binary_name}-${arch}-${platform}"
 
   path_to_executable="${userOpt_install_dir}/${binary_name}"
 

@@ -26,19 +26,19 @@ BEGIN
     BEGIN
         BLOCK "040904b0"
         BEGIN
-            VALUE "CompanyName",      "RubyMetric"
+            VALUE "CompanyName",      "TrueObject"
             VALUE "FileDescription",  "Change Source everywhere for every software"
 
             // 经实验，该值会被上面的 FILEVERSION 替换
             // VALUE "FileVersion",    Chsrc_Version
 
             VALUE "InternalName",     "chsrc"
-            VALUE "LegalCopyright",   "Copyright (c) 2023-2026 RubyMetric"
+            VALUE "LegalCopyright",   "Copyright (c) 2023-2026 TrueObject"
             VALUE "OriginalFilename", "chsrc.exe"
             VALUE "ProductName",      "chsrc"
             VALUE "ProductVersion",    Chsrc_Version
             VALUE "Comments",         "Released on " Chsrc_Release_Date " (GPLv3+)"
-            VALUE "LegalTrademarks",  "RubyMetric"
+            VALUE "LegalTrademarks",  "TrueObject"
         END
     END
     BLOCK "VarFileInfo"

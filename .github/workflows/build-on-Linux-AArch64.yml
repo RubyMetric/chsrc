@@ -31,7 +31,7 @@ jobs:
             apt-get install build-essential -y -q
             apt-get install git -y -q
             pwd ; ls -al
-            git clone https://github.com/RubyMetric/chsrc -b gh-build -q
+            git clone https://github.com/TrueObject/chsrc -b gh-build -q
             cd chsrc
 
             make build-in-ci-release-mode

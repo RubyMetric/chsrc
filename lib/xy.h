@@ -39,8 +39,8 @@
 #define XY_H
 
 #define XY_Version       "v0.3.1-2026/12/22"
-#define XY_Maintain_URL  "https://github.com/RubyMetric/chsrc/blob/dev/lib/xy.h"
-#define XY_Maintain_URL2 "https://gitee.com/RubyMetric/chsrc/blob/dev/lib/xy.h"
+#define XY_Maintain_URL  "https://github.com/TrueObject/chsrc/blob/dev/lib/xy.h"
+#define XY_Maintain_URL2 "https://gitee.com/TrueObject/chsrc/blob/dev/lib/xy.h"
 
 #if defined(__STDC__) && __STDC_VERSION__ < 201112L
 #   error "xy.h requires C11 or later, please use a new compiler which at least supports C11"
@@ -2234,7 +2234,7 @@ xyPriv_detect_os ()
       char path[256];
       /**
        * C:\Users 目录都可能不存在！
-       * https://github.com/RubyMetric/chsrc/issues/361
+       * https://github.com/TrueObject/chsrc/issues/361
        */
       snprintf (path, sizeof (path), "%s\\Windows", system_drive);
       DIR *d = opendir (path);

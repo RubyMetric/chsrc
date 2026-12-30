@@ -74,7 +74,7 @@ pl_ruby_remove_gem_source (const char *source)
 }
 
 /**
- * @consult https://gitee.com/RubyMetric/rbenv-cn
+ * @consult https://gitee.com/TrueObject/rbenv-cn
  */
 void
 pl_ruby_setsrc (char *option)

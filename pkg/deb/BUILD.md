@@ -26,7 +26,7 @@ sudo apt-get install build-essential debhelper devscripts fakeroot
 ## 构建
 
 ```bash
-git clone https://github.com/RubyMetric/chsrc.git
+git clone https://github.com/TrueObject/chsrc.git
 cd chsrc
 
 # 进入 deb 目录

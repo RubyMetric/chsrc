@@ -71,7 +71,7 @@
    -verbose                   显示详细日志
 
 维护:
-   源代码地址: https://github.com/RubyMetric/chsrc
+   源代码地址: https://github.com/TrueObject/chsrc
 ```
 
 <br>
@@ -121,7 +121,7 @@ OPTIONS:
    -verbose                   Show verbose logs
 
 MAINTAIN:
-   Source Code: https://github.com/RubyMetric/chsrc
+   Source Code: https://github.com/TrueObject/chsrc
 ```
 
 <br>
@@ -173,31 +173,31 @@ Written by project creators: Aoran Zeng, Heng Guo, maintainers: Mikachu2333, Hap
 ```
 我们同时在 GitHub 和 Gitee 接受 issue 和 Bug 报告:
 
-  - https://github.com/RubyMetric/chsrc/issues
-  - https://gitee.com/RubyMetric/chsrc/issues
+  - https://github.com/TrueObject/chsrc/issues
+  - https://gitee.com/TrueObject/chsrc/issues
 
 
 欢迎参与具体任务:
 
    Shell auto-completion 终端命令自动补全:
 
-        https://github.com/RubyMetric/chsrc/issues/204
+        https://github.com/TrueObject/chsrc/issues/204
 
    搜集上游默认源地址，帮助进行 chsrc reset:
 
-        https://github.com/RubyMetric/chsrc/issues/111
+        https://github.com/TrueObject/chsrc/issues/111
 
    搜集测速地址，进行精准测速:
 
-        https://github.com/RubyMetric/chsrc/issues/205
+        https://github.com/TrueObject/chsrc/issues/205
 
    帮助没有预编译的平台编写 shell 脚本:
 
-        https://github.com/RubyMetric/chsrc/issues/230
+        https://github.com/TrueObject/chsrc/issues/230
 
 
 支持的通用镜像站:
-  - https://github.com/RubyMetric/chsrc/wiki
+  - https://github.com/TrueObject/chsrc/wiki
 
 ```
 

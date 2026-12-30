@@ -966,7 +966,7 @@ chsrc_backup (const char *path)
   else
     {
       /**
-       * @see https://github.com/RubyMetric/chsrc/issues/152#issuecomment-2542673273
+       * @see https://github.com/TrueObject/chsrc/issues/152#issuecomment-2542673273
        *
        * busybox cp 会在 stderr 输出 unrecognized option: version
        * stderr 导入到 stdout，以便我们 xy_run() 可以接受到输出

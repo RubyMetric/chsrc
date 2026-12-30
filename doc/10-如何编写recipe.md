@@ -18,7 +18,7 @@
 
 <br>
 
-我鼓励你为新的软件添加换源支持，因为通过 `chsrc` 框架，这将比写 shell 脚本更加轻松，你的贡献也将非常有价值。理论上每一个 `recipe` 都需要有专人长时间维护 ([招募](https://github.com/RubyMetric/chsrc/issues/275))。
+我鼓励你为新的软件添加换源支持，因为通过 `chsrc` 框架，这将比写 shell 脚本更加轻松，你的贡献也将非常有价值。理论上每一个 `recipe` 都需要有专人长时间维护 ([招募](https://github.com/TrueObject/chsrc/issues/275))。
 
 - 本项目采用 `GPLv3+` 协议，是真正的**自由软件**，而非仅仅是开源软件
 - 代码规范灵活遵循 `GNU` 标准（若标准干扰了可维护性，则并不采纳）
@@ -113,7 +113,7 @@
 
 <br>
 
-[rawstr4c]: https://github.com/RubyMetric/rawstr4c
+[rawstr4c]: https://github.com/TrueObject/rawstr4c
 [chsrc-bootstrap]: ../bootstrap/
 [recipe template]: ../src/recipe/recipe-template.c
-[Wiki]: https://github.com/RubyMetric/chsrc/wiki
+[Wiki]: https://github.com/TrueObject/chsrc/wiki

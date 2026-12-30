@@ -44,7 +44,7 @@ pl_go_prepare ()
   {&GoProxyCN,        "https://goproxy.cn", DelegateToMirror},
   {&Ali,              "https://mirrors.aliyun.com/goproxy/", DelegateToMirror},
 
-  // 暂时停用华为镜像源, 详见 https://github.com/RubyMetric/chsrc/issues/227
+  // 暂时停用华为镜像源, 详见 https://github.com/TrueObject/chsrc/issues/227
   // {&Huawei,        "https://mirrors.huaweicloud.com/goproxy/", DelegateToMirror},
 
   {&GoProxyIO,        "https://goproxy.io", DelegateToMirror}

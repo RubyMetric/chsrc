@@ -341,7 +341,7 @@ check_curl_for_measure (void)
     {
       char *curl_version = xy_run ("curl --version", 1);
       /**
-       * https://github.com/RubyMetric/chsrc/issues/144
+       * https://github.com/TrueObject/chsrc/issues/144
        *
        * Cygwin上，curl 的版本信息为:
        *
@@ -450,7 +450,7 @@ target_select_fastest_source (Target *target)
       println (xy_2strcat (msg, green(name)));
     }
 
-  // https://github.com/RubyMetric/chsrc/pull/71
+  // https://github.com/TrueObject/chsrc/pull/71
   if (in_measure_mode())
     {
       char *msg = ENGLISH ? "URL of above source: " : "镜像源地址: ";

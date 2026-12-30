@@ -11,7 +11,7 @@
 #
 # deb package targets
 #
-# @issue https://github.com/RubyMetric/chsrc/pull/206
+# @issue https://github.com/TrueObject/chsrc/pull/206
 # 这些本是 debhelper 兼容性版本 (debian/compat) 为 9 时所需要定义的 targets
 # 然而现在已经为版本 13 (debian/compat已移除)，不再需要这些 targets，仅出于
 # 实用目的保留。由于以上原因，也不要修改这些 targets 的名称。

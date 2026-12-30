@@ -37,12 +37,12 @@ def_target(<category>_<target>);
  * 定义专服务于该 target 的镜像站，该例数据为虚拟填充
  */
 static MirrorSite
-RubyMetric = {
+TrueObject = {
   IS_DedicatedMirrorSite, /* 镜像站类型 */
   "rbmt",                 /* 该镜像站的 code, 可以这么使用: chsrc set <target> rbmt */
 
   /* 该镜像站的英文缩写 |   该镜像站的全名    |     镜像站首页  */
-  "RubyMetric",           "RubyMetric 镜像站",  "https://rubymetirc.com",
+  "TrueObject",           "TrueObject 镜像站",  "https://rubymetirc.com",
 
   /* 是否跳过测速 | 跳过原因(中文) | 跳过原因(英文) */
   {NotSkip,             NA,                NA,
@@ -86,7 +86,7 @@ void
 
   def_sources_begin()
   {&UpstreamProvider, "上游默认源链接, 若维护者暂时未知, 可填NULL, 这个主要用于reset", DelegateToUpstream}
-  {&RubyMetric,       "https://trueobject.run/targets",       DelegateToMirror},
+  {&TrueObject,       "https://trueobject.run/targets",       DelegateToMirror},
   {&RubyInstaller,    "https://rubyinstaller.cn/targets",     DelegateToMirror},
   {&Gitee,            "https://gitee.com/TrueObject/chsrc",  DelegateToMirror},
   {&GitHub,           "https://github.com/TrueObject/chsrc", "https://一个精准测速链接"}

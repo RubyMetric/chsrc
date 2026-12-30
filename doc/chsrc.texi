@@ -54,8 +54,8 @@ Exit status:
 @noindent
 维护:
 @itemize
-@item On Gitee:  https://gitee.com/RubyMetric/chsrc/issues
-@item On GitHub: https://github.com/RubyMetric/chsrc/issues
+@item On Gitee:  https://gitee.com/TrueObject/chsrc/issues
+@item On GitHub: https://github.com/TrueObject/chsrc/issues
 @end itemize
 
 

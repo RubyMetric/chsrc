@@ -50,7 +50,7 @@ os_openwrt_getsrc (char *option)
 /**
  * @consult
  *    1. https://mirrors.tuna.tsinghua.edu.cn/help/openwrt/
- *    2. https://github.com/RubyMetric/chsrc/issues/153#issuecomment-2543077933
+ *    2. https://github.com/TrueObject/chsrc/issues/153#issuecomment-2543077933
  */
 void
 os_openwrt_setsrc (char *option)

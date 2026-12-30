@@ -130,7 +130,7 @@ os_debian_setsrc (char *option)
   /**
    * 处理带有CDROM源的sourcelist
    *
-   * https://github.com/RubyMetric/chsrc/issues/185#issuecomment-2746072917
+   * https://github.com/TrueObject/chsrc/issues/185#issuecomment-2746072917
    */
   if (sourcelist_exist)
     {

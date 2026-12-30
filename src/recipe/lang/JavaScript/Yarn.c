@@ -41,7 +41,7 @@ pl_yarn_getsrc (char *option)
 {
   // 最后一个版本应该是 v1.22.22
   if (pl_yarn_get_yarn_version () >= 2)
-    // https://github.com/RubyMetric/chsrc/issues/53
+    // https://github.com/TrueObject/chsrc/issues/53
     // 从 Yarn V2 开始，使用新的配置名
     chsrc_run ("yarn config get npmRegistryServer", RunOpt_No_Last_New_Line);
   else
@@ -50,7 +50,7 @@ pl_yarn_getsrc (char *option)
 
 
 /**
- * @consult https://github.com/RubyMetric/chsrc/issues/53
+ * @consult https://github.com/TrueObject/chsrc/issues/53
  * @consult https://yarnpkg.com/cli/config/set
  */
 void

@@ -8,7 +8,7 @@
 # Last Modified : <2026-07-22>
 #
 # Download all files from the `pre` release on GitHub:
-#   https://github.com/RubyMetric/chsrc/releases/tag/pre
+#   https://github.com/TrueObject/chsrc/releases/tag/pre
 # ---------------------------------------------------------------
 
 $destination = "~\Desktop\chsrc-pre-on-GitHub"
@@ -35,8 +35,8 @@ $names = @(
     'chsrc-arm64-android'
 )
 
-# Like https://github.com/RubyMetric/chsrc/releases/download/latest/chsrc-x64-windows.exe
-$url_prefix = "https://github.com/RubyMetric/chsrc/releases/download/pre/"
+# Like https://github.com/TrueObject/chsrc/releases/download/latest/chsrc-x64-windows.exe
+$url_prefix = "https://github.com/TrueObject/chsrc/releases/download/pre/"
 
 Write-Output "=> Starting downloads..."
 

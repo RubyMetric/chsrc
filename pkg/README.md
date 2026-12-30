@@ -17,7 +17,7 @@ $ brew install chsrc
 
 $ scoop install chsrc
 
-$ winget install RubyMetric.chsrc
+$ winget install TrueObject.chsrc
 
 yay -S chsrc-bin # Binary from GitHub Release
 yay -S chsrc     # Build  from GitHub Release
@@ -36,7 +36,7 @@ yay -S chsrc-git # Build  from the latest main branch (stable)
 
 - WinGet
 
-  https://github.com/microsoft/winget-pkgs/tree/master/manifests/r/RubyMetric/chsrc
+  https://github.com/microsoft/winget-pkgs/tree/master/manifests/r/TrueObject/chsrc
 
 - AUR:
 

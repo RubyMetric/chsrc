@@ -42,7 +42,7 @@ grep -A 2 'index' @f@ | sed -n 's/^url = "\(.*\)"/\1/p'
 
 ### Get uv config on Windows
 
-为什么不用 `Select-String`，原因见: <https://github.com/RubyMetric/chsrc/pull/328#issuecomment-3695577870>
+为什么不用 `Select-String`，原因见: <https://github.com/TrueObject/chsrc/pull/328#issuecomment-3695577870>
 
 还有另外一个好处：如果 `[[index]]` 配置被写入了多次，可以这样检查出来
 

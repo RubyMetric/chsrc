@@ -204,7 +204,7 @@ typedef struct Target
    *   1. 确认该 combo target 是否可以由用户提供源
    *   2. 避免重复测速
    *
-   * @ref https://github.com/RubyMetric/chsrc/issues/358#issuecomment-5350147424
+   * @ref https://github.com/TrueObject/chsrc/issues/358#issuecomment-5350147424
    */
   bool all_subTargets_use_same_source;
 

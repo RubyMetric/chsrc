@@ -40,7 +40,7 @@ pl_nvm_getsrc (char *option)
 /**
  * @consult https://github.com/nvm-sh/nvm?tab=readme-ov-file#use-a-mirror-of-node-binaries
  * @consult https://mirrors.tuna.tsinghua.edu.cn/help/nodejs-release/
- * @issue   https://github.com/RubyMetric/chsrc/issues/81
+ * @issue   https://github.com/TrueObject/chsrc/issues/81
  *
  * @note nvm 不支持 Fish
  */

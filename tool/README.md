@@ -35,4 +35,4 @@
 
 ## `rawstr4c`
 
-C语言字符串生成工具，本身是为了本项目而开发，是放在本仓库下的一个完整子项目。但为了维护更方便，拆分到新的仓库: <https://github.com/RubyMetric/rawstr4c>
+C语言字符串生成工具，本身是为了本项目而开发，是放在本仓库下的一个完整子项目。但为了维护更方便，拆分到新的仓库: <https://github.com/TrueObject/rawstr4c>

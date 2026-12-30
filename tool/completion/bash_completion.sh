@@ -13,7 +13,7 @@
 #   1. Bash 已测试
 #   2. Zsh 暂未测试
 #
-# @issue https://github.com/RubyMetric/chsrc/issues/204
+# @issue https://github.com/TrueObject/chsrc/issues/204
 # source completion.sh   # 当前终端立即生效
 # ---------------------------------------------------------------
 

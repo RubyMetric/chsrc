@@ -579,7 +579,7 @@ cli_print_issues ()
   /*
   if (chsrc_check_program ("gh"))
     {
-      char *cmd = xy_quiet_cmd ("gh browse --repo RubyMetric/chsrc");
+      char *cmd = xy_quiet_cmd ("gh browse --repo TrueObject/chsrc");
       system (cmd);
     }
   */

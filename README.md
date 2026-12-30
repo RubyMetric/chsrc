@@ -25,13 +25,13 @@
 <table align="center">
   <tr>
   <td>
-    <a href="https://trendshift.io/repositories/10744" target="_blank"><img src="https://trendshift.io/api/badge/repositories/10744" alt="RubyMetric%2Fchsrc | Trendshift" style="width: 250px; height: 55px;" width="250" height="55"/></a>
+    <a href="https://trendshift.io/repositories/10744" target="_blank"><img src="https://trendshift.io/api/badge/repositories/10744" alt="TrueObject%2Fchsrc | Trendshift" style="width: 250px; height: 55px;" width="250" height="55"/></a>
   </td>
   <td>
     <a href="https://hellogithub.com/repository/7666ba91e01e4a59be5809b02d9e8ff6" target="_blank"><img src="https://abroad.hellogithub.com/v1/widgets/recommend.svg?rid=7666ba91e01e4a59be5809b02d9e8ff6&claim_uid=H6YVMUy7ulev8R4&theme=dark" alt="Featured｜HelloGitHub" style="width: 250px; height: 54px;" width="250" height="54" /></a>
   </td>
   <td>
-    <a href="https://atomgit.com/RubyMetric/chsrc"><img src="https://atomgit.com/RubyMetric/chsrc/star/new_badge.svg" /></a>
+    <a href="https://atomgit.com/TrueObject/chsrc"><img src="https://atomgit.com/TrueObject/chsrc/star/new_badge.svg" /></a>
   </td>
   </tr>
 </table>
@@ -42,7 +42,7 @@
 
 ## ❤️ 致所有的朋友们
 
-2025年8月11日，我因通宵重构本项目代码而被送去抢救（[#252](https://github.com/RubyMetric/chsrc/issues/252)，[突发！换源工具 chsrc 作者在重构过程中被送去 120 抢救](https://v2ex.com/t/1151802)）。大家给予的关心和帮助让我非常非常感动！在此，我衷心感谢每一位朋友！**无论是开源还是闭源，无论是否为职业程序员，我们其实都是一群使用软件、热心互助、充满友爱的人，这是一个温暖的大家庭**。
+2025年8月11日，我因通宵重构本项目代码而被送去抢救（[#252](https://github.com/TrueObject/chsrc/issues/252)，[突发！换源工具 chsrc 作者在重构过程中被送去 120 抢救](https://v2ex.com/t/1151802)）。大家给予的关心和帮助让我非常非常感动！在此，我衷心感谢每一位朋友！**无论是开源还是闭源，无论是否为职业程序员，我们其实都是一群使用软件、热心互助、充满友爱的人，这是一个温暖的大家庭**。
 
 我为 `chsrc` 采用 GPL 协议，怀着殷切的期望：**希望能够营造像 Richard Stallman 在创建 GNU 项目之前，在 MIT 那样的氛围——写自己用得上的软件，与大家一起开发、维护，简单纯粹，无关商业利益。就像小区、校园自发组建的足球篮球队，从一次偶然的加入，逐渐成长为互相支持的伙伴**。
 
@@ -109,14 +109,14 @@ scoop install chsrc
 - 可通过 `WinGet` 安装，感谢 [@YU-7] 与 [@Dragon1573]
 
 ```bash
-winget install RubyMetric.chsrc
+winget install TrueObject.chsrc
 ```
 
 <br>
 
 - 可通过 `PowerShell` 脚本一键下载最新版二进制文件，感谢 [@wickdynex]
 
-    若下方链接无法访问，可使用 `https://gitee.com/RubyMetric/chsrc/raw/main/tool/installer.ps1` 替代
+    若下方链接无法访问，可使用 `https://gitee.com/TrueObject/chsrc/raw/main/tool/installer.ps1` 替代
 
 ```PowerShell
 # 使用 -Version 指定版本 (不指定时默认为 pre)
@@ -131,13 +131,13 @@ winget install RubyMetric.chsrc
 
 ```bash
 # x64
-curl -L https://gitee.com/RubyMetric/chsrc/releases/download/pre/chsrc-x64-windows.exe -o chsrc.exe
+curl -L https://gitee.com/TrueObject/chsrc/releases/download/pre/chsrc-x64-windows.exe -o chsrc.exe
 
 # x86
-curl -L https://gitee.com/RubyMetric/chsrc/releases/download/pre/chsrc-x86-windows.exe -o chsrc.exe
+curl -L https://gitee.com/TrueObject/chsrc/releases/download/pre/chsrc-x86-windows.exe -o chsrc.exe
 
 # Arm64 (WoA, Windows on Arm)
-curl -L https://gitee.com/RubyMetric/chsrc/releases/download/pre/chsrc-arm64-windows.exe -o chsrc.exe
+curl -L https://gitee.com/TrueObject/chsrc/releases/download/pre/chsrc-arm64-windows.exe -o chsrc.exe
 ```
 
 </details>
@@ -151,10 +151,10 @@ curl -L https://gitee.com/RubyMetric/chsrc/releases/download/pre/chsrc-arm64-win
 
 ```bash
 # x64
-$ curl -LO https://gitee.com/RubyMetric/chsrc/releases/download/pre/chsrc_latest-1_amd64.deb
+$ curl -LO https://gitee.com/TrueObject/chsrc/releases/download/pre/chsrc_latest-1_amd64.deb
 
 # 也可以使用 Wget
-wget https://gitee.com/RubyMetric/chsrc/releases/download/pre/chsrc_latest-1_amd64.deb
+wget https://gitee.com/TrueObject/chsrc/releases/download/pre/chsrc_latest-1_amd64.deb
 
 $ sudo apt install ./chsrc_latest-1_amd64.deb
 # 或
@@ -176,7 +176,7 @@ $ yay -S chsrc     # Build  from GitHub Release
 
 - 可通过 `shell` 脚本一键安装最新版，感谢 [@Efterklang] 与 [@wickdynex]
 
-    若下方链接无法访问，可使用 `https://gitee.com/RubyMetric/chsrc/raw/main/tool/installer.sh` 替代
+    若下方链接无法访问，可使用 `https://gitee.com/TrueObject/chsrc/raw/main/tool/installer.sh` 替代
 
 ```bash
 # 非root用户默认安装至 ~/.local/bin
@@ -206,16 +206,16 @@ $ curl https://chsrc.run/posix | bash -s -- -l en
 
 ```bash
 # x64
-curl -L https://gitee.com/RubyMetric/chsrc/releases/download/pre/chsrc-x64-linux -o chsrc; chmod +x ./chsrc
+curl -L https://gitee.com/TrueObject/chsrc/releases/download/pre/chsrc-x64-linux -o chsrc; chmod +x ./chsrc
 
 # aarch64
-curl -L https://gitee.com/RubyMetric/chsrc/releases/download/pre/chsrc-aarch64-linux -o chsrc; chmod +x ./chsrc
+curl -L https://gitee.com/TrueObject/chsrc/releases/download/pre/chsrc-aarch64-linux -o chsrc; chmod +x ./chsrc
 
 # riscv64
-curl -L https://gitee.com/RubyMetric/chsrc/releases/download/pre/chsrc-riscv64-linux -o chsrc; chmod +x ./chsrc
+curl -L https://gitee.com/TrueObject/chsrc/releases/download/pre/chsrc-riscv64-linux -o chsrc; chmod +x ./chsrc
 
 # armv7
-curl -L https://gitee.com/RubyMetric/chsrc/releases/download/pre/chsrc-armv7-linux -o chsrc; chmod +x ./chsrc
+curl -L https://gitee.com/TrueObject/chsrc/releases/download/pre/chsrc-armv7-linux -o chsrc; chmod +x ./chsrc
 ```
 
 如果你所在的处理器架构没有预编译版本，可以使用 [chsrc-bootstrap]
@@ -237,7 +237,7 @@ brew install chsrc
 
 - 可通过 `shell` 脚本安装最新版，感谢 [@Efterklang] 与 [@wickdynex]
 
-    若下方链接无法访问，可使用 `https://gitee.com/RubyMetric/chsrc/raw/main/tool/installer.sh` 替代
+    若下方链接无法访问，可使用 `https://gitee.com/TrueObject/chsrc/raw/main/tool/installer.sh` 替代
 
 ```bash
 # 非root用户默认安装至 ~/.local/bin
@@ -264,10 +264,10 @@ $ curl https://chsrc.run/posix | bash -s -- -l en
 
 ```bash
 # arm64/aarch64
-curl -L https://gitee.com/RubyMetric/chsrc/releases/download/pre/chsrc-aarch64-macos -o chsrc; chmod +x ./chsrc
+curl -L https://gitee.com/TrueObject/chsrc/releases/download/pre/chsrc-aarch64-macos -o chsrc; chmod +x ./chsrc
 
 # x64
-curl -L https://gitee.com/RubyMetric/chsrc/releases/download/pre/chsrc-x64-macos -o chsrc; chmod +x ./chsrc
+curl -L https://gitee.com/TrueObject/chsrc/releases/download/pre/chsrc-x64-macos -o chsrc; chmod +x ./chsrc
 ```
 
 </details>
@@ -280,13 +280,13 @@ curl -L https://gitee.com/RubyMetric/chsrc/releases/download/pre/chsrc-x64-macos
 如果已安装好了编译 `chsrc` 所需要的依赖，可直接执行:
 
 ```bash
-git clone https://gitee.com/RubyMetric/chsrc.git; cd chsrc
+git clone https://gitee.com/TrueObject/chsrc.git; cd chsrc
 clang -Iinclude -Ilib src/chsrc-main.c -o chsrc
 ```
 
 **如果还不存在这些依赖，你将会被死锁住: 我还没有换源，我该如何安装这些依赖呢？**
 
-这就是 [chsrc-bootstrap] 起作用的时刻，你可使用BSD系统的原生脚本语言编写 `bootstrapper`，[并向我们提交](https://github.com/RubyMetric/chsrc/issues/230)
+这就是 [chsrc-bootstrap] 起作用的时刻，你可使用BSD系统的原生脚本语言编写 `bootstrapper`，[并向我们提交](https://github.com/TrueObject/chsrc/issues/230)
 
 注: `chsrc` 实现的 `FreeBSD recipe` 长期存在问题，因此一个新的 `bootstrapper` 是相当必要的，请帮助你自己和大家!
 
@@ -301,13 +301,13 @@ Termux 中默认无 `Wget`，我们都用 `cURL` 来下载安装
 
 ```bash
 # arm64/aarch64
-curl -L https://gitee.com/RubyMetric/chsrc/releases/download/pre/chsrc-arm64-android -o chsrc; chmod +x ./chsrc
+curl -L https://gitee.com/TrueObject/chsrc/releases/download/pre/chsrc-arm64-android -o chsrc; chmod +x ./chsrc
 ```
 
 如果你所在的处理器架构没有预编译版本，可以使用 [chsrc-bootstrap]:
 
 ```bash
-curl -L https://gitee.com/RubyMetric/chsrc/raw/main/bootstrap/Termux.bash | bash
+curl -L https://gitee.com/TrueObject/chsrc/raw/main/bootstrap/Termux.bash | bash
 ```
 
 </details>
@@ -320,12 +320,12 @@ curl -L https://gitee.com/RubyMetric/chsrc/raw/main/bootstrap/Termux.bash | bash
 若你所在的平台不存在预编译好的 `chsrc`，你需要手动编译。如果已安装好了编译 `chsrc` 所需要的依赖，可直接执行:
 
 ```bash
-git clone https://gitee.com/RubyMetric/chsrc.git; cd chsrc; make
+git clone https://gitee.com/TrueObject/chsrc.git; cd chsrc; make
 ```
 
 **如果还不存在这些依赖，你将会被死锁住: 我还没有换源，我该如何安装这些依赖呢？**
 
-这就是 [chsrc-bootstrap] 起作用的时刻，你可使用该平台原生脚本语言编写 `bootstrapper`，[并向我们提交](https://github.com/RubyMetric/chsrc/issues/230)
+这就是 [chsrc-bootstrap] 起作用的时刻，你可使用该平台原生脚本语言编写 `bootstrapper`，[并向我们提交](https://github.com/TrueObject/chsrc/issues/230)
 
 </details>
 
@@ -395,7 +395,7 @@ git clone https://gitee.com/RubyMetric/chsrc.git; cd chsrc; make
 
 <br>
 
-[rawstr4c]:        https://github.com/RubyMetric/rawstr4c
+[rawstr4c]:        https://github.com/TrueObject/rawstr4c
 [chsrc-bootstrap]: ./bootstrap/
 
 [@Aaron-212]:      https://github.com/Aaron-212

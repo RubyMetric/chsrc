@@ -92,7 +92,7 @@ end
 
 ## 帮助
 
-1. [FreeBSD 的换源](https://github.com/RubyMetric/chsrc/issues/11) 从项目一开始就是我们的目标之一，然而由于其:
+1. [FreeBSD 的换源](https://github.com/TrueObject/chsrc/issues/11) 从项目一开始就是我们的目标之一，然而由于其:
 
     - 换源所需的步骤太多
     - 面临着特有的鸡蛋困境

@@ -27,7 +27,7 @@ os_kali_prepare ()
   {&UpstreamProvider, "http://http.kali.org/kali",          DelegateToUpstream},
   {&MirrorZ,          "https://mirrors.cernet.edu.cn/kali", DelegateToMirror},
 
-  /* 不启用原因: (2026-05-22) https://github.com/RubyMetric/chsrc/issues/357 */
+  /* 不启用原因: (2026-05-22) https://github.com/TrueObject/chsrc/issues/357 */
   // {&Ali,              "https://mirrors.aliyun.com/kali",    DelegateToMirror},
 
   {&Huawei,           "https://mirrors.huaweicloud.com/kali", DelegateToMirror},
