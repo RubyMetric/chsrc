@@ -6,7 +6,7 @@
  * Contributors  : @Mikachu2333
  *               |
  * Created On    : <2024-08-09>
- * Last Modified : <2026-12-08>
+ * Last Modified : <2027-01-02>
  * -------------------------------------------------------------
  * 本文件作为一个通用模板：
  *
@@ -41,13 +41,13 @@ TrueObject = {
   IS_DedicatedMirrorSite, /* 镜像站类型 */
   "rbmt",                 /* 该镜像站的 code, 可以这么使用: chsrc set <target> rbmt */
 
-  /* 该镜像站的英文缩写 |   该镜像站的全名    |     镜像站首页  */
-  "TrueObject",           "TrueObject 镜像站",  "https://rubymetirc.com",
+  /* 该镜像站的英文缩写 |   该镜像站的全名    |      镜像站首页     */
+  "TrueObject",           "TrueObject 镜像站",  "https://example.com",
 
   /* 是否跳过测速 | 跳过原因(中文) | 跳过原因(英文) */
   {NotSkip,             NA,                NA,
   /* 镜像站某个较大的可下载物的下载链接，用于测速 */
-  "https://trueobject.run/targets/aws/aws-sdk-go/@v/v1.45.2.zip",
+  "https://example.com/download/something/100Mb.zip",
   /* 是否为精准测速，若使用间接URL来测速，则填ROUGH */
    ACCURATE
   };
@@ -62,12 +62,12 @@ void
   recipe_prepare_this (<category>_<target>, op);
 
   recipe_set_created_on   (this, "2024-08-09"); // 文件创建日期
-  recipe_set_last_updated (this, "2025-08-12"); // 文件最后一次更新日期
-  recipe_set_revision_times (this, 22);
+  recipe_set_last_updated (this, "2027-01-02"); // 文件最后一次更新日期
+  recipe_set_revision_times (this, 23);
 
-  recipe_set_authors (this, 2, "@ccmywish", "@nilnull");  // recipe 主要作者
-  // 做了贡献？将自己的信息加在这里！
-  recipe_set_contributors (this, 2, "@nulnone", "@someone");
+  recipe_set_authors (this, 2, "@ccmywish", "@mikachu2333");  // recipe 主要作者
+  // 做了贡献？将自己的信息加在这里！（以下均为示例，如全新创建请先删除再添加）
+  recipe_set_contributors (this, 2, "@foobar", "@example");
 
   /* 可选枚举: ScopeCap_Unknown | ScopeCap_Unable | ScopeCap_Able_But_Not_Implemented
    *           ScopeCap_Able_But_Just_Docs | ScopeCap_Able_And_Implemented */
@@ -86,10 +86,10 @@ void
 
   def_sources_begin()
   {&UpstreamProvider, "上游默认源链接, 若维护者暂时未知, 可填NULL, 这个主要用于reset", DelegateToUpstream}
-  {&TrueObject,       "https://trueobject.run/targets",       DelegateToMirror},
+  {&TrueObject,       "https://example.com/targets",          DelegateToMirror},
   {&RubyInstaller,    "https://rubyinstaller.cn/targets",     DelegateToMirror},
-  {&Gitee,            "https://gitee.com/TrueObject/chsrc",  DelegateToMirror},
-  {&GitHub,           "https://github.com/TrueObject/chsrc", "https://一个精准测速链接"}
+  {&Gitee,            "https://gitee.com/TrueObject/chsrc",   DelegateToMirror},
+  {&GitHub,           "https://github.com/TrueObject/chsrc",  "https:///example.com/一个精准测速链接"}
   def_sources_end()
 }
 
