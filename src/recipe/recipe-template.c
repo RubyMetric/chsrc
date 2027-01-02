@@ -63,11 +63,13 @@ void
 
   recipe_set_created_on   (this, "2024-08-09"); // 文件创建日期
   recipe_set_last_updated (this, "2027-01-02"); // 文件最后一次更新日期
-  recipe_set_revision_times (this, 23);
+  recipe_set_revision_times (this, 23);         // 文件修改的次数
 
-  recipe_set_authors (this, 2, "@ccmywish", "@mikachu2333");  // recipe 主要作者
-  // 做了贡献？将自己的信息加在这里！（以下均为示例，如全新创建请先删除再添加）
-  recipe_set_contributors (this, 2, "@foobar", "@example");
+  // 此处填写主要撰写人，有几个填几个（以下用户名均为示例，如全新创建请按实际修改）
+  recipe_set_authors (this, 2, "@example1", "@example2");  // recipe 主要作者
+  // 做了贡献？将自己的信息加在这里！
+  recipe_set_contributors (this, 2, "@example3", "@example4");
+  // 首次贡献？别忘了把自己的信息添加到 `chsrc-main.c` 的 `chsrc_register_all_contributors ()` 函数中！
 
   /* 可选枚举: ScopeCap_Unknown | ScopeCap_Unable | ScopeCap_Able_But_Not_Implemented
    *           ScopeCap_Able_But_Just_Docs | ScopeCap_Able_And_Implemented */
