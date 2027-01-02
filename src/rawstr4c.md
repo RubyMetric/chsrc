@@ -63,7 +63,7 @@
    reset  <target>            重置，使用上游默认使用的源
 
 选项:
-   -dry                       Dry Run，模拟换源过程，命令仅打印并不执行
+   -dry                       Dry Run，不修改任何文件或配置，仅打印将要执行的变更操作 (仅 set/reset)
    -scope=project|user|system 仅对本项目换源 / 用户级换源 / 系统级换源 (通过ls <target>查看)
    -ipv6                      使用IPv6测速
    -en(glish)                 使用英文输出
@@ -113,7 +113,7 @@ COMMANDS:
    reset  <target>            Reset  source to the upstream's default
 
 OPTIONS:
-   -dry                       Dry Run. Simulate the source changing process, command only prints, not run
+   -dry                       Dry Run. Make no changes; only print planned operations (set/reset only)
    -scope=project|user|system Change source only for this project / user level / system level (Via `ls <target>`)
    -ipv6                      Speed measurement using IPv6
    -en(glish)                 Output in English
